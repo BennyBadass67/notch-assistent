@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -96,7 +96,9 @@ function createWindow() {
         if (cfg.alwaysOnTop) top(n % 3 === 0);   // every 3rd tick drop and retake the topmost band to climb above other topmost windows
       } catch (e) { log('watchdog error', e.message); }
     }, 350); }
+  if (!ptrOn) { ptrOn = true; let lx = -1, ly = -1; setInterval(() => { try { if (TEST || !win || win.isDestroyed() || !(cfg.look && cfg.look.eyes)) return; const p = screen.getCursorScreenPoint(), b = win.getBounds(); if (p.x === lx && p.y === ly) return; lx = p.x; ly = p.y; win.webContents.send('pointer', { x: p.x - b.x, y: p.y - b.y }); } catch {} }, 40); }
 }
+let ptrOn = false;
 let watchdogOn = false;
 
 function openSettings() {
@@ -375,7 +377,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     cfg.quietFrom = Math.min(23, Math.max(0, parseInt(cfg.quietFrom, 10) || 0)); cfg.quietTo = Math.min(23, Math.max(0, parseInt(cfg.quietTo, 10) || 0)); if (!['calm', 'normal', 'often'].includes(cfg.proactiveLevel)) cfg.proactiveLevel = 'normal';
     if (patch.look && typeof patch.look === 'object') { const L = Object.assign({}, DEFAULTS.look, cfg.look, patch.look); const num = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d)); const col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
       cfg.look = { c1: col(L.c1, '#5aa0ff'), c2: col(L.c2, '#b36bff'), c3: col(L.c3, '#ff6ab0'), glow: num(L.glow, 0, 150, 100), radius: num(L.radius, 14, 44, 32), fs: num(L.fs, 15, 28, 20), width: num(L.width, 480, 680, 620), iw: num(L.iw, 100, 320, 170), ih: num(L.ih, 22, 44, 30), ir: num(L.ir, 6, 24, 15), ig: num(L.ig, 0, 100, 0), breathe: L.breathe ? 1 : 0, snd: L.snd ? 1 : 0, ishow: ['none', 'clock', 'date', 'battery'].includes(L.ishow) ? L.ishow : 'none', speed: num(L.speed, 40, 220, 100), op: num(L.op, 55, 100, 100), tc: col(L.tc, '#ffffff'), font: ['system', 'rounded', 'mono', 'serif'].includes(L.font) ? L.font : 'system', bg: ['black', 'graphite', 'navy', 'plum', 'forest'].includes(L.bg) ? L.bg : 'black' };
-      const idleOnly = Object.keys(patch.look).length && Object.keys(patch.look).every(k => ['iw', 'ih', 'ir', 'ig', 'breathe', 'ishow'].includes(k));
+      const idleOnly = Object.keys(patch.look).length && Object.keys(patch.look).every(k => ['iw', 'ih', 'ir', 'ig', 'breathe', 'ishow', 'eyes', 'es', 'ec'].includes(k));
       if (win && idleOnly) { win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); } else if (win) { win.webContents.send('look', cfg.look); if (!open) { open = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('preview'); } }
     saveCfg(); applyCfg(prev); return cfg;
   });

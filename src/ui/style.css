@@ -96,3 +96,19 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 #island.happy #aura{opacity:.7}
 
 #chips span.first{background:rgba(255,255,255,.16);color:#fff}#chips span.first:after{content:' ⇥';opacity:.45;font-size:11px}
+
+/* eyes */
+#eyes{position:absolute;left:50%;top:0;height:var(--ih,30px);display:none;align-items:center;gap:calc(var(--es)*.5px);transform:translateX(-50%);z-index:5;pointer-events:none}
+#island.eyeson #eyes{display:flex}
+#island.eyeson.idle.livemode #eyes,#island.eyeson.idle.idleinfo #eyes,#island.eyeson.idle.hidden #eyes{display:none}
+#island.eyeson.open #eyes{left:30px;transform:none;height:52px}
+#island.eyeson.open #spark{visibility:hidden}
+.eye{position:relative;display:block;width:calc(var(--es)*.8px);height:calc(var(--es)*1px);border-radius:50%;background:var(--ec);box-shadow:0 0 calc(var(--es)*.5px) rgba(255,255,255,.25);transition:transform .18s ease,height .18s ease,border-radius .18s ease;overflow:hidden}
+.eye b{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:#101018;transition:transform .06s linear}
+.eye.blink{transform:scaleY(.08)}
+#island.peek .eye{transform:scale(1.3)}#island.peek .eye.blink{transform:scale(1.3,.08)}
+#island.thinking .eye{height:calc(var(--es)*.5px);border-radius:45%}
+#island.happy .eye{height:calc(var(--es)*.5px);border-radius:50% 50% 0 0;transform:translateY(-15%)}
+#island.happy .eye b{opacity:0}
+#island.typing .eye{transform:translateY(25%)}
+#island.eyeson.open #inp{margin-left:30px}

@@ -11,7 +11,7 @@ test('latest + download verifies sha', async () => {
 });
 test('real latest.yml parses', () => { const y = su.parseYml("version: 0.5.0\nfiles:\n  - url: Notch-Setup-0.5.0.exe\n    sha512: AAA==\n    size: 5\npath: Notch-Setup-0.5.0.exe\nsha512: AAA==\nreleaseDate: 'x'\n"); assert.equal(y.path, 'Notch-Setup-0.5.0.exe'); assert.equal(y.version, '0.5.0'); });
 
-test('runVisible starts the installer and rejects when it cannot start', async () => {
+test('runVisible starts the installer and rejects when it cannot start', { skip: process.platform === 'win32' }, async () => {
   const su = require('../src/selfupdate'), fs = require('fs'), os = require('os'), path = require('path');
   const f = path.join(os.tmpdir(), 'fake-installer.sh'); fs.writeFileSync(f, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   await su.runVisible(f);

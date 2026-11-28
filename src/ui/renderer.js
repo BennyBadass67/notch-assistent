@@ -7,7 +7,7 @@ const hist = []; let hi = -1;
 let look = { iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 };
 const FONTS = { system: '"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif', rounded: '"Segoe UI Variable Display","Nirmala UI","Trebuchet MS","Segoe UI",sans-serif', mono: 'Consolas,"Cascadia Mono",monospace', serif: 'Georgia,"Times New Roman",serif' };
 const BGS = { black: ['#000', '#08080b'], graphite: ['#0b0b0d', '#1a1a1f'], navy: ['#000', '#0a1226'], plum: ['#000', '#190a22'], forest: ['#000', '#0a1c14'] };
-function applyLook(l) { look = Object.assign(look, l); const s = document.documentElement.style; s.setProperty('--c1', look.c1); s.setProperty('--c2', look.c2); s.setProperty('--c3', look.c3); s.setProperty('--c4', look.c3); s.setProperty('--sparkc', look.c2 + '99'); s.setProperty('--glow', look.glow / 100); s.setProperty('--fs', look.fs + 'px'); s.setProperty('--ig', (look.ig || 0) / 100); isl.classList.toggle('breathe', !!look.breathe); idleInfo(); s.setProperty('--sp', (look.speed || 100) / 100); s.setProperty('--tc', look.tc || '#fff'); s.setProperty('--op', (look.op || 100) / 100); s.setProperty('--ff', FONTS[look.font] || FONTS.system); s.setProperty('--cw', look.width + 'px'); const b = BGS[look.bg] || BGS.black; s.setProperty('--bg1', b[0]); s.setProperty('--bg2', b[1]); if (typeof layout === 'function') layout(); }
+function applyLook(l) { look = Object.assign(look, l); const s = document.documentElement.style; s.setProperty('--c1', look.c1); s.setProperty('--c2', look.c2); s.setProperty('--c3', look.c3); s.setProperty('--c4', look.c3); s.setProperty('--sparkc', look.c2 + '99'); s.setProperty('--glow', look.glow / 100); s.setProperty('--fs', look.fs + 'px'); s.setProperty('--ig', (look.ig || 0) / 100); isl.classList.toggle('breathe', !!look.breathe); isl.classList.toggle('eyeson', !!look.eyes); s.setProperty('--es', look.es || 16); s.setProperty('--ih', look.ih + 'px'); s.setProperty('--ec', look.ec || '#ffffff'); idleInfo(); s.setProperty('--sp', (look.speed || 100) / 100); s.setProperty('--tc', look.tc || '#fff'); s.setProperty('--op', (look.op || 100) / 100); s.setProperty('--ff', FONTS[look.font] || FONTS.system); s.setProperty('--cw', look.width + 'px'); const b = BGS[look.bg] || BGS.black; s.setProperty('--bg1', b[0]); s.setProperty('--bg2', b[1]); if (typeof layout === 'function') layout(); }
 function idleInfo() {
   const on = !isOpen && !isl.classList.contains('livemode') && look.ishow && look.ishow !== 'none';
   isl.classList.toggle('idleinfo', !!on); if (!on) return;
@@ -199,3 +199,13 @@ inp.addEventListener('keydown', async (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { if (e.target.tagName === 'SPAN') { inp.value = e.target.textContent; inp.focus(); } });
 layout();
+
+// Eyes: pupils follow the real pointer (main sends screen-relative coords), blink at random.
+const eyeEls = [...document.querySelectorAll('#eyes .eye')];
+function lookAt(x, y) {
+  if (!look.eyes) return; const box = document.getElementById('eyes').getBoundingClientRect();
+  for (const e of eyeEls) { const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = x - cx, dy = y - cy; const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120); const mx = r.width * .22, my = r.height * .2; e.firstChild.style.transform = `translate(${(dx / d * k * mx).toFixed(1)}px,${(dy / d * k * my).toFixed(1)}px)`; }
+}
+window.notch.on('pointer', (p) => lookAt(p.x, p.y));
+window.__lookAt = lookAt;
+(function blinkLoop() { setTimeout(() => { eyeEls.forEach(e => e.classList.add('blink')); setTimeout(() => { eyeEls.forEach(e => e.classList.remove('blink')); if (Math.random() < .2) setTimeout(() => { eyeEls.forEach(e => e.classList.add('blink')); setTimeout(() => eyeEls.forEach(e => e.classList.remove('blink')), 110); }, 220); }, 130); blinkLoop(); }, 2500 + Math.random() * 3500); })();
