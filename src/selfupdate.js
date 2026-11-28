@@ -14,8 +14,9 @@ async function latest(base = BASE, fetchFn = fetch) {
   if (!r.ok) throw new Error('latest.yml: HTTP ' + r.status);
   const y = parseYml(await r.text()); if (!y.version || !y.path || !y.sha512) throw new Error('latest.yml uleselig'); return y;
 }
-async function download(y, base = BASE, onProgress, fetchFn = fetch) {
-  const dest = path.join(os.tmpdir(), 'NotchUpdate-' + y.version + '.exe');
+async function download(y, base = BASE, onProgress, fetchFn = fetch, dir) {
+  let d0 = dir || os.tmpdir(); try { fs.mkdirSync(d0, { recursive: true }); } catch { d0 = os.tmpdir(); }
+  const dest = path.join(d0, 'NotchUpdate-' + y.version + '.exe');
   const r = await fetchFn(base + encodeURIComponent(y.path), { headers: { 'user-agent': 'Notch-updater' }, signal: AbortSignal.timeout(10 * 60e3) });
   if (!r.ok) throw new Error('nedlasting: HTTP ' + r.status);
   const total = Number(r.headers.get('content-length')) || y.size; const h = crypto.createHash('sha512'); let got = 0;
@@ -42,4 +43,11 @@ function runHelper(installer, pid, app, logf) {
   const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true }); c.unref();
 }
 function runInstaller(file) { const c = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }); c.unref(); }
-module.exports = { runHelper, HELPER, parseYml, newer, latest, download, runInstaller, BASE };
+// Visible install: normal installer window (per-user, no admin). Resolves when the process has really started.
+function runVisible(file) {
+  return new Promise((res, rej) => {
+    const c = spawn(file, [], { detached: true, stdio: 'ignore' });
+    c.once('error', (e) => rej(e)); c.once('spawn', () => { c.unref(); res(); });
+  });
+}
+module.exports = { runVisible, runHelper, HELPER, parseYml, newer, latest, download, runInstaller, BASE };

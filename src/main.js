@@ -194,22 +194,34 @@ P.control = async (intent) => {
   runControl(steps); return { ok: true, text: `Utfører: ${what}. (Nødstopp: Ctrl+Alt+X)` };
 };
 const selfup = require('./selfupdate'); let fallbackBusy = false;
+let updSteps = [];
+function ustep(s) { const l = new Date().toISOString().slice(11, 19) + ' ' + s; updSteps.push(l); log('update:', s); try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), l + '\n'); } catch {} }
+function utoast(title, body, ms) { try { win.webContents.send('toast', { title, body, ms }); } catch {} }
+function killChildren() {
+  try { hookRef && hookRef.stop(); } catch {} try { media && media.stop(); } catch {}
+  if (process.platform === 'win32') { try { require('child_process').execSync('taskkill /F /T /FI "IMAGENAME eq Notch.exe" /FI "PID ne ' + process.pid + '"', { stdio: 'ignore', timeout: 5000 }); } catch {} try { require('child_process').execSync('wmic process where "CommandLine like \'%notch-media.ps1%\'" call terminate', { stdio: 'ignore', timeout: 5000 }); } catch {} }
+}
+function copyUpdateLog() { const t = updSteps.join('\n') + '\n--- log.txt/update.log ---\n' + ['log.txt', 'update.log'].map(n => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-30).join('\n'); } catch { return ''; } }).join('\n'); clipboard.writeText(t); return t.length; }
+function ufail(step, e) { fallbackBusy = false; quitting = false; const msg = `Feilet på steget «${step}»: ${(e && e.message) || e}`; ustep(msg); copyUpdateLog(); utoast('Oppdatering feilet', msg + ' Feillogg er kopiert (lim inn og send til Benjamin/utvikler). Du kan også laste ned Notch-Setup manuelt fra github.com/BennyBadass67/notch-assistent/releases/latest', 20000); return { ok: false, text: msg + ' (feillogg kopiert)' }; }
 async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
-  let y; try { y = await selfup.latest(); } catch (e) { return { ok: false, text: 'Kunne ikke sjekke: ' + e.message }; }
+  updSteps = []; ustep('start, nåværende v' + app.getVersion());
+  let y; try { y = await selfup.latest(); ustep('latest.yml: v' + y.version); } catch (e) { return ufail('sjekk siste versjon', e); }
   if (!selfup.newer(y.version, app.getVersion())) return { ok: true, text: `Du har siste versjon (v${app.getVersion()}).` };
   fallbackBusy = true;
   (async () => {
+    let f;
+    try { utoast('Oppdatering', `Laster ned v${y.version} til Nedlastinger…`, 8000); f = await selfup.download(y, selfup.BASE, null, fetch, app.getPath('downloads')); ustep('lastet ned: ' + f); } catch (e) { ufail('nedlasting', e); return; }
     try {
-      win.webContents.send('toast', { title: 'Oppdatering', body: `Laster ned v${y.version}…` });
-      const f = await selfup.download(y, selfup.BASE);
-      win.webContents.send('toast', { title: 'Oppdatering', body: `Installerer v${y.version}. Notch starter på nytt om litt.` });
-      quitting = true; try { hookRef && hookRef.stop(); } catch {} try { media && media.stop(); } catch {}
-      const ulog = path.join(app.getPath('userData'), 'update.log'); log('fallback: starting helper for', f);
-      setTimeout(() => { try { selfup.runHelper(f, process.pid, process.execPath, ulog); log('helper started, exiting'); } catch (e) { log('runInstaller', e.message); fallbackBusy = false; quitting = false; win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); return; } setTimeout(() => app.exit(0), 1500); }, 500);
-    } catch (e) { fallbackBusy = false; log('fallback update failed', e.message); win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); }
+      utoast('Installerer', 'Installerer, følg vinduet. Hvis Windows sier «Windows beskyttet PC-en din»: trykk «Mer info» og så «Kjør likevel». Det trengs ikke admin.', 30000);
+      await new Promise(r => setTimeout(r, 1500));
+      quitting = true; killChildren(); ustep('barneprosesser stoppet');
+      try { shell.showItemInFolder(f); ustep('mappen åpnet'); } catch (e) { ustep('åpne mappe feilet: ' + e.message); }
+      await selfup.runVisible(f); ustep('installer startet (synlig)');
+      setTimeout(() => app.exit(0), 2500);
+    } catch (e) { ufail('start installer', e); }
   })();
-  return { ok: true, text: `Fant v${y.version}. Laster ned og installerer automatisk, vent litt…` };
+  return { ok: true, text: `Fant v${y.version}. Laster ned og åpner installasjonsvinduet, vent litt…` };
 }
 async function doUpdate() {
   if (updater.state === 'ready') { fallbackUpdate(); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
@@ -260,6 +272,7 @@ async function handle(text) {
     if (pm.op === 'clear') { memory.clear(); return { ok: true, text: 'Huskelisten er tømt.' }; }
   }
   if (/^(\/)?(oppdater( nå)?|se etter oppdatering(er)?|sjekk oppdatering(er)?|update)$/.test(tl)) return doUpdate();
+  if (/^(\/)?kopier feillogg$/.test(tl)) { const n = copyUpdateLog(); return { ok: true, text: `Feillogg kopiert (${n} tegn).` }; }
   if (/^(\/)?(versjon|hvilken versjon)$/.test(tl)) return { ok: true, text: 'Notch v' + app.getVersion() + (updater ? ' · ' + describe(updater.snapshot()) : '') };
   if (/^(\/)?(innstillinger|settings|åpne innstillinger|åpne innstillinger for notch)$/.test(tl)) { openSettings(); return { ok: true, text: 'Åpner innstillinger.' }; }
   if (tl === 'senere' && autoTimer) { clearTimeout(autoTimer); autoTimer = null; return { ok: true, text: 'Greit, oppdateringen installeres neste gang du lukker appen.' }; }
