@@ -51,6 +51,7 @@ function parseTool(text) {
   if ((m = /^snarvei\s+(.{1,30}?)\s*=\s*(.{2,200})$/i.exec(t))) return { op: 'sc-add', name: m[1].trim().toLowerCase(), target: m[2].trim() };
   if ((m = /^(?:fjern|slett)\s+snarvei\s+(.{1,30})$/i.exec(t))) return { op: 'sc-del', name: m[1].trim().toLowerCase() };
   if (/^(snarveier|mine snarveier)$/.test(l)) return { op: 'sc-list' };
+  if ((m = /^(?:velg|vel|bestem)\s+(?:mellom\s+)?(.{2,200})$/i.exec(t)) && /\s(eller|,)\s*/i.test(m[1])) { const opts = m[1].split(/\s*(?:,|\beller\b)\s*/i).map(s => s.trim()).filter(Boolean).slice(0, 12); if (opts.length >= 2) return { op: 'pick', opts }; }
   if (/^(terning|kast terning|kast en terning)$/.test(l)) return { op: 'dice' };
   if (/^(mynt|kast mynt|kron eller mynt|kast en mynt)$/.test(l)) return { op: 'coin' };
   if ((m = /^tilfeldig tall(?:\s+(?:mellom\s+)?(\d{1,9})\s*(?:-|og|til)\s*(\d{1,9}))?$/.exec(l))) return { op: 'random', a: m[1] ? +m[1] : 1, b: m[2] ? +m[2] : 100 };
