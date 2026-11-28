@@ -23,6 +23,20 @@ class History { // clipboard history, newest first, deduped, capped
   push(t) { t = String(t || ''); if (!t.trim() || t.length > 2000) return false; if (this.items[0] === t) return false; this.items = [t, ...this.items.filter(x => x !== t)].slice(0, this.max); return true; }
   get(n) { return this.items[n - 1] || null; }
 }
+// Days until a date. Named days or "17. mai" / "24.12". Returns { label, days } or null.
+const NAMED = { jul: [12, 25, 'jul'], julaften: [12, 24, 'julaften'], nyttår: [1, 1, 'nyttår'], nyttårsaften: [12, 31, 'nyttårsaften'], '17. mai': [5, 17, '17. mai'], halloween: [10, 31, 'halloween'], valentines: [2, 14, 'valentinsdagen'], valentinsdagen: [2, 14, 'valentinsdagen'] };
+const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+function countdown(q, now = new Date()) {
+  const s = String(q).toLowerCase().trim().replace(/\.$/, ''); let md = NAMED[s], label = md && md[2], m;
+  if (md) md = [md[0], md[1]];
+  else if ((m = /^(\d{1,2})\.?\s*(januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)$/.exec(s))) md = [MONTHS.indexOf(m[2]) + 1, +m[1]], label = m[1] + '. ' + m[2];
+  else if ((m = /^(\d{1,2})\.(\d{1,2})$/.exec(s))) md = [+m[2], +m[1]], label = m[1] + '.' + m[2];
+  if (!md || md[0] < 1 || md[0] > 12 || md[1] < 1 || md[1] > 31) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()); let target = new Date(now.getFullYear(), md[0] - 1, md[1]);
+  if (target.getMonth() !== md[0] - 1) return null;   // e.g. 31. februar
+  if (target < today) target = new Date(now.getFullYear() + 1, md[0] - 1, md[1]);
+  return { label, days: Math.round((target - today) / 86400000) };
+}
 function parseTool(text) {
   const t = String(text).trim().replace(/[.!?]+$/, ''); const l = t.toLowerCase(); let m;
   if (/^(utklippstavle|utklippstavlen|clipboard|hva har jeg kopiert)$/.test(l)) return { op: 'clips' };
@@ -32,6 +46,11 @@ function parseTool(text) {
   if ((m = /^(?:fokus|fokusmodus|pomodoro)(?:\s+(\d{1,3}))?(?:\s*min)?$/.exec(l))) return { op: 'focus', min: Math.max(1, Math.min(180, +m[1] || 25)) };
   if ((m = /^(?:hva er på skjermen|se på skjermen|les skjermen|hva ser du|forklar skjermen|hjelp meg med dette|spør om skjermen)(?:\s*[:,-]\s*(.+))?$/i.exec(t))) return { op: 'screen', q: m[1] || '' };
   if ((m = /^(?:været|vær|hvordan er været|hva er været)(?:\s+(?:i|på)\s+(.{2,40}))?$/i.exec(t))) return { op: 'weather', place: (m[1] || '').trim() };
+  if ((m = /^(?:hvor lenge|hvor mange dager|dager)\s+(?:er det\s+)?til\s+(.{2,25})$/i.exec(t))) { const c = countdown(m[1]); if (c) return { op: 'countdown', c }; }
+  if ((m = /^(?:spill|søk opp|finn|vis meg)\s+(.{2,100}?)\s+(?:på|i)\s+youtube$/i.exec(t))) return { op: 'youtube', q: m[1] };
+  if ((m = /^snarvei\s+(.{1,30}?)\s*=\s*(.{2,200})$/i.exec(t))) return { op: 'sc-add', name: m[1].trim().toLowerCase(), target: m[2].trim() };
+  if ((m = /^(?:fjern|slett)\s+snarvei\s+(.{1,30})$/i.exec(t))) return { op: 'sc-del', name: m[1].trim().toLowerCase() };
+  if (/^(snarveier|mine snarveier)$/.test(l)) return { op: 'sc-list' };
   if (/^(terning|kast terning|kast en terning)$/.test(l)) return { op: 'dice' };
   if (/^(mynt|kast mynt|kron eller mynt|kast en mynt)$/.test(l)) return { op: 'coin' };
   if ((m = /^tilfeldig tall(?:\s+(?:mellom\s+)?(\d{1,9})\s*(?:-|og|til)\s*(\d{1,9}))?$/.exec(l))) return { op: 'random', a: m[1] ? +m[1] : 1, b: m[2] ? +m[2] : 100 };
@@ -41,4 +60,4 @@ function parseTool(text) {
   if ((m = /^(?:hjelp meg med|forklar)\s+(.{3,300})$/i.exec(t))) return { op: 'explain', text: m[1] };
   return null;
 }
-module.exports = { convert, History, parseTool, fmt };
+module.exports = { countdown, convert, History, parseTool, fmt };
