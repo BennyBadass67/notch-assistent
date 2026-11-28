@@ -39,6 +39,9 @@
 <section><h2>Lokal AI-modell</h2>
  <p class="hint" style="margin-top:0">Valgfritt. Installerer Ollama og en liten modell (Qwen 2.5 1.5B, ca 2 GB totalt) uten terminal. Enkle kommandoer parses da på PC-en din (raskere, virker offline), mens vanskelige spørsmål fortsatt går til den store skymodellen. Går fint på GTX 1650.</p>
  <div class="row2"><button id="localon">Installer lokal modell</button><button id="localoff">Slå av</button><span id="localres" class="hint"></span></div></section>
+<section><h2>Skjerm-AI</h2>
+ <label class="row"><input type="checkbox" id="screenAI"> La Notch se på skjermen min når jeg spør (av som standard)</label>
+ <p class="hint">Si «hva er på skjermen», «hjelp meg med dette» eller «se på skjermen: hva betyr feilen?». Notch lukker seg, tar ett skjermbilde av hovedskjermen og sender det (nedskalert) til skymodellen. Ingenting sendes uten at du spør. Ikke bruk den med passord eller banktjenester på skjermen.</p></section>
 <section><h2>Skjermstyring</h2>
  <label class="row"><input type="checkbox" id="control"> La Notch skrive, trykke taster, rulle og klikke for meg (av som standard)</label>
  <p class="hint">Eksempler: «skriv hei», «trykk ctrl+c», «scroll ned», «klikk». Alt som kan være uopprettelig (Enter, slette, lukke, passord/kort) krever at du skriver «ja» først. Nødstopp når som helst: Ctrl+Alt+X. Notch ser ikke skjermen, så den klikker bare der musa allerede står eller på koordinater du oppgir.</p></section>

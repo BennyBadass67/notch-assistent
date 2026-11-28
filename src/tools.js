@@ -30,6 +30,7 @@ function parseTool(text) {
   if ((m = /^notat:?\s+(.{2,})$/i.exec(t))) return { op: 'note-add', text: m[1] };
   if (/^(notater|mine notater|vis notater)$/.test(l)) return { op: 'notes' };
   if ((m = /^(?:fokus|fokusmodus|pomodoro)(?:\s+(\d{1,3}))?(?:\s*min)?$/.exec(l))) return { op: 'focus', min: Math.max(1, Math.min(180, +m[1] || 25)) };
+  if ((m = /^(?:hva er på skjermen|se på skjermen|les skjermen|hva ser du|forklar skjermen|hjelp meg med dette|spør om skjermen)(?:\s*[:,-]\s*(.+))?$/i.exec(t))) return { op: 'screen', q: m[1] || '' };
   if (/^(dagen min|oversikt|dagsoversikt|hva skjer i dag)$/.test(l)) return { op: 'overview' };
   if ((m = /^oversett\s+(.{1,300}?)\s+til\s+(engelsk|norsk|svensk|dansk|tysk|fransk|spansk|italiensk|polsk|portugisisk|nederlandsk)$/i.exec(t))) return { op: 'translate', text: m[1], lang: m[2].toLowerCase() };
   if ((m = /^(?:hjelp meg med|forklar)\s+(.{3,300})$/i.exec(t))) return { op: 'explain', text: m[1] };

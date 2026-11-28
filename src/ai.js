@@ -63,8 +63,8 @@ async function localPlan(messages) {
   } catch { return null; }
 }
 // plan(text, history) -> { intent } | { fail: text }
-async function plan(text, history) {
-  const messages = [{ role: 'system', content: TOOLS_PROMPT }, ...(history || []).slice(-6), { role: 'user', content: text }];
+async function plan(text, history, ctx) {
+  const messages = [{ role: 'system', content: TOOLS_PROMPT + (ctx ? '\n\nKontekst om brukeren (privat, bruk bare når det er relevant, ikke nevn at du har den): ' + ctx : '') }, ...(history || []).slice(-6), { role: 'user', content: text }];
   const r = (localModel && await localPlan(messages)) || await chat(messages);
   if (!r) return { fail: 'Jeg får ikke kontakt med AI-hjernen akkurat nå (ingen nett eller Cloudflare nede). Faste kommandoer som «åpne chrome» og «timer 5 min» virker fortsatt.' };
   let intent = toIntent(extractJson(r.text));
@@ -79,4 +79,5 @@ async function transcribe(buf) {
 // Whisper invents subtitle credits on silence/noise; drop those.
 const HALLU = /(teksting av|undertekster|subtitles? by|takk for at du så|thanks for watching|amara\.org|www\.|nicolai winther|textet von)/i;
 function cleanTranscript(t) { t = String(t).trim(); return (!t || HALLU.test(t) || t.length < 2) ? '' : t; }
-module.exports = { setLocal, cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };
+async function vision(prompt, b64) { const j = await post('/vision', JSON.stringify({ prompt, image: b64 }), { 'content-type': 'application/json' }, 60000); if (!j.text) throw new Error(j.error || 'ingen svar'); return j.text; }
+module.exports = { vision, setLocal, cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };

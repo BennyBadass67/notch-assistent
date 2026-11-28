@@ -23,6 +23,21 @@ export default {
         }
         return json({ error: last }, 502);
       }
+      if (url.pathname === '/vision' && req.method === 'POST') {
+        const { prompt, image } = await req.json();
+        if (typeof image !== 'string' || image.length > 1_800_000 || typeof prompt !== 'string' || prompt.length > 600) return json({ error: 'bad request' }, 400);
+        const dataUrl = 'data:image/jpeg;base64,' + image; let last = 'no model';
+        const sys = 'Du ser en skjermdump av brukerens Windows-PC. Svar kort og nyttig på norsk. Ikke gjengi passord, kortnumre eller annen sensitiv info du ser.';
+        for (const m of ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.2-11b-vision-instruct']) {
+          try {
+            const r = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }], max_tokens: 500 });
+            const text = r.response ?? (r.choices && r.choices[0] && (r.choices[0].message?.content ?? r.choices[0].text));
+            if (text) return json({ text: typeof text === 'string' ? text : JSON.stringify(text), model: m });
+          } catch (e) { last = String(e && e.message || e); }
+        }
+        try { const bin = Uint8Array.from(atob(image), c => c.charCodeAt(0)); const r = await env.AI.run('@cf/llava-hf/llava-1.5-7b-hf', { image: [...bin], prompt, max_tokens: 400 }); if (r.description || r.response) return json({ text: r.description || r.response, model: 'llava' }); } catch (e) { last += ' | ' + String(e && e.message || e); }
+        return json({ error: last }, 502);
+      }
       if (url.pathname === '/stt' && req.method === 'POST') {
         const buf = await req.arrayBuffer();
         if (buf.byteLength > 4_000_000 || buf.byteLength < 500) return json({ error: 'bad audio' }, 400);

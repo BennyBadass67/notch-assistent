@@ -1,5 +1,5 @@
 'use strict';
-const { clipboard, powerMonitor, app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, Notification, nativeImage, shell, session } = require('electron');
+const { desktopCapturer, clipboard, powerMonitor, app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, Notification, nativeImage, shell, session } = require('electron');
 const path = require('path'), fs = require('fs');
 const { parse, execute } = require('./commands');
 const platform = require('./platform');
@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -106,7 +106,9 @@ function applyCfg(prev) {
 
 const P = Object.assign({}, platform, { notify, ask: async (t) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
-  const r = await ai.plan(t, history);
+  const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
+  if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
+  const r = await ai.plan(t, history, ctxParts.join(' '));
   if (r.fail) return { ok: false, text: r.fail };
   if (r.intent.type === 'ask') return { ok: false, text: 'Forstod ikke.' };
   history.push({ role: 'user', content: t }); history.push({ role: 'assistant', content: JSON.stringify(r.intent.type === 'say' ? { action: 'say', text: r.intent.text } : { done: r.intent.type }) });
@@ -147,7 +149,19 @@ const localLlm = require('./local'); let localBusy = false;
 const tools = require('./tools'); const clips = new tools.History(20); let clipTimer = null;
 function clipTick() { try { if (cfg.clipboardHistory) clips.push(clipboard.readText()); } catch {} }
 const control = require('./control'); let pendingCtl = null;
-function passiveSay(body) { if (!win || win.isDestroyed()) return; if (!open) { open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('toast', { title: 'Notch', body, speak: false }); }
+async function askScreen(q) {
+  setTimeout(async () => {
+    try {
+      if (open) setOpen(false); await new Promise(r => setTimeout(r, 500));
+      const d = screen.getPrimaryDisplay(); const srcs = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1280, height: 720 } });
+      const s = srcs.find(x => String(x.display_id) === String(d.id)) || srcs[0]; if (!s) return passiveSay('Fikk ikke tatt skjermbilde.');
+      const b64 = s.thumbnail.toJPEG(70).toString('base64'); log('screen shot bytes', b64.length);
+      const text = await require('./ai').vision(q || 'Beskriv kort hva som vises på skjermen og hva jeg kan gjøre videre. Hvis det er en oppgave eller et spørsmål, hjelp meg med det.', b64);
+      passiveSay(text, cfg.speak);
+    } catch (e) { log('screen ai failed', e.message); passiveSay('Klarte ikke å se på skjermen: ' + e.message); }
+  }, 600);
+}
+function passiveSay(body, speak = false) { if (!win || win.isDestroyed()) return; if (!open) { open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('toast', { title: 'Notch', body, speak }); }
 function runControl(steps) {
   setTimeout(async () => {
     if (open) setOpen(false);               // give keyboard focus back to the window underneath before sending input
@@ -212,6 +226,7 @@ async function handle(text) {
     if (tt.op === 'notes' && memory) { const n = memory.d.nb || []; return { ok: true, text: n.length ? 'Notater:\n' + n.slice(-8).map((x, i) => `${i + 1}. ${x.t}`).join('\n') : 'Ingen notater ennå. Skriv «notat ...».' }; }
     if (tt.op === 'focus') { const res = await execute({ type: 'timer', ms: tt.min * 60000, label: 'fokus' }, P, state); pushTimers(); return Object.assign(res, { text: `Fokusmodus i ${tt.min} min. Jeg sier fra når tiden er ute, og holder meg stille.` }); }
     if (tt.op === 'overview') { const d = new Date(); const tm = state.timers.length; const o = memory ? memory.open().length : 0; const nb = memory ? (memory.d.nb || []).length : 0; return { ok: true, text: `${d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' })}, klokka ${d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}.\n${tm ? tm + ' aktive timere' : 'Ingen timere'} · ${o ? o + ' ting å huske' : 'ingen huskelapper'} · ${nb} notater.` }; }
+    if (tt.op === 'screen') { if (!cfg.screenAI) return { ok: false, text: 'Skjerm-AI er av. Slå den på i Innstillinger > Skjerm-AI (skjermbildet sendes til skymodellen når du spør).' }; if (!cfg.aiEnabled) return { ok: false, text: 'AI er av.' }; askScreen(tt.q); return { ok: true, text: 'Ser på skjermen…' }; }
     if (tt.op === 'translate') return P.ask(`Oversett til ${tt.lang}. Svar KUN med oversettelsen, ingenting annet: ${tt.text}`);
     if (tt.op === 'explain') return P.ask(`Forklar kort og enkelt på norsk, for en 15-åring, maks 4 setninger: ${tt.text}`);
   }
