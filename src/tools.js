@@ -31,6 +31,11 @@ function parseTool(text) {
   if (/^(notater|mine notater|vis notater)$/.test(l)) return { op: 'notes' };
   if ((m = /^(?:fokus|fokusmodus|pomodoro)(?:\s+(\d{1,3}))?(?:\s*min)?$/.exec(l))) return { op: 'focus', min: Math.max(1, Math.min(180, +m[1] || 25)) };
   if ((m = /^(?:hva er på skjermen|se på skjermen|les skjermen|hva ser du|forklar skjermen|hjelp meg med dette|spør om skjermen)(?:\s*[:,-]\s*(.+))?$/i.exec(t))) return { op: 'screen', q: m[1] || '' };
+  if ((m = /^(?:været|vær|hvordan er været|hva er været)(?:\s+(?:i|på)\s+(.{2,40}))?$/i.exec(t))) return { op: 'weather', place: (m[1] || '').trim() };
+  if (/^(terning|kast terning|kast en terning)$/.test(l)) return { op: 'dice' };
+  if (/^(mynt|kast mynt|kron eller mynt|kast en mynt)$/.test(l)) return { op: 'coin' };
+  if ((m = /^tilfeldig tall(?:\s+(?:mellom\s+)?(\d{1,9})\s*(?:-|og|til)\s*(\d{1,9}))?$/.exec(l))) return { op: 'random', a: m[1] ? +m[1] : 1, b: m[2] ? +m[2] : 100 };
+  if ((m = /^(?:lekser|leksehjelp|lekse)\s*[:\-]?\s*(.{3,400})$/i.exec(t))) return { op: 'homework', text: m[1] };
   if (/^(dagen min|oversikt|dagsoversikt|hva skjer i dag)$/.test(l)) return { op: 'overview' };
   if ((m = /^oversett\s+(.{1,300}?)\s+til\s+(engelsk|norsk|svensk|dansk|tysk|fransk|spansk|italiensk|polsk|portugisisk|nederlandsk)$/i.exec(t))) return { op: 'translate', text: m[1], lang: m[2].toLowerCase() };
   if ((m = /^(?:hjelp meg med|forklar)\s+(.{3,300})$/i.exec(t))) return { op: 'explain', text: m[1] };
