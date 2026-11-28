@@ -1,0 +1,43 @@
+'use strict';
+// Now-playing via Windows SMTC (GlobalSystemMediaTransportControls), read by a long-lived PowerShell child. Windows only; fails quietly elsewhere.
+const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');
+const PS = String.raw`
+$ErrorActionPreference='SilentlyContinue'
+[Console]::OutputEncoding=[System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]|Out-Null
+$asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + "`1" + String.raw`'})[0]
+function Await($op,$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$t.Wait(5000)|Out-Null;$t.Result}
+$mgr=Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$cf=Join-Path $env:TEMP 'notch-media.cmd'
+$last=''
+while($true){
+  $s=$mgr.GetCurrentSession()
+  if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} }
+  if($s){
+    $p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+    $st=[string]$s.GetPlaybackInfo().PlaybackStatus
+    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId}|ConvertTo-Json -Compress
+  } else { $o='{"status":"none"}' }
+  if($o -ne $last){Write-Output $o;$last=$o}
+  Start-Sleep -Milliseconds 400
+}`;
+class Media {
+  constructor({ onChange, log }) { this.onChange = onChange; this.log = log || (() => {}); this.p = null; this.stopped = false; this.fails = 0; }
+  start() {
+    if (process.platform !== 'win32' || this.p) return;
+    this.stopped = false;
+    try {
+      const f = path.join(os.tmpdir(), 'notch-media.ps1'); fs.writeFileSync(f, '\ufeff' + PS, 'utf8');
+      const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      this.p = p; let buf = '';
+      p.stdout.on('data', (d) => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue; try { this.fails = 0; this.onChange(JSON.parse(line)); } catch {} } });
+      p.stderr.on('data', (d) => this.log('media ps err', String(d).slice(0, 200)));
+      p.on('error', (e) => { this.log('media spawn', e.message); this.p = null; });
+      p.on('exit', (c) => { this.p = null; if (!this.stopped && ++this.fails < 4) setTimeout(() => this.start(), 5000); else this.onChange({ status: 'none' }); });
+    } catch (e) { this.log('media start', e.message); }
+  }
+  cmd(c) { if (this.p && ['toggle', 'next', 'prev'].includes(c)) try { fs.writeFileSync(path.join(os.tmpdir(), 'notch-media.cmd'), c); } catch {} }
+  stop() { this.stopped = true; try { this.p && this.p.kill(); } catch {} this.p = null; this.onChange({ status: 'none' }); }
+}
+module.exports = { Media, PS };

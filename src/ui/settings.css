@@ -7,3 +7,5 @@ select{background:#1d1d21;color:#fff;border:1px solid #2a2a30;border-radius:8px;
 input[type=checkbox]{width:17px;height:17px;accent-color:#ff6a50}
 button{background:#ff6a50;color:#111;border:0;border-radius:9px;padding:8px 14px;font-weight:600;cursor:pointer}button:hover{filter:brightness(1.1)}
 .row2{display:flex;align-items:center;gap:12px;margin-top:12px}.hint{color:#888;font-size:12px;margin:8px 0 0}.row2 .hint{margin:0}
+
+input[type=range]{width:55%;accent-color:#ff6a50}input[type=color]{width:46px;height:28px;border:0;background:none}

@@ -8,11 +8,20 @@
  <label class="row"><input type="checkbox" id="showIdle"> Vis liten notch hele tiden</label>
  <label class="row"><input type="checkbox" id="alwaysOnTop"> Alltid øverst over alle apper</label>
  <label class="row"><input type="checkbox" id="closeOnBlur"> Lukk når jeg klikker utenfor</label>
+ <label class="row"><input type="checkbox" id="music"> Vis musikk som spilles i notchen</label>
  <label class="row"><input type="checkbox" id="speak"> AI snakker svarene høyt (norsk)</label>
  <label>Stemme<select id="voice"><option value="finn">Finn (mann)</option><option value="pernille">Pernille (kvinne)</option><option value="iselin">Iselin (kvinne)</option></select></label>
  <div class="row2"><button id="ttstest">Test stemme</button></div>
  <label class="row"><input type="checkbox" id="aiEnabled"> AI på (spørsmål og frie ønsker)</label>
  <div class="row2"><button id="aitest">Test AI</button><span id="aires" class="hint"></span></div></section>
+<section><h2>Utseende <small>(ser endringen live på notchen)</small></h2>
+ <label>Glødfarge 1<input type="color" id="c1"></label><label>Glødfarge 2<input type="color" id="c2"></label><label>Glødfarge 3<input type="color" id="c3"></label>
+ <label>Glød-styrke<input type="range" id="glow" min="0" max="150"></label>
+ <label>Avrunding<input type="range" id="radius" min="14" max="44"></label>
+ <label>Bredde<input type="range" id="width" min="480" max="680"></label>
+ <label>Tekststørrelse<input type="range" id="fs" min="15" max="28"></label>
+ <label>Materiale<select id="bg"><option value="black">Svart</option><option value="graphite">Grafitt</option><option value="navy">Midnatt</option><option value="plum">Plomme</option><option value="forest">Skog</option></select></label>
+ <div class="row2"><button id="lookreset">Tilbakestill utseende</button></div></section>
 <section><h2>Oppdateringer</h2>
  <label class="row"><input type="checkbox" id="autoUpdate"> Se etter oppdateringer automatisk</label>
  <label class="row"><input type="checkbox" id="autoInstall"> Installer automatisk når den er lastet ned</label>

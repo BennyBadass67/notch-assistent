@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -30,7 +30,7 @@ function place() {
 // MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
 function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
 function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
-function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak }); }
+function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' } }); }
 function pushTimers() { if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
 // Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
 // so injecting one harmless key (F24) first makes us "the process that received the last input", which lifts the lock.
@@ -98,6 +98,7 @@ function applyCfg(prev) {
   if (!win) return;
   if (!TEST) { try { app.setLoginItemSettings({ openAtLogin: !!cfg.startup }); } catch {} }
   pushCfg(); top();
+  if (typeof startMedia === 'function' && media) startMedia();
   if (updater) { cfg.autoUpdate ? updater.start() : updater.stop(); }
   if (tray) tray.setContextMenu(buildMenu());
 }
@@ -116,6 +117,8 @@ const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volu
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
+const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' };
+function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { lastMedia = m; if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
 const selfup = require('./selfupdate'); let fallbackBusy = false;
 async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
@@ -220,6 +223,8 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { if (open) win.setIgnoreMouseEvents(!v, { forward: true }); });
   ipcMain.on('raise', () => top());
+  ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
+  startMedia();
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
@@ -228,7 +233,10 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('settings:get', () => ({ cfg, version: app.getVersion(), update: updater.snapshot(), defaults: DEFAULTS }));
   ipcMain.handle('settings:set', (_e, patch) => {
     const prev = Object.assign({}, cfg);
-    for (const k of Object.keys(DEFAULTS).concat(['startup'])) if (k in patch) cfg[k] = patch[k];
+    for (const k of Object.keys(DEFAULTS).concat(['startup'])) if (k !== 'look' && k in patch) cfg[k] = patch[k];
+    if (patch.look && typeof patch.look === 'object') { const L = Object.assign({}, DEFAULTS.look, cfg.look, patch.look); const num = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d)); const col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+      cfg.look = { c1: col(L.c1, '#5aa0ff'), c2: col(L.c2, '#b36bff'), c3: col(L.c3, '#ff6ab0'), glow: num(L.glow, 0, 150, 100), radius: num(L.radius, 14, 44, 32), fs: num(L.fs, 15, 28, 20), width: num(L.width, 480, 680, 620), bg: ['black', 'graphite', 'navy', 'plum', 'forest'].includes(L.bg) ? L.bg : 'black' };
+      if (win) { win.webContents.send('look', cfg.look); if (!open) { open = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('preview'); } }
     saveCfg(); applyCfg(prev); return cfg;
   });
   ipcMain.handle('settings:update', async () => { const r = await doUpdate(); return { text: r.text, snap: updater.snapshot() }; });
