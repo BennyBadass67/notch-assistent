@@ -175,13 +175,17 @@ function refreshLive() {
 setInterval(() => { if (timers.length && !document.hidden) refreshLive(); }, 1000);
 
 // --- input ---
+const DEFAULT_CHIPS = $('chips').innerHTML; let sugT = null, sugList = [];
+function renderChips(list) { if (!list.length) { $('chips').innerHTML = DEFAULT_CHIPS; sugList = []; return; } sugList = list; $('chips').innerHTML = ''; list.forEach((s, i) => { const sp = document.createElement('span'); sp.textContent = s; if (i === 0) sp.className = 'first'; $('chips').appendChild(sp); }); }
+inp.addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(async () => { const q = inp.value; renderChips(q.trim() ? await window.notch.suggest(q) : []); }, 70); });
 inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.random() * 120, .05, .02); });
 inp.addEventListener('keydown', async (e) => {
+  if (e.key === 'Tab' && sugList.length && inp.value.trim()) { e.preventDefault(); inp.value = sugList[0]; renderChips([]); return; }
   if (e.key === 'ArrowUp') { if (hist.length) { hi = Math.min(hist.length - 1, hi + 1); inp.value = hist[hist.length - 1 - hi]; } e.preventDefault(); return; }
   if (e.key === 'ArrowDown') { hi = Math.max(-1, hi - 1); inp.value = hi < 0 ? '' : hist[hist.length - 1 - hi]; e.preventDefault(); return; }
   if (e.key === 'Enter') {
     const t = inp.value.trim(); if (!t) return;
-    clearTimeout(closeT); stopSpeech(); hist.push(t); hi = -1; inp.value = '';
+    clearTimeout(closeT); stopSpeech(); renderChips([]); hist.push(t); hi = -1; inp.value = '';
     out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
     const r = await window.notch.cmd(t);
     const sub = r.speak && r.text && speakOn && !r.card && !r.files;

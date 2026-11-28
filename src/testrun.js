@@ -28,6 +28,8 @@ exports.run = ({ win, place, setOpen, handle, getOpen, screen, openSettings }) =
     await win.webContents.executeJavaScript("applyLook({c1:'#5aa0ff',c2:'#b36bff',c3:'#ff6ab0',bg:'black',radius:32,width:620,glow:100,fs:20}); window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',app:'Spotify'}); document.getElementById('island').classList.remove('speaking','hasout'); document.getElementById('out').innerHTML='';"); setOpen(false); await sleep(1000); await shot('f-music-idle'); setOpen(true); await sleep(900); await shot('g-music-open');
     await win.webContents.executeJavaScript("window.__setMedia({status:'none'}); timers = []; refreshLive(); applyLook({iw:210,ih:34,ir:17,ig:70,breathe:1,ishow:'clock',c1:'#00ffd5',c2:'#7a5cff',c3:'#ff3df2'});"); setOpen(false); await sleep(1500); await shot('h-idle-custom');
     await win.webContents.executeJavaScript("document.getElementById('island').classList.add('peek'); layout();"); await sleep(900); await shot('i-idle-peek');
+    setOpen(false); await sleep(600); setOpen(true); await sleep(800);
+    await win.webContents.executeJavaScript("(()=>{const i=document.getElementById('inp');i.value='åpne';i.dispatchEvent(new Event('input'));})()"); await sleep(700); await shot('j-suggest');
     res.display = d.bounds; res.winBounds = win.getBounds();
     const sw = openSettings(); await sleep(900); fs.writeFileSync(out + '/7-settings.png', (await sw.webContents.capturePage()).toPNG());
     fs.writeFileSync(out + '/result.json', JSON.stringify(res)); process.exit(0);
