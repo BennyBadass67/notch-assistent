@@ -6,7 +6,7 @@ const hist = []; let hi = -1;
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
 function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
 function layout() {
-  if (isOpen) setSize(620, Math.min(420, content.offsetHeight), 30);
+  if (isOpen) setSize(620, Math.min(430, content.offsetHeight), 32);
   else if (isl.classList.contains('livemode')) setSize(236, 32, 16);
   else setSize(170, 30, 15);
 }
@@ -20,16 +20,43 @@ document.addEventListener('mouseleave', () => { hover = false; setInteractive(fa
 
 function words(el, text, cls) {
   const frag = document.createDocumentFragment(); const ws = text.split(/(\s+)/); let i = 0;
-  const step = Math.min(16, 700 / Math.max(1, ws.length));
-  for (const w of ws) { if (/^\s+$/.test(w)) { frag.appendChild(document.createTextNode(w)); continue; } const s = document.createElement('span'); s.className = 'w'; s.style.setProperty('--i', i++); s.style.animationDelay = (i * step) + 'ms'; s.textContent = w; frag.appendChild(s); }
+  const step = Math.min(22, 800 / Math.max(1, ws.length));
+  for (const w of ws) { if (/^\s+$/.test(w)) { frag.appendChild(document.createTextNode(w)); continue; } const s = document.createElement('span'); s.className = 'w'; s.style.animationDelay = (i++ * step) + 'ms'; s.textContent = w; frag.appendChild(s); }
   const d = document.createElement('div'); if (cls) d.className = cls; d.appendChild(frag); el.appendChild(d);
+}
+const ICON_VOL = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z" fill="#fff"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>';
+function fmtT(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0') : m + ':' + String(x).padStart(2, '0'); }
+function el(html) { const t = document.createElement('div'); t.innerHTML = html.trim(); return t.firstChild; }
+function card(c, text) {
+  if (c.kind === 'volume') {
+    const v = c.op === 'mute' ? 0 : c.op === 'set' ? c.value : null;
+    const n = el('<div class="card"><div class="vol">' + ICON_VOL + '<div class="track"><i></i></div><span class="pct"></span></div></div>');
+    const bar = n.querySelector('i'), pct = n.querySelector('.pct');
+    if (v == null) { bar.style.transform = 'scaleX(' + (c.op === 'up' ? .75 : .35) + ')'; pct.textContent = c.op === 'up' ? '↑' : '↓'; }
+    else { requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transform = 'scaleX(' + v / 100 + ')'; })); pct.textContent = v + '%'; }
+    return n;
+  }
+  if (c.kind === 'timer') {
+    const n = el('<div class="card"><svg class="ring" width="64" height="64" viewBox="0 0 54 54"><circle class="bg" cx="27" cy="27" r="22"/><circle class="fg" cx="27" cy="27" r="22"/></svg><div><div class="big"></div><div class="cap"></div></div></div>');
+    n.querySelector('.big').textContent = fmtT(c.ms); n.querySelector('.cap').textContent = c.label ? c.label : 'Timer startet';
+    const fg = n.querySelector('.fg'); requestAnimationFrame(() => requestAnimationFrame(() => { fg.style.strokeDashoffset = '0'; }));
+    return n;
+  }
+  if (c.kind === 'open') {
+    const l = String(c.label || '?'); return el('<div class="card"><div class="av"></div><div><div class="t"></div><div class="cap">Åpner nå</div></div></div>').constructor && (() => { const n = el('<div class="card"><div class="av"></div><div><div class="t"></div><div class="cap">Åpner nå</div></div></div>'); n.querySelector('.av').textContent = l.replace(/^www\./, '')[0].toUpperCase(); n.querySelector('.t').textContent = l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/^./, (x) => x.toUpperCase()).slice(0, 40); return n; })();
+  }
+  if (c.kind === 'big') { const n = el('<div class="card"><div><div class="big"></div><div class="cap"></div></div></div>'); n.querySelector('.big').textContent = c.big; n.querySelector('.cap').textContent = c.small || ''; return n; }
+  return null;
 }
 function show(r) {
   out.innerHTML = '';
-  if (r.text) words(out, r.text, r.ok ? '' : 'err');
-  (r.files || []).forEach(f => { const a = document.createElement('a'); a.className = 'file'; a.textContent = f; a.onclick = () => window.notch.reveal(f); a.ondblclick = () => window.notch.openFile(f); out.appendChild(a); });
+  isl.classList.remove('thinking');
+  const c = r.card && card(r.card, r.text);
+  if (c) out.appendChild(c); else if (r.text) words(out, r.text, r.ok ? '' : 'err');
+  (r.files || []).forEach(f => { const a = document.createElement('a'); a.className = 'file'; const ext = (f.split('.').pop() || '').slice(0, 4); a.innerHTML = '<b></b><span></span>'; a.querySelector('b').textContent = f.includes('.') ? ext : 'mappe'; a.querySelector('span').textContent = f; a.style.animationDelay = (out.children.length * 60) + 'ms'; a.onclick = () => window.notch.reveal(f); a.ondblclick = () => window.notch.openFile(f); out.appendChild(a); });
   isl.classList.toggle('hasout', !!out.firstChild);
 }
+window.__show = show;
 function scheduleClose(ms) { clearTimeout(closeT); closeT = setTimeout(() => { if (!inp.value && !hover && !speaking) window.notch.close(); else if (speaking || hover) scheduleClose(1500); }, ms); }
 
 // --- speech out ---
@@ -60,12 +87,14 @@ async function speak(text) {
 window.notch.on('state', ({ open, speak: sp }) => {
   isOpen = open; if (sp !== undefined) speakOn = sp;
   if (open) { isl.classList.remove('idle', 'hidden'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); }
-  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
+  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
 });
 let showIdle = true;
 function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('livemode') && !speaking); }
 window.notch.on('config', (c) => { showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
 window.notch.on('toast', ({ title, body, speak: sp }) => { out.innerHTML = ''; words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(6000); });
+window.notch.on('focus-input', () => { if (isOpen) { inp.focus({ preventScroll: true }); } });
+window.addEventListener('focus', () => { if (isOpen) inp.focus(); });
 window.notch.on('timers', (t) => { timers = t; refreshLive(); });
 
 // --- live activity (timer countdown in the idle notch) ---
@@ -85,9 +114,10 @@ inp.addEventListener('keydown', async (e) => {
   if (e.key === 'Enter') {
     const t = inp.value.trim(); if (!t) return;
     clearTimeout(closeT); stopSpeech(); hist.push(t); hi = -1; inp.value = '';
-    out.innerHTML = ''; words(out, '…', ''); isl.classList.add('hasout');
+    out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
     const r = await window.notch.cmd(t); show(r);
     if (r.speak && r.text) speak(r.text);
+    else if (r.card && r.card.kind === 'timer') scheduleClose(3200);
     else if (r.ok && !r.files && !/\n/.test(r.text) && r.text.length < 90) scheduleClose(1800);
   }
 });

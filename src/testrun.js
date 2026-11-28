@@ -17,6 +17,13 @@ exports.run = ({ win, place, setOpen, handle, getOpen, screen, openSettings }) =
     setOpen(true); await sleep(700);
     await type('hvorfor er himmelen blå'); await sleep(7000); await shot('5-ai');
     await type('/hjelp'); await sleep(1200); await shot('6-help');
+    const showJ = (o) => win.webContents.executeJavaScript('window.__show(' + JSON.stringify(o) + ')');
+    await showJ({ ok: true, text: 'Volum satt til 65%.', card: { kind: 'volume', op: 'set', value: 65 } }); await sleep(1300); await shot('8-volume');
+    await showJ({ ok: true, text: 'x', card: { kind: 'timer', ms: 300000, label: 'pasta' } }); await sleep(1300); await shot('9-timercard');
+    await showJ({ ok: true, text: 'x', card: { kind: 'open', label: 'youtube' } }); await sleep(1000); await shot('b-open');
+    await showJ({ ok: true, text: 'Fant 3 treff:', files: ['C:\\Users\\ben\\Documents\\lekser.pdf', 'C:\\Users\\ben\\Desktop\\lekser-utkast.docx', 'C:\\Users\\ben\\Downloads\\Godot'] }); await sleep(1100); await shot('c-files');
+    await showJ({ ok: true, text: 'Klokka er 15:52.', card: { kind: 'big', big: '15:52', small: 'lørdag 28. november' } }); await sleep(900); await shot('d-big');
+    await win.webContents.executeJavaScript("document.getElementById('island').classList.add('thinking');document.getElementById('out').innerHTML='<div class=\"dots\"><i></i><i></i><i></i></div>';document.getElementById('island').classList.add('hasout')"); await sleep(1500); await shot('e-thinking');
     res.display = d.bounds; res.winBounds = win.getBounds();
     const sw = openSettings(); await sleep(900); fs.writeFileSync(out + '/7-settings.png', (await sw.webContents.capturePage()).toPNG());
     fs.writeFileSync(out + '/result.json', JSON.stringify(res)); process.exit(0);

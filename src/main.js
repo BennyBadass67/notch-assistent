@@ -8,7 +8,8 @@ const tts = require('./tts');
 const { Updater } = require('./updater');
 
 const TEST = process.env.NOTCH_TEST === '1';
-const WIN_W = 680, WIN_H = 440;
+const WIN_W = 700, WIN_H = 470;
+let uioKeys = null, injecting = false;
 let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, quitting = false, globalFallback = false;
 const state = { timers: [] };
 const history = [];
@@ -29,11 +30,22 @@ function place() {
 function top() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
 function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak }); }
 function pushTimers() { if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
+// Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
+// so injecting one harmless key (F24) first makes us "the process that received the last input", which lifts the lock.
+function grabFocus() {
+  try { if (hookRef && uioKeys) { injecting = true; hookRef.keyTap(uioKeys.F24); setTimeout(() => { injecting = false; }, 80); } } catch (e) { log('inject failed', e.message); }
+  win.setFocusable(true); top(); win.show(); win.focus(); win.webContents.focus();
+  win.webContents.send('focus-input');
+  for (const ms of [50, 120, 250, 450, 800]) setTimeout(() => {
+    if (!open || win.isDestroyed()) return;
+    if (!win.isFocused()) { try { hookRef && uioKeys && hookRef.keyTap(uioKeys.F24); } catch {} win.focus(); }
+    win.webContents.focus(); win.webContents.send('focus-input');
+  }, ms);
+}
 function setOpen(v) {
   open = v;
   if (v) {
-    place(); win.setFocusable(true); top(); win.show(); win.focus();
-    win.webContents.send('state', { open: true, speak: cfg.speak });
+    place(); win.webContents.send('state', { open: true, speak: cfg.speak }); grabFocus();
   } else {
     win.webContents.send('state', { open: false });
     win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); // give focus back to the app underneath
@@ -133,10 +145,11 @@ const KEYS = { 'left-ctrl': 'Ctrl', 'right-ctrl': 'CtrlRight', 'left-alt': 'Alt'
 function keyHook() {
   let uio;
   try { uio = require('uiohook-napi'); } catch (e) { log('uiohook unavailable', e.message); return false; }
-  const { uIOhook, UiohookKey } = uio; hookRef = uIOhook;
+  const { uIOhook, UiohookKey } = uio; hookRef = uIOhook; uioKeys = UiohookKey;
   const st = {}; let anyOther = false;
   const code = (name) => UiohookKey[KEYS[name]];
   uIOhook.on('keydown', (e) => {
+    if (injecting || e.keycode === UiohookKey.F24) return;
     const watched = cfg.textKey && cfg.textKey !== 'none' && code(cfg.textKey) === e.keycode;
     if (watched) { if (!st[e.keycode]) st[e.keycode] = { at: Date.now(), other: false }; }
     else for (const k in st) st[k].other = true;
@@ -145,6 +158,7 @@ function keyHook() {
   });
   uIOhook.on('mousedown', () => { for (const k in st) st[k].other = true; });
   uIOhook.on('keyup', (e) => {
+    if (injecting || e.keycode === UiohookKey.F24) return;
     const s = st[e.keycode]; if (!s) return; delete st[e.keycode];
     if (s.other || Date.now() - s.at > 450) return;
     toggle();

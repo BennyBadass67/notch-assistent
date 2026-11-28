@@ -157,7 +157,7 @@ async function execute(intent, P, state) {
     case 'volume': {
       await P.volume(intent.op, intent.value);
       const text = { mute: 'Demper lyden.', unmute: 'Lyd på.', set: `Volum satt til ${intent.value}%.`, up: `Skrur opp volumet.`, down: `Skrur ned volumet.` }[intent.op];
-      return { ok: true, text };
+      return { ok: true, text, card: { kind: 'volume', op: intent.op, value: intent.value } };
     }
     case 'timer': {
       const id = Date.now() + Math.random();
@@ -168,7 +168,7 @@ async function execute(intent, P, state) {
         P.notify(label === 'Timer' ? 'Timeren er ferdig' : 'Påminnelse', label === 'Timer' ? fmtDur(intent.ms) + ' er gått.' : label);
       }, intent.ms);
       state.timers.push({ id, label, due, handle });
-      return { ok: true, text: intent.label ? `Greit, jeg minner deg på «${intent.label}» om ${fmtDur(intent.ms)}.` : `Timer satt: ${fmtDur(intent.ms)}.` };
+      return { ok: true, text: intent.label ? `Greit, jeg minner deg på «${intent.label}» om ${fmtDur(intent.ms)}.` : `Timer satt: ${fmtDur(intent.ms)}.`, card: { kind: 'timer', ms: intent.ms, label: intent.label || '' } };
     }
     case 'timer-cancel': {
       const n = state.timers.length; state.timers.forEach(x => P.clearTimer(x.handle)); state.timers = [];
@@ -180,19 +180,19 @@ async function execute(intent, P, state) {
     }
     case 'time': {
       const d = new Date(P.now());
-      return { ok: true, text: 'Klokka er ' + d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + '.' };
+      const tt = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }); return { ok: true, text: 'Klokka er ' + tt + '.', card: { kind: 'big', big: tt, small: d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }) } };
     }
     case 'date': {
       const d = new Date(P.now());
       return { ok: true, text: 'I dag er det ' + d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.' };
     }
-    case 'app': { const r = await P.openApp(intent.app); return r === false ? { ok: false, text: `Fant ikke ${intent.label}.` } : { ok: true, text: `Åpner ${intent.label}.` }; }
+    case 'app': { const r = await P.openApp(intent.app); return r === false ? { ok: false, text: `Fant ikke ${intent.label}.` } : { ok: true, text: `Åpner ${intent.label}.`, card: { kind: 'open', label: intent.label } }; }
     case 'app-guess': {
       const r = await P.guessApp(intent.name);
-      if (r === true || (r && r.ok)) return { ok: true, text: `Åpner ${intent.name}.` };
+      if (r === true || (r && r.ok)) return { ok: true, text: `Åpner ${intent.name}.`, card: { kind: 'open', label: intent.name } };
       return { ok: false, text: `Fant ingen app eller nettside som heter «${intent.name}».` };
     }
-    case 'url': await P.openUrl(intent.url); return { ok: true, text: `Åpner ${intent.label}.` };
+    case 'url': await P.openUrl(intent.url); return { ok: true, text: `Åpner ${intent.label}.`, card: { kind: 'open', label: intent.label } };
     case 'search': await P.openUrl('https://www.google.com/search?q=' + encodeURIComponent(intent.query)); return { ok: true, text: `Søker etter «${intent.query}».` };
     case 'find-file': {
       const files = await P.find(intent.query);
@@ -202,7 +202,7 @@ async function execute(intent, P, state) {
     case 'lock': await P.lock(); return { ok: true, text: 'Låser PC-en.' };
     case 'math': {
       const v = safeMath(intent.expr);
-      return v == null ? { ok: false, text: 'Fikk ikke regnet ut det.' } : { ok: true, text: `${intent.expr.replace(/\*\*/g, '^')} = ${+v.toFixed(10)}` };
+      return v == null ? { ok: false, text: 'Fikk ikke regnet ut det.' } : { ok: true, text: `${intent.expr.replace(/\*\*/g, '^')} = ${+v.toFixed(10)}`, card: { kind: 'big', big: String(+v.toFixed(10)), small: intent.expr.replace(/\*\*/g, '^') } };
     }
     case 'say': return { ok: true, text: intent.text, speak: true };
     case 'ask': return await P.ask(intent.text);
