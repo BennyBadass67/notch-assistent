@@ -1,5 +1,5 @@
 'use strict';
-const { powerMonitor, app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, Notification, nativeImage, shell, session } = require('electron');
+const { clipboard, powerMonitor, app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, Notification, nativeImage, shell, session } = require('electron');
 const path = require('path'), fs = require('fs');
 const { parse, execute } = require('./commands');
 const platform = require('./platform');
@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -114,7 +114,7 @@ const P = Object.assign({}, platform, { notify, ask: async (t) => {
   const res = await execute(r.intent, P, state); pushTimers(); return res;
 } });
 
-const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• oppdater · versjon · innstillinger\nVenstre Ctrl åpner/lukker.';
+const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• oppdater · versjon · innstillinger\n• 5 km til miles · 100 f til c · oversett hei til engelsk\n• husk at … · huskeliste · notat … · fokus 25 · dagen min · utklippstavle\nVenstre Ctrl åpner/lukker.';
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
@@ -143,6 +143,8 @@ async function proactiveTick() {
     open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); win.webContents.send('toast', { title: 'Notch', body, speak: true });
   } catch (e) { log('proactive error', e.message); }
 }
+const tools = require('./tools'); const clips = new tools.History(20); let clipTimer = null;
+function clipTick() { try { if (cfg.clipboardHistory) clips.push(clipboard.readText()); } catch {} }
 const control = require('./control'); let pendingCtl = null;
 function passiveSay(body) { if (!win || win.isDestroyed()) return; if (!open) { open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('toast', { title: 'Notch', body, speak: false }); }
 function runControl(steps) {
@@ -200,6 +202,18 @@ async function handle(text) {
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
   lastInputAt = Date.now();
   if (pendingCtl) { const p = pendingCtl; if (/^(ja|jepp|yes|ok|utfør)$/.test(tl) && Date.now() < p.until && cfg.control) { pendingCtl = null; runControl(p.steps); return { ok: true, text: 'Utfører. (Nødstopp: Ctrl+Alt+X)' }; } if (/^(nei|nope|avbryt|stopp)$/.test(tl)) { pendingCtl = null; return { ok: true, text: 'Avbrutt.' }; } if (Date.now() >= p.until) pendingCtl = null; }
+  const cv = tools.convert(text); if (cv) { const [l, r] = cv.text.split(' = '); return { ok: true, text: cv.text, card: { kind: 'big', big: r, small: l } }; }
+  const tt = tools.parseTool(text);
+  if (tt) {
+    if (tt.op === 'clips') { if (!cfg.clipboardHistory) return { ok: true, text: 'Utklippstavle-historikk er av. Slå den på i Innstillinger > Generelt (lagres bare i minnet, aldri på disk).' }; return { ok: true, text: clips.items.length ? 'Sist kopiert (skriv «kopier 2» for å hente en):\n' + clips.items.slice(0, 6).map((c, i) => `${i + 1}. ${c.replace(/\s+/g, ' ').slice(0, 70)}`).join('\n') : 'Ingenting kopiert ennå.' }; }
+    if (tt.op === 'clip-get') { const c = clips.get(tt.n); if (!c) return { ok: false, text: 'Fant ikke den.' }; clipboard.writeText(c); return { ok: true, text: `Kopiert på nytt: ${c.slice(0, 60)}` }; }
+    if (tt.op === 'note-add' && memory) { (memory.d.nb = memory.d.nb || []).push({ t: tt.text.slice(0, 300), at: Date.now() }); memory.save(); return { ok: true, text: 'Notert.' }; }
+    if (tt.op === 'notes' && memory) { const n = memory.d.nb || []; return { ok: true, text: n.length ? 'Notater:\n' + n.slice(-8).map((x, i) => `${i + 1}. ${x.t}`).join('\n') : 'Ingen notater ennå. Skriv «notat ...».' }; }
+    if (tt.op === 'focus') { const res = await execute({ type: 'timer', ms: tt.min * 60000, label: 'fokus' }, P, state); pushTimers(); return Object.assign(res, { text: `Fokusmodus i ${tt.min} min. Jeg sier fra når tiden er ute, og holder meg stille.` }); }
+    if (tt.op === 'overview') { const d = new Date(); const tm = state.timers.length; const o = memory ? memory.open().length : 0; const nb = memory ? (memory.d.nb || []).length : 0; return { ok: true, text: `${d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' })}, klokka ${d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}.\n${tm ? tm + ' aktive timere' : 'Ingen timere'} · ${o ? o + ' ting å huske' : 'ingen huskelapper'} · ${nb} notater.` }; }
+    if (tt.op === 'translate') return P.ask(`Oversett til ${tt.lang}. Svar KUN med oversettelsen, ingenting annet: ${tt.text}`);
+    if (tt.op === 'explain') return P.ask(`Forklar kort og enkelt på norsk, for en 15-åring, maks 4 setninger: ${tt.text}`);
+  }
   if (cfg.control) { const ds = control.parseDirect(text); if (ds) return P.control({ steps: ds }); }
   const pm = memory && parseMemory(text);
   if (pm) {
@@ -281,6 +295,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
   try { globalShortcut.register('Control+Alt+X', () => { pendingCtl = null; const s = control.stop(); log('EMERGENCY STOP', s); passiveSay(s ? 'Nødstopp: stoppet.' : 'Nødstopp: ingenting kjørte.'); }); } catch {}
+  if (!clipTimer) clipTimer = setInterval(clipTick, 1200);
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
