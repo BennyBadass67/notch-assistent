@@ -116,17 +116,35 @@ const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volu
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
+const selfup = require('./selfupdate'); let fallbackBusy = false;
+async function fallbackUpdate() {
+  if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
+  let y; try { y = await selfup.latest(); } catch (e) { return { ok: false, text: 'Kunne ikke sjekke: ' + e.message }; }
+  if (!selfup.newer(y.version, app.getVersion())) return { ok: true, text: `Du har siste versjon (v${app.getVersion()}).` };
+  fallbackBusy = true;
+  (async () => {
+    try {
+      win.webContents.send('toast', { title: 'Oppdatering', body: `Laster ned v${y.version}…` });
+      const f = await selfup.download(y, selfup.BASE);
+      win.webContents.send('toast', { title: 'Oppdatering', body: `Installerer v${y.version}. Notch starter på nytt om litt.` });
+      quitting = true; try { hookRef && hookRef.stop(); } catch {}
+      setTimeout(() => { try { selfup.runInstaller(f); } catch (e) { log('runInstaller', e.message); fallbackBusy = false; quitting = false; win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); return; } setTimeout(() => app.exit(0), 1500); }, 500);
+    } catch (e) { fallbackBusy = false; log('fallback update failed', e.message); win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); }
+  })();
+  return { ok: true, text: `Fant v${y.version}. Laster ned og installerer automatisk, vent litt…` };
+}
 async function doUpdate() {
   if (updater.state === 'ready') { updater.installNow(); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
   const s = await updater.check({ manual: true });
-  if (s.state === 'error') return { ok: false, text: 'Kunne ikke sjekke: ' + s.error };
+  if (s.state === 'error') { log('electron-updater feilet, bruker reserve:', s.error); return fallbackUpdate(); }
   if (s.state === 'downloading' || s.state === 'checking') {
     await new Promise(r => { const t = setTimeout(r, 8000); const f = () => { if (updater.state !== 'checking') { clearTimeout(t); updater.off('state', f); r(); } }; updater.on('state', f); });
   }
   const n = updater.snapshot();
-  if (n.state === 'uptodate') return { ok: true, text: `Du har siste versjon (v${n.current}).` };
+  if (n.state === 'uptodate') return fallbackUpdate(); // double-check against latest.yml directly
   if (n.state === 'downloading') return { ok: true, text: `Fant v${n.next}, laster ned (${n.progress}%). Skriv «oppdater» igjen for å installere når den er klar.` };
-  if (n.state === 'ready') { updater.installNow(); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
+  if (n.state === 'ready') { updater.installNow(); setTimeout(() => { if (!quitting || true) fallbackUpdate(); }, 30000); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
+  if (n.state === 'error') return fallbackUpdate();
   return { ok: n.state !== 'error', text: describe(n) };
 }
 
@@ -180,10 +198,11 @@ function buildMenu() {
     { type: 'separator' }, { label: 'Avslutt', click: () => app.quit() }]);
 }
 
-if (!TEST && !app.requestSingleInstanceLock()) app.quit();
+// After an update the installer starts the new version while the old one may still be shutting down: wait for the lock instead of quitting.
+const lockP = new Promise((res) => { if (TEST || app.requestSingleInstanceLock()) return res(); let n = 0; const iv = setInterval(() => { if (app.requestSingleInstanceLock()) { clearInterval(iv); res(); } else if (++n > 24) { clearInterval(iv); app.exit(0); } }, 500); });
 app.on('second-instance', () => { if (win) setOpen(true); });
 
-app.whenReady().then(() => {
+Promise.all([app.whenReady(), lockP]).then(() => {
   cfgPath = path.join(app.getPath('userData'), 'config.json'); loadCfg();
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media'));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media');
