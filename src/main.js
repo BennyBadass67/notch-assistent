@@ -33,7 +33,24 @@ function place() {
 function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
 function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
 function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' } }); }
-function pushTimers() { if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
+let lastTimersJson = '';
+function timersFile() { return path.join(app.getPath('userData'), 'timers.json'); }
+let timersReady = false;
+function saveTimers() { if (!timersReady || TEST) return; try { const j = JSON.stringify(state.timers.map(t => ({ label: t.label, due: t.due }))); if (j === lastTimersJson) return; lastTimersJson = j; fs.writeFileSync(timersFile() + '.tmp', j); fs.renameSync(timersFile() + '.tmp', timersFile()); } catch (e) { log('saveTimers', e.message); } }
+async function restoreTimers() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(timersFile(), 'utf8')); const now = Date.now(); let n = 0;
+    for (const t of Array.isArray(arr) ? arr.slice(0, 50) : []) {
+      if (!t || typeof t.due !== 'number') continue; const label = String(t.label || '').slice(0, 80);
+      if (t.due > now) { await execute({ type: 'timer', ms: t.due - now, label: label === 'Timer' ? '' : label }, P, state); n++; }
+      else if (now - t.due < 6 * 3600e3) notify('Påminnelse du gikk glipp av', (label && label !== 'Timer' ? label : 'En timer') + ' (gikk av mens Notch var avslått)');
+    }
+    if (n) log('restored timers', n);
+  } catch {}
+  timersReady = true; pushTimers();
+}
+setInterval(() => saveTimers(), 4000);
+function pushTimers() { saveTimers(); if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
 // Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
 // so injecting one harmless key (F24) first makes us "the process that received the last input", which lifts the lock.
 function grabFocus() {
@@ -382,6 +399,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   try { globalShortcut.register('Control+Alt+X', () => { pendingCtl = null; const s = control.stop(); log('EMERGENCY STOP', s); passiveSay(s ? 'Nødstopp: stoppet.' : 'Nødstopp: ingenting kjørte.'); }); } catch {}
   if (!clipTimer) clipTimer = setInterval(clipTick, 1200);
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
+  restoreTimers();
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const t0 = Date.now(); const r = await tts.synthChunk(text, cfg.voice, log); log('tts chunk', (Date.now() - t0) + 'ms', r ? 'ok' : 'fail'); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
