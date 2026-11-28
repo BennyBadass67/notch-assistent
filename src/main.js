@@ -85,6 +85,7 @@ function createWindow() {
   win.webContents.on('render-process-gone', (_e, d) => { log('renderer gone', d && d.reason); if (!quitting) setTimeout(() => { try { win.reload(); } catch {} }, 300); });
   win.on('unresponsive', () => { log('window unresponsive'); try { win.reload(); } catch {} });
   win.on('focus', () => top()); win.on('blur', () => { top(); setTimeout(top, 80); setTimeout(top, 300); });
+  if (!TEST) setTimeout(() => { try { if (win && !win.isDestroyed()) require('./zorder').start(win, log); } catch (e) { log('zorder', e.message); } }, 1200);
   if (!watchdogOn) { watchdogOn = true; let n = 0;
     setInterval(() => {
       if (TEST || quitting || !win || win.isDestroyed()) return; n++;
@@ -200,6 +201,7 @@ let updSteps = [];
 function ustep(s) { const l = new Date().toISOString().slice(11, 19) + ' ' + s; updSteps.push(l); log('update:', s); try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), l + '\n'); } catch {} }
 function utoast(title, body, ms) { try { win.webContents.send('toast', { title, body, ms }); } catch {} }
 function killChildren() {
+  try { require('./zorder').stop(); } catch {}
   try { hookRef && hookRef.stop(); } catch {} try { media && media.stop(); } catch {}
   if (process.platform === 'win32') { try { require('child_process').execSync('taskkill /F /T /FI "IMAGENAME eq Notch.exe" /FI "PID ne ' + process.pid + '"', { stdio: 'ignore', timeout: 5000 }); } catch {} try { require('child_process').execSync('wmic process where "CommandLine like \'%notch-media.ps1%\'" call terminate', { stdio: 'ignore', timeout: 5000 }); } catch {} }
 }
@@ -394,4 +396,4 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   } else require('./testrun').run({ win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
 });
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; try { require('./zorder').stop(); } catch {} });
