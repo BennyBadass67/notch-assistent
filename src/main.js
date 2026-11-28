@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -143,6 +143,7 @@ async function proactiveTick() {
     open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); win.webContents.send('toast', { title: 'Notch', body, speak: true });
   } catch (e) { log('proactive error', e.message); }
 }
+const localLlm = require('./local'); let localBusy = false;
 const tools = require('./tools'); const clips = new tools.History(20); let clipTimer = null;
 function clipTick() { try { if (cfg.clipboardHistory) clips.push(clipboard.readText()); } catch {} }
 const control = require('./control'); let pendingCtl = null;
@@ -291,9 +292,17 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { if (open) win.setIgnoreMouseEvents(!v, { forward: true }); });
   ipcMain.handle('settings:log', () => { const rd = (n) => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-40).join('\n'); } catch { return ''; } }; return rd('log.txt') + '\n--- update.log ---\n' + rd('update.log'); });
+  ipcMain.handle('settings:local-install', async () => {
+    if (localBusy) return { ok: false, text: 'Holder allerede på…' }; localBusy = true;
+    const prog = (t) => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('local-progress', t); };
+    try { const model = await localLlm.install(prog); cfg.localModel = model; saveCfg(); require('./ai').setLocal(model); return { ok: true, text: 'Ferdig! Enkle kommandoer kjører nå lokalt (' + model + '), vanskelige spørsmål går til den store modellen.' }; }
+    catch (e) { log('local install failed', e.message); return { ok: false, text: 'Feilet: ' + e.message }; } finally { localBusy = false; }
+  });
+  ipcMain.handle('settings:local-off', () => { cfg.localModel = ''; saveCfg(); require('./ai').setLocal(null); return { ok: true }; });
   ipcMain.on('raise', () => top());
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
+  if (cfg.localModel) require('./ai').setLocal(cfg.localModel);
   try { globalShortcut.register('Control+Alt+X', () => { pendingCtl = null; const s = control.stop(); log('EMERGENCY STOP', s); passiveSay(s ? 'Nødstopp: stoppet.' : 'Nødstopp: ingenting kjørte.'); }); } catch {}
   if (!clipTimer) clipTimer = setInterval(clipTick, 1200);
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);

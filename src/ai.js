@@ -54,10 +54,18 @@ function toIntent(a) {
   return null;
 }
 
+let localModel = null; function setLocal(m) { localModel = m || null; }
+async function localPlan(messages) {
+  try {
+    const r = await fetch('http://127.0.0.1:11434/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: localModel, stream: false, format: 'json', options: { temperature: 0, num_predict: 120 }, messages }), signal: AbortSignal.timeout(15000) });
+    const t = ((await r.json()).message || {}).content; const j = extractJson(t); const it = toIntent(j);
+    return it && it.type !== 'say' && it.type !== 'control' ? { text: t, via: 'lokal' } : null;   // local model only handles simple actions; questions go to the big model
+  } catch { return null; }
+}
 // plan(text, history) -> { intent } | { fail: text }
 async function plan(text, history) {
   const messages = [{ role: 'system', content: TOOLS_PROMPT }, ...(history || []).slice(-6), { role: 'user', content: text }];
-  const r = await chat(messages);
+  const r = (localModel && await localPlan(messages)) || await chat(messages);
   if (!r) return { fail: 'Jeg får ikke kontakt med AI-hjernen akkurat nå (ingen nett eller Cloudflare nede). Faste kommandoer som «åpne chrome» og «timer 5 min» virker fortsatt.' };
   let intent = toIntent(extractJson(r.text));
   if (!intent) { const m = r.text.match(/"text"\s*:\s*"([\s\S]*?)(?:"\s*}|$)/); intent = { type: 'say', text: (m ? m[1] : r.text.replace(/[{}"]/g, '')).trim().slice(0, 500) }; }
@@ -71,4 +79,4 @@ async function transcribe(buf) {
 // Whisper invents subtitle credits on silence/noise; drop those.
 const HALLU = /(teksting av|undertekster|subtitles? by|takk for at du så|thanks for watching|amara\.org|www\.|nicolai winther|textet von)/i;
 function cleanTranscript(t) { t = String(t).trim(); return (!t || HALLU.test(t) || t.length < 2) ? '' : t; }
-module.exports = { cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };
+module.exports = { setLocal, cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };

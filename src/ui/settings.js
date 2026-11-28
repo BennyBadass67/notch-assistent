@@ -24,3 +24,7 @@ for (const k of LK) $(k)[isChk(k) ? 'onchange' : 'oninput'] = () => { const v = 
 $('lookreset').onclick = async () => fillLook((await window.notch.settings.set({ look: window.__ld })).look);
 
 $('logbtn').onclick = async () => { const b = $('logbox'); b.style.display = 'block'; b.textContent = await window.notch.settings.log(); b.scrollTop = b.scrollHeight; };
+
+window.notch.on('local-progress', (t) => { $('localres').textContent = t; });
+$('localon').onclick = async () => { $('localon').disabled = true; $('localres').textContent = 'Starter…'; const r = await window.notch.settings.localInstall(); $('localres').textContent = r.text; $('localon').disabled = false; };
+$('localoff').onclick = async () => { await window.notch.settings.localOff(); $('localres').textContent = 'Av. Bruker bare skymodellen.'; };
