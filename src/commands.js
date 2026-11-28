@@ -1,0 +1,211 @@
+'use strict';
+// Norwegian command parser + executor. Platform actions are injected so it can be tested anywhere.
+
+const APPS = {
+  chrome: 'chrome', krom: 'chrome', 'google chrome': 'chrome',
+  edge: 'msedge', microsoft: 'msedge',
+  firefox: 'firefox',
+  notatblokk: 'notepad', notepad: 'notepad',
+  kalkulator: 'calc', kalkulatoren: 'calc', calculator: 'calc',
+  utforsker: 'explorer', filutforsker: 'explorer', filer: 'explorer', explorer: 'explorer',
+  innstillinger: 'ms-settings:', settings: 'ms-settings:',
+  oppgavebehandling: 'taskmgr', 'task manager': 'taskmgr',
+  terminal: 'wt', powershell: 'powershell', cmd: 'cmd',
+  paint: 'mspaint', 'klippeverktøy': 'snippingtool', 'snipping tool': 'snippingtool',
+  spotify: 'spotify', discord: 'discord', steam: 'steam', code: 'code', 'vs code': 'code', vscode: 'code',
+  roblox: 'roblox', 'roblox studio': 'roblox-studio',
+  word: 'winword', excel: 'excel', powerpoint: 'powerpnt',
+  kamera: 'microsoft.windows.camera:', klokke: 'ms-clock:',
+};
+
+const SITES = {
+  youtube: 'https://www.youtube.com', google: 'https://www.google.com', gmail: 'https://mail.google.com',
+  github: 'https://github.com', tiktok: 'https://www.tiktok.com', reddit: 'https://www.reddit.com',
+  vg: 'https://www.vg.no', nrk: 'https://www.nrk.no', finn: 'https://www.finn.no', chatgpt: 'https://chatgpt.com',
+  instagram: 'https://www.instagram.com', twitch: 'https://www.twitch.tv', netflix: 'https://www.netflix.com',
+  wikipedia: 'https://no.wikipedia.org', kart: 'https://maps.google.com', maps: 'https://maps.google.com',
+  yr: 'https://www.yr.no', snapchat: 'https://web.snapchat.com', discord: 'https://discord.com/app',
+};
+
+const NUMWORDS = { en:1, ett:1, to:2, tre:3, fire:4, fem:5, seks:6, sju:7, syv:7, åtte:8, ni:9, ti:10,
+  femten:15, tjue:20, tyve:20, tretti:30, førti:40, femti:50, seksti:60, nitti:90, hundre:100 };
+
+function num(s) {
+  if (s == null) return null;
+  s = String(s).trim().toLowerCase();
+  if (/^\d+([.,]\d+)?$/.test(s)) return parseFloat(s.replace(',', '.'));
+  if (s in NUMWORDS) return NUMWORDS[s];
+  return null;
+}
+
+// "5 min", "1 time og 30 minutter", "90 sekunder", "en halvtime", "1t 30m"
+function parseDuration(text) {
+  let t = text.toLowerCase();
+  let ms = 0, found = false;
+  if (/halvtime/.test(t)) { ms += 30 * 60000; found = true; }
+  const re = /(\d+(?:[.,]\d+)?|\b(?:en|ett|to|tre|fire|fem|seks|sju|syv|åtte|ni|ti|femten|tjue|tyve|tretti|førti|femti|seksti|nitti)\b)\s*(sekunder|sekund|sek|s\b|minutter|minutt|min|m\b|timer|time|t\b|h\b)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const n = num(m[1]); if (n == null) continue;
+    const u = m[2];
+    if (u.startsWith('s')) ms += n * 1000;
+    else if (u.startsWith('m')) ms += n * 60000;
+    else ms += n * 3600000;
+    found = true;
+  }
+  return found ? Math.round(ms) : null;
+}
+
+function fmtDur(ms) {
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const p = [];
+  if (h) p.push(h + (h === 1 ? ' time' : ' timer'));
+  if (m) p.push(m + (m === 1 ? ' minutt' : ' minutter'));
+  if (sec && !h) p.push(sec + ' sekunder');
+  return p.join(' og ') || '0 sekunder';
+}
+
+/**
+ * parse(text) -> intent object or null. Pure function.
+ */
+function parse(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return null;
+  const t = raw.toLowerCase().replace(/[.!?]+$/, '').trim();
+  let m;
+
+  // --- volume ---
+  if (/^(demp|mute|slå av lyd(en)?|skru av lyd(en)?|lyd av)$/.test(t)) return { type: 'volume', op: 'mute' };
+  if (/^(slå på lyd(en)?|skru på lyd(en)?|unmute|lyd på)$/.test(t)) return { type: 'volume', op: 'unmute' };
+  if ((m = t.match(/^(?:sett |skru |still )?(?:volum(?:et)?|lyd(?:en)?)(?: til| på)? (\d{1,3}) ?(?:%|prosent)?$/)) ||
+      (m = t.match(/^(?:sett |skru |still )?(?:volum(?:et)?|lyd(?:en)?) (\d{1,3}) ?(?:%|prosent)?$/)))
+    return { type: 'volume', op: 'set', value: Math.max(0, Math.min(100, +m[1])) };
+  if ((m = t.match(/^(?:skru |sett )?(?:volum(?:et)?|lyd(?:en)?)? ?(opp|ned)(?: med)?(?: (\d{1,3}))?/)) && /volum|lyd|skru/.test(t))
+    return { type: 'volume', op: m[1] === 'opp' ? 'up' : 'down', value: m[2] ? +m[2] : 10 };
+  if ((m = t.match(/^skru (?:det |den )?(opp|ned)$/))) return { type: 'volume', op: m[1] === 'opp' ? 'up' : 'down', value: 10 };
+  if (/^(høyere|mer lyd)$/.test(t)) return { type: 'volume', op: 'up', value: 10 };
+  if (/^(lavere|mindre lyd)$/.test(t)) return { type: 'volume', op: 'down', value: 10 };
+
+  // --- timer / reminder ---
+  if ((m = t.match(/^(?:sett |start |lag )?(?:en |et )?(?:timer|nedtelling|alarm)(?: på| for| til)?\s+(.+)$/))) {
+    const d = parseDuration(m[1]);
+    if (d) return { type: 'timer', ms: d, label: '' };
+  }
+  if ((m = t.match(/^(?:minn meg på|påminn meg om|minn meg om|påminnelse om|påminnelse)\s+(.+?)\s+om\s+(.+)$/))) {
+    const d = parseDuration(m[2]); if (d) return { type: 'timer', ms: d, label: m[1].replace(/^å /, '') };
+  }
+  if ((m = t.match(/^(?:minn meg på|påminn meg om|minn meg om|påminnelse)\s+om\s+(.+?)\s+(?:om|at|å)\s+(.+)$/))) {
+    const d = parseDuration(m[1]); if (d) return { type: 'timer', ms: d, label: m[2] };
+  }
+  if ((m = t.match(/^(?:minn meg på|påminn meg om|minn meg om)\s+(.+)$/))) {
+    // "minn meg på å drikke vann om 10 min"
+    const mm = m[1].match(/^(.+?)\s+om\s+(.+)$/);
+    if (mm) { const d = parseDuration(mm[2]); if (d) return { type: 'timer', ms: d, label: mm[1].replace(/^å /, '') }; }
+  }
+  if (/^(avbryt|stopp|slett) (alle )?(timere|timeren|timer|påminnelser)$/.test(t)) return { type: 'timer-cancel' };
+  if (/^(vis|hvilke|list) .*(timere|timer|påminnelser)/.test(t) || /^timere$/.test(t)) return { type: 'timer-list' };
+
+  // --- time/date ---
+  if (/^(hva er )?(klokka|klokken|tiden)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
+  if (/^(hvilken dag|hva er datoen|dato|hvilken dato|hva er det for dag)/.test(t) || /^(hva|hvilken) dag er det/.test(t)) return { type: 'date' };
+
+  // --- find files ---
+  if ((m = t.match(/^(?:finn|søk etter|let etter|hvor er)(?: filen| filer| fil| mappen| mappe)?(?: som heter| med navn| som inneholder)?\s+(.+?)(?: på pc(?:-?en)?(?: min)?)?$/)) &&
+      /(fil|mappe|dokument|bilde|pdf|\.\w{2,4}$)/.test(t) )
+    return { type: 'find-file', query: m[1].replace(/^(filen|filer|fil|mappen|mappe)\s+/, '') };
+  if ((m = t.match(/^finn (?:filen |filer |fila )?(.+)$/)) && !/^finn (på|ut)\b/.test(t)) return { type: 'find-file', query: m[1] };
+
+  // --- web search ---
+  if ((m = t.match(/^(?:søk|google|søk på google|søk på nettet) (?:etter |på |opp )?(.+)$/))) return { type: 'search', query: m[1] };
+  if ((m = t.match(/^(?:søk opp|slå opp) (.+)$/))) return { type: 'search', query: m[1] };
+  if ((m = t.match(/^(?:søk på|finn på) youtube(?: etter)? (.+)$/))) return { type: 'url', url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m[1]), label: 'YouTube: ' + m[1] };
+
+  // --- open ---
+  if ((m = t.match(/^(?:åpne|åpen|start|kjør|gå til|gå på|åpne opp|vis meg|ta meg til|open)\s+(.+)$/))) {
+    let target = m[1].replace(/^(nettsiden|siden|appen|programmet|program|app)\s+/, '').trim();
+    const urlm = target.match(/^((?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?)$/);
+    if (urlm) return { type: 'url', url: /^https?:/.test(urlm[1]) ? urlm[1] : 'https://' + urlm[1], label: urlm[1] };
+    if (SITES[target] && !(target in APPS && /^(åpne|start|kjør) /.test(t) && ['discord','spotify'].includes(target)))
+      return { type: 'url', url: SITES[target], label: target };
+    if (APPS[target]) return { type: 'app', app: APPS[target], label: target };
+    if (SITES[target]) return { type: 'url', url: SITES[target], label: target };
+    return { type: 'app-guess', name: target };
+  }
+  if ((m = t.match(/^(?:lås|lås pc(?:-?en)?|lås skjermen)$/))) return { type: 'lock' };
+
+  // --- math ---
+  const mathExpr = t.replace(/,/g, '.').replace(/\bganger\b|×/g, '*').replace(/\bdelt på\b|÷/g, '/').replace(/\bpluss\b/g, '+').replace(/\bminus\b/g, '-').replace(/^hva er |^regn ut |^= ?/g, '').replace(/\s+/g, '');
+  if (/^[\d+\-*/().%^]+$/.test(mathExpr) && /\d\s*[+\-*/%^]\s*[\d(]/.test(mathExpr)) return { type: 'math', expr: mathExpr.replace(/\^/g, '**') };
+
+  return { type: 'ask', text: raw };
+}
+
+function safeMath(expr) {
+  if (!/^[\d+\-*/().%\s*]+$/.test(expr)) return null;
+  try { const v = Function('"use strict";return (' + expr + ')')(); return Number.isFinite(v) ? v : null; } catch { return null; }
+}
+
+/**
+ * execute(intent, platform, state) -> Promise<{ok, text}>
+ * platform: { openApp(name), openUrl(url), volume(op,value), find(query), lock(), notify(title,body), now(), ask(text), guessApp(name) }
+ */
+async function execute(intent, P, state) {
+  state = state || { timers: [] };
+  switch (intent.type) {
+    case 'volume': {
+      await P.volume(intent.op, intent.value);
+      const text = { mute: 'Demper lyden.', unmute: 'Lyd på.', set: `Volum satt til ${intent.value}%.`, up: `Skrur opp volumet.`, down: `Skrur ned volumet.` }[intent.op];
+      return { ok: true, text };
+    }
+    case 'timer': {
+      const id = Date.now() + Math.random();
+      const label = intent.label || 'Timer';
+      const due = P.now() + intent.ms;
+      const handle = P.setTimer(() => {
+        state.timers = state.timers.filter(x => x.id !== id);
+        P.notify(label === 'Timer' ? 'Timeren er ferdig' : 'Påminnelse', label === 'Timer' ? fmtDur(intent.ms) + ' er gått.' : label);
+      }, intent.ms);
+      state.timers.push({ id, label, due, handle });
+      return { ok: true, text: intent.label ? `Greit, jeg minner deg på «${intent.label}» om ${fmtDur(intent.ms)}.` : `Timer satt: ${fmtDur(intent.ms)}.` };
+    }
+    case 'timer-cancel': {
+      const n = state.timers.length; state.timers.forEach(x => P.clearTimer(x.handle)); state.timers = [];
+      return { ok: true, text: n ? `Avbrøt ${n} timer${n === 1 ? '' : 'e'}.` : 'Ingen aktive timere.' };
+    }
+    case 'timer-list': {
+      if (!state.timers.length) return { ok: true, text: 'Ingen aktive timere.' };
+      return { ok: true, text: state.timers.map(x => `• ${x.label}: ${fmtDur(Math.max(0, x.due - P.now()))} igjen`).join('\n') };
+    }
+    case 'time': {
+      const d = new Date(P.now());
+      return { ok: true, text: 'Klokka er ' + d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + '.' };
+    }
+    case 'date': {
+      const d = new Date(P.now());
+      return { ok: true, text: 'I dag er det ' + d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.' };
+    }
+    case 'app': { const r = await P.openApp(intent.app); return r === false ? { ok: false, text: `Fant ikke ${intent.label}.` } : { ok: true, text: `Åpner ${intent.label}.` }; }
+    case 'app-guess': {
+      const r = await P.guessApp(intent.name);
+      if (r === true || (r && r.ok)) return { ok: true, text: `Åpner ${intent.name}.` };
+      return { ok: false, text: `Fant ingen app eller nettside som heter «${intent.name}».` };
+    }
+    case 'url': await P.openUrl(intent.url); return { ok: true, text: `Åpner ${intent.label}.` };
+    case 'search': await P.openUrl('https://www.google.com/search?q=' + encodeURIComponent(intent.query)); return { ok: true, text: `Søker etter «${intent.query}».` };
+    case 'find-file': {
+      const files = await P.find(intent.query);
+      if (!files.length) return { ok: false, text: `Fant ingen filer som matcher «${intent.query}».` };
+      return { ok: true, text: `Fant ${files.length} treff:`, files: files.slice(0, 6) };
+    }
+    case 'lock': await P.lock(); return { ok: true, text: 'Låser PC-en.' };
+    case 'math': {
+      const v = safeMath(intent.expr);
+      return v == null ? { ok: false, text: 'Fikk ikke regnet ut det.' } : { ok: true, text: `${intent.expr.replace(/\*\*/g, '^')} = ${+v.toFixed(10)}` };
+    }
+    case 'ask': return await P.ask(intent.text);
+  }
+  return { ok: false, text: 'Forstod ikke det.' };
+}
+
+module.exports = { parse, execute, parseDuration, fmtDur, safeMath, APPS, SITES };

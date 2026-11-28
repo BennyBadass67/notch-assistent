@@ -1,0 +1,67 @@
+{
+ "name": "notch-assistent",
+ "version": "0.1.0",
+ "description": "Notch assistent",
+ "main": "src/main.js",
+ "scripts": {
+  "test": "node --test test/*.test.js",
+  "start": "electron .",
+  "dist": "electron-builder --win --x64 --publish never"
+ },
+ "keywords": [],
+ "author": "",
+ "license": "ISC",
+ "devDependencies": {
+  "@electron/packager": "^20.3.1",
+  "electron": "^33.4.11",
+  "electron-builder": "^25.1.8"
+ },
+ "dependencies": {
+  "electron-updater": "^6.8.11",
+  "uiohook-napi": "^1.5.5"
+ },
+ "build": {
+  "appId": "no.benjamin.notch",
+  "productName": "Notch",
+  "executableName": "Notch",
+  "directories": {
+   "output": "dist"
+  },
+  "files": [
+   "src/**",
+   "assets/**",
+   "package.json"
+  ],
+  "asarUnpack": [
+   "node_modules/uiohook-napi/**"
+  ],
+  "npmRebuild": false,
+  "win": {
+   "target": [
+    {
+     "target": "nsis",
+     "arch": [
+      "x64"
+     ]
+    }
+   ],
+   "icon": "assets/icon.png",
+   "signAndEditExecutable": false
+  },
+  "nsis": {
+   "oneClick": true,
+   "perMachine": false,
+   "runAfterFinish": true,
+   "deleteAppDataOnUninstall": false,
+   "artifactName": "Notch-Setup-${version}.${ext}"
+  },
+  "publish": [
+   {
+    "provider": "github",
+    "owner": "BennyBadass67",
+    "repo": "notch-assistent",
+    "releaseType": "release"
+   }
+  ]
+ }
+}

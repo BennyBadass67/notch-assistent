@@ -1,0 +1,61 @@
+const test = require('node:test'); const assert = require('node:assert');
+const { parse, execute, parseDuration } = require('../src/commands');
+
+const cases = [
+  ['åpne chrome', { type: 'app', app: 'chrome' }],
+  ['Åpne youtube', { type: 'url', url: 'https://www.youtube.com' }],
+  ['gå til vg.no', { type: 'url', url: 'https://vg.no' }],
+  ['åpne kalkulator', { type: 'app', app: 'calc' }],
+  ['åpne roblox studio', { type: 'app', app: 'roblox-studio' }],
+  ['åpne noe rart', { type: 'app-guess', name: 'noe rart' }],
+  ['volum 40', { type: 'volume', op: 'set', value: 40 }],
+  ['sett volumet til 25%', { type: 'volume', op: 'set', value: 25 }],
+  ['skru opp lyden', { type: 'volume', op: 'up' }],
+  ['volum ned', { type: 'volume', op: 'down' }],
+  ['skru ned 20', { type: 'volume', op: 'down', value: 20 }],
+  ['demp', { type: 'volume', op: 'mute' }],
+  ['timer 5 min', { type: 'timer', ms: 300000 }],
+  ['sett en timer på 1 time og 30 minutter', { type: 'timer', ms: 5400000 }],
+  ['timer 90 sekunder', { type: 'timer', ms: 90000 }],
+  ['minn meg på å drikke vann om 10 min', { type: 'timer', ms: 600000, label: 'drikke vann' }],
+  ['påminn meg om ovnen om 20 minutter', { type: 'timer', ms: 1200000, label: 'ovnen' }],
+  ['hva er klokka', { type: 'time' }],
+  ['hvilken dag er det', { type: 'date' }],
+  ['søk etter beste gaming-mus', { type: 'search', query: 'beste gaming-mus' }],
+  ['google vær i halden', { type: 'search', query: 'vær i halden' }],
+  ['finn filen lekser.pdf', { type: 'find-file', query: 'lekser.pdf' }],
+  ['finn mappen godot', { type: 'find-file', query: 'godot' }],
+  ['hva er 12 ganger 7', { type: 'math', expr: '12*7' }],
+  ['5+3*2', { type: 'math', expr: '5+3*2' }],
+  ['hvorfor er himmelen blå', { type: 'ask' }],
+  ['avbryt alle timere', { type: 'timer-cancel' }],
+];
+for (const [inp, exp] of cases) test('parse: ' + inp, () => {
+  const r = parse(inp); assert.ok(r, 'null');
+  for (const k of Object.keys(exp)) assert.deepStrictEqual(r[k], exp[k], `${k} of ${JSON.stringify(r)}`);
+});
+test('duration', () => { assert.strictEqual(parseDuration('en halvtime'), 1800000); assert.strictEqual(parseDuration('to timer'), 7200000); });
+
+function mockP() {
+  const calls = []; let timers = [];
+  return { calls,
+    openApp: async n => calls.push(['app', n]), openUrl: async u => calls.push(['url', u]), volume: async (o, v) => calls.push(['vol', o, v]),
+    find: async q => ['C:\\a\\' + q], lock: async () => calls.push(['lock']), notify: (t, b) => calls.push(['notify', t, b]),
+    now: () => 0, setTimer: (fn, ms) => { timers.push([fn, ms]); return timers.length; }, clearTimer: () => {},
+    ask: async t => ({ ok: true, text: 'svar:' + t }), guessApp: async n => n === 'ok', fire: () => timers.forEach(t => t[0]()) };
+}
+test('execute timer fires notify', async () => {
+  const P = mockP(), st = { timers: [] };
+  const r = await execute(parse('minn meg på å drikke vann om 10 min'), P, st);
+  assert.match(r.text, /drikke vann/); assert.strictEqual(st.timers.length, 1);
+  P.fire(); assert.deepStrictEqual(P.calls[0], ['notify', 'Påminnelse', 'drikke vann']); assert.strictEqual(st.timers.length, 0);
+});
+test('execute volume/app/url/math/find', async () => {
+  const P = mockP(), st = { timers: [] };
+  await execute(parse('volum 30'), P, st); assert.deepStrictEqual(P.calls.pop(), ['vol', 'set', 30]);
+  await execute(parse('åpne spotify'), P, st); assert.deepStrictEqual(P.calls.pop(), ['app', 'spotify']);
+  await execute(parse('åpne github'), P, st); assert.deepStrictEqual(P.calls.pop(), ['url', 'https://github.com']);
+  assert.match((await execute(parse('12 ganger 7'), P, st)).text, /84/);
+  assert.strictEqual((await execute(parse('finn filen x.txt'), P, st)).files.length, 1);
+  assert.strictEqual((await execute(parse('åpne ukjent'), P, st)).ok, false);
+});
