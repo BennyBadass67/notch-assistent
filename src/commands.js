@@ -13,6 +13,7 @@ const APPS = {
   terminal: 'wt', powershell: 'powershell', cmd: 'cmd',
   paint: 'mspaint', 'klippeverktøy': 'snippingtool', 'snipping tool': 'snippingtool',
   spotify: 'spotify', discord: 'discord', steam: 'steam', code: 'code', 'vs code': 'code', vscode: 'code',
+  'minecraft': 'minecraft-launcher:', 'epic games': 'com.epicgames.launcher:', obs: 'obs64', 'task view': 'explorer',
   roblox: 'roblox', 'roblox studio': 'roblox-studio',
   word: 'winword', excel: 'excel', powerpoint: 'powerpnt',
   kamera: 'microsoft.windows.camera:', klokke: 'ms-clock:',
