@@ -11,12 +11,13 @@ export default {
     if (url.pathname === '/health') return json({ ok: true, chat: CHAT_MODELS, stt: STT_MODEL });
     try {
       if (url.pathname === '/chat' && req.method === 'POST') {
-        const { messages } = await req.json();
+        const { messages, tier } = await req.json();
+        const order = tier === 'hard' ? [CHAT_MODELS[1], CHAT_MODELS[0], CHAT_MODELS[2]] : CHAT_MODELS;
         if (!Array.isArray(messages) || JSON.stringify(messages).length > 12000) return json({ error: 'bad request' }, 400);
         let last = 'no model';
-        for (const m of CHAT_MODELS) {
+        for (const m of order) {
           try {
-            const r = await env.AI.run(m, { messages, max_tokens: 700, temperature: 0.2 });
+            const r = await env.AI.run(m, { messages, max_tokens: tier === 'hard' ? 900 : 700, temperature: 0.2 });
             const text = r.response ?? (r.choices && r.choices[0] && (r.choices[0].message?.content ?? r.choices[0].text));
             if (text) return json({ text: typeof text === 'string' ? text : JSON.stringify(text), model: m });
           } catch (e) { last = String(e && e.message || e); }

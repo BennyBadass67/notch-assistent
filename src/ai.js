@@ -28,8 +28,8 @@ async function ollamaChat(messages) {
     body: JSON.stringify({ model: models.sort((a, b) => size(a) - size(b))[0], stream: false, messages }), signal: AbortSignal.timeout(60000) });
   return ((await r.json()).message || {}).content;
 }
-async function chat(messages) {
-  try { const j = await post('/chat', JSON.stringify({ messages }), { 'content-type': 'application/json' }, 25000); if (j.text) return { text: j.text, via: 'cloudflare' }; } catch {}
+async function chat(messages, tier) {
+  try { const j = await post('/chat', JSON.stringify({ messages, tier }), { 'content-type': 'application/json' }, 25000); if (j.text) return { text: j.text, via: 'cloudflare' }; } catch {}
   try { const t = await ollamaChat(messages); if (t) return { text: t, via: 'ollama' }; } catch {}
   return null;
 }
@@ -62,14 +62,24 @@ async function localPlan(messages) {
     return it && it.type !== 'say' && it.type !== 'control' ? { text: t, via: 'lokal' } : null;   // local model only handles simple actions; questions go to the big model
   } catch { return null; }
 }
+// Router: 'hard' = reasoning/explanations/long or multi-step requests -> big cloud model (70B); 'easy' = short everyday requests -> local model if installed, else fast cloud model.
+function classify(text) {
+  const t = String(text || '').trim().toLowerCase(); const words = t.split(/\s+/).filter(Boolean).length;
+  if (t.length > 90 || words > 14) return 'hard';
+  if (/(hvorfor|hvordan|forklar|sammenlign|analyser|regn ut|løs |skriv (en|et|ei)|lag (en|et|ei)|oppsummer|oversett|ide(er)?\b|hva er forskjellen|resonner|bevis|kode|program|essay|stil\b|lekse)/.test(t)) return 'hard';
+  if (/\d\s*[+*/^x-]\s*\d/.test(t) && words > 4) return 'hard';
+  if (/\?/.test(t) && words > 6) return 'hard';
+  return 'easy';
+}
 // plan(text, history) -> { intent } | { fail: text }
-async function plan(text, history, ctx) {
+async function plan(text, history, ctx, opts) {
+  const tier = (opts && opts.tier) || classify(text);
   const messages = [{ role: 'system', content: TOOLS_PROMPT + (ctx ? '\n\nKontekst om brukeren (privat, bruk bare når det er relevant, ikke nevn at du har den): ' + ctx : '') }, ...(history || []).slice(-6), { role: 'user', content: text }];
-  const r = (localModel && await localPlan(messages)) || await chat(messages);
+  const r = (tier === 'easy' && localModel && await localPlan(messages)) || await chat(messages, tier);
   if (!r) return { fail: 'Jeg får ikke kontakt med AI-hjernen akkurat nå (ingen nett eller Cloudflare nede). Faste kommandoer som «åpne chrome» og «timer 5 min» virker fortsatt.' };
   let intent = toIntent(extractJson(r.text));
   if (!intent) { const m = r.text.match(/"text"\s*:\s*"([\s\S]*?)(?:"\s*}|$)/); intent = { type: 'say', text: (m ? m[1] : r.text.replace(/[{}"]/g, '')).trim().slice(0, 500) }; }
-  return { intent, via: r.via };
+  return { intent, via: r.via, tier };
 }
 
 async function transcribe(buf) {
@@ -80,4 +90,4 @@ async function transcribe(buf) {
 const HALLU = /(teksting av|undertekster|subtitles? by|takk for at du så|thanks for watching|amara\.org|www\.|nicolai winther|textet von)/i;
 function cleanTranscript(t) { t = String(t).trim(); return (!t || HALLU.test(t) || t.length < 2) ? '' : t; }
 async function vision(prompt, b64) { const j = await post('/vision', JSON.stringify({ prompt, image: b64 }), { 'content-type': 'application/json' }, 60000); if (!j.text) throw new Error(j.error || 'ingen svar'); return j.text; }
-module.exports = { vision, setLocal, cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };
+module.exports = { classify, vision, setLocal, cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };

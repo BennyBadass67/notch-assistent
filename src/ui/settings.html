@@ -14,6 +14,8 @@
  <label>Stemme<select id="voice"><option value="finn">Finn (mann)</option><option value="pernille">Pernille (kvinne)</option><option value="iselin">Iselin (kvinne)</option></select></label>
  <div class="row2"><button id="ttstest">Test stemme</button></div>
  <label class="row"><input type="checkbox" id="aiEnabled"> AI på (spørsmål og frie ønsker)</label>
+ <label>AI-modus<select id="aiMode"><option value="always">Alltid AI (AI ser alt først)</option><option value="hybrid">Hybrid (faste kommandoer først)</option></select></label>
+ <p class="hint">Enkle ting går til den lokale modellen hvis den er installert, ellers til rask sky-AI. Vanskelige spørsmål går til den store modellen (70B) i Cloudflare.</p>
  <div class="row2"><button id="aitest">Test AI</button><span id="aires" class="hint"></span></div></section>
 <section><h2>Utseende <small>(ser endringen live på notchen)</small></h2>
  <label>Glødfarge 1<input type="color" id="c1"></label><label>Glødfarge 2<input type="color" id="c2"></label><label>Glødfarge 3<input type="color" id="c3"></label>
