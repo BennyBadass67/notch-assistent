@@ -1,0 +1,17 @@
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'"><title>Notch</title><link rel="stylesheet" href="settings.css"></head>
+<body><h1><span class="logo"></span> Notch <small id="ver"></small></h1>
+<section><h2>Hurtigtaster</h2>
+ <label>Åpne notchen (skrive)<select id="textKey"></select></label>
+ <label>Stemme<select id="voiceKey"></select></label>
+ <p class="hint">Et kort trykk på tasten alene. Ctrl+Space virker alltid som reserve.</p></section>
+<section><h2>Generelt</h2>
+ <label class="row"><input type="checkbox" id="startup"> Start Notch med Windows</label>
+ <label class="row"><input type="checkbox" id="showIdle"> Vis liten notch hele tiden</label>
+ <label class="row"><input type="checkbox" id="voiceEnabled"> Stemme på</label>
+ <label class="row"><input type="checkbox" id="aiEnabled"> AI på (spørsmål og frie ønsker)</label>
+ <div class="row2"><button id="aitest">Test AI</button><span id="aires" class="hint"></span></div></section>
+<section><h2>Oppdateringer</h2>
+ <label class="row"><input type="checkbox" id="autoUpdate"> Se etter oppdateringer automatisk</label>
+ <label class="row"><input type="checkbox" id="autoInstall"> Installer automatisk når den er lastet ned</label>
+ <div class="row2"><button id="upd">Se etter oppdatering nå</button><span id="ures" class="hint"></span></div></section>
+<script src="settings.js"></script></body></html>

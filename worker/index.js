@@ -1,0 +1,35 @@
+// Cloudflare Worker: AI proxy for Notch (free Workers AI tier, no billing attached => hard stop at quota, no cost).
+const CHAT_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.2-3b-instruct'];
+const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors } });
+function b64(buf) { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (url.pathname === '/health') return json({ ok: true, chat: CHAT_MODELS, stt: STT_MODEL });
+    try {
+      if (url.pathname === '/chat' && req.method === 'POST') {
+        const { messages } = await req.json();
+        if (!Array.isArray(messages) || JSON.stringify(messages).length > 12000) return json({ error: 'bad request' }, 400);
+        let last = 'no model';
+        for (const m of CHAT_MODELS) {
+          try {
+            const r = await env.AI.run(m, { messages, max_tokens: 700, temperature: 0.2 });
+            const text = r.response ?? (r.choices && r.choices[0] && (r.choices[0].message?.content ?? r.choices[0].text));
+            if (text) return json({ text: typeof text === 'string' ? text : JSON.stringify(text), model: m });
+          } catch (e) { last = String(e && e.message || e); }
+        }
+        return json({ error: last }, 502);
+      }
+      if (url.pathname === '/stt' && req.method === 'POST') {
+        const buf = await req.arrayBuffer();
+        if (buf.byteLength > 4_000_000 || buf.byteLength < 500) return json({ error: 'bad audio' }, 400);
+        const r = await env.AI.run(STT_MODEL, { audio: b64(buf), language: 'no', task: 'transcribe' });
+        return json({ text: (r.text || '').trim() });
+      }
+    } catch (e) { return json({ error: String(e && e.message || e) }, 500); }
+    return json({ error: 'not found' }, 404);
+  },
+};

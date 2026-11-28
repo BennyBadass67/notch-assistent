@@ -1,36 +1,72 @@
 'use strict';
-// Optional question answering: local Ollama first, then Cloudflare Workers AI (free tier) if configured.
-const SYSTEM = 'Du er en rask, vennlig assistent i en notch på PC-en. Svar kort på norsk (maks 3 setninger) med mindre brukeren ber om mer.';
+// AI layer. Order: Cloudflare Worker (free Workers AI) -> local Ollama. If neither works we say so; nothing is faked.
+const WORKER_URL = process.env.NOTCH_WORKER_URL || 'https://notch-ai.belehansen.workers.dev';
 
-async function ollama(text) {
-  try {
-    const t = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1500) });
-    if (!t.ok) return null;
-    const models = (await t.json()).models || [];
-    if (!models.length) return null;
-    const pick = models.map(m => m.name).sort((a, b) => size(a) - size(b))[0];
-    const r = await fetch('http://127.0.0.1:11434/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: pick, stream: false, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }), signal: AbortSignal.timeout(60000) });
-    if (!r.ok) return null;
-    return ((await r.json()).message || {}).content || null;
-  } catch { return null; }
-}
-function size(n) { const m = /(\d+(?:\.\d+)?)b/i.exec(n); return m ? parseFloat(m[1]) : 99; }
+const TOOLS_PROMPT = `Du er Notch, en assistent som styrer en Windows-PC. Svar KUN med ett JSON-objekt, ingen annen tekst.
+Velg ett av:
+{"action":"open_app","name":"<appnavn>"}
+{"action":"open_url","url":"<https-url>"}
+{"action":"volume","op":"set|up|down|mute","value":<0-100>}
+{"action":"timer","minutes":<tall>,"label":"<hva>"}
+{"action":"find_file","query":"<del av filnavn>"}
+{"action":"search","query":"<søk>"}
+{"action":"say","text":"<kort svar på norsk, maks 3 setninger>"}
+Bruk "say" for spørsmål, prat og alt som ikke er en PC-handling. Aldri finn på at du har gjort noe du ikke har et verktøy for.`;
 
-async function cloudflare(text, cfg) {
-  if (!cfg || !cfg.cfAccount || !cfg.cfToken) return null;
-  try {
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfg.cfAccount)}/ai/run/@cf/meta/llama-3.1-8b-instruct`, {
-      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + cfg.cfToken },
-      body: JSON.stringify({ messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }), signal: AbortSignal.timeout(30000) });
-    const j = await r.json();
-    return (j.result && j.result.response) || null;
-  } catch { return null; }
+async function post(path, body, headers, timeout) {
+  const r = await fetch(WORKER_URL + path, { method: 'POST', headers, body, signal: AbortSignal.timeout(timeout) });
+  if (!r.ok) throw new Error('worker ' + r.status);
+  return r.json();
+}
+async function ollamaChat(messages) {
+  const t = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1200) });
+  const models = ((await t.json()).models || []).map(m => m.name);
+  if (!models.length) throw new Error('no ollama models');
+  const size = (n) => { const m = /(\d+(?:\.\d+)?)b/i.exec(n); return m ? parseFloat(m[1]) : 99; };
+  const r = await fetch('http://127.0.0.1:11434/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: models.sort((a, b) => size(a) - size(b))[0], stream: false, messages }), signal: AbortSignal.timeout(60000) });
+  return ((await r.json()).message || {}).content;
+}
+async function chat(messages) {
+  try { const j = await post('/chat', JSON.stringify({ messages }), { 'content-type': 'application/json' }, 25000); if (j.text) return { text: j.text, via: 'cloudflare' }; } catch {}
+  try { const t = await ollamaChat(messages); if (t) return { text: t, via: 'ollama' }; } catch {}
+  return null;
 }
 
-async function ask(text, cfg) {
-  const a = await ollama(text); if (a) return { ok: true, text: a.trim() };
-  const b = await cloudflare(text, cfg); if (b) return { ok: true, text: b.trim() };
-  return { ok: false, text: 'Jeg kan ikke svare på spørsmål ennå. Installer Ollama (gratis) eller skriv /cf KONTO-ID TOKEN for å koble til Cloudflare.' };
+function extractJson(s) {
+  const m = String(s).match(/\{[\s\S]*\}/); if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
 }
-module.exports = { ask };
+// Convert a model action into an intent understood by commands.execute
+function toIntent(a) {
+  if (!a || typeof a !== 'object') return null;
+  switch (a.action) {
+    case 'open_app': return a.name ? { type: 'app-guess', name: String(a.name).slice(0, 60) } : null;
+    case 'open_url': return /^https:\/\/[\w.-]+/.test(a.url || '') ? { type: 'url', url: a.url, label: a.url.replace(/^https:\/\//, '').slice(0, 40) } : null;
+    case 'volume': { const op = ['set', 'up', 'down', 'mute'].includes(a.op) ? a.op : null; return op ? { type: 'volume', op, value: Math.max(0, Math.min(100, +a.value || 10)) } : null; }
+    case 'timer': { const ms = Math.round((+a.minutes || 0) * 60000); return ms > 0 && ms <= 24 * 3600e3 ? { type: 'timer', ms, label: String(a.label || '').slice(0, 80) } : null; }
+    case 'find_file': return a.query ? { type: 'find-file', query: String(a.query).slice(0, 80) } : null;
+    case 'search': return a.query ? { type: 'search', query: String(a.query).slice(0, 120) } : null;
+    case 'say': return a.text ? { type: 'say', text: String(a.text) } : null;
+  }
+  return null;
+}
+
+// plan(text, history) -> { intent } | { fail: text }
+async function plan(text, history) {
+  const messages = [{ role: 'system', content: TOOLS_PROMPT }, ...(history || []).slice(-6), { role: 'user', content: text }];
+  const r = await chat(messages);
+  if (!r) return { fail: 'Jeg får ikke kontakt med AI-hjernen akkurat nå (ingen nett eller Cloudflare nede). Faste kommandoer som «åpne chrome» og «timer 5 min» virker fortsatt.' };
+  let intent = toIntent(extractJson(r.text));
+  if (!intent) { const m = r.text.match(/"text"\s*:\s*"([\s\S]*?)(?:"\s*}|$)/); intent = { type: 'say', text: (m ? m[1] : r.text.replace(/[{}"]/g, '')).trim().slice(0, 500) }; }
+  return { intent, via: r.via };
+}
+
+async function transcribe(buf) {
+  const j = await post('/stt', buf, { 'content-type': 'application/octet-stream' }, 30000);
+  return cleanTranscript(j.text || '');
+}
+// Whisper invents subtitle credits on silence/noise; drop those.
+const HALLU = /(teksting av|undertekster|subtitles? by|takk for at du så|thanks for watching|amara\.org|www\.|nicolai winther|textet von)/i;
+function cleanTranscript(t) { t = String(t).trim(); return (!t || HALLU.test(t) || t.length < 2) ? '' : t; }
+module.exports = { cleanTranscript, plan, transcribe, toIntent, extractJson, TOOLS_PROMPT };
