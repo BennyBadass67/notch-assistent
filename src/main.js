@@ -17,9 +17,11 @@ let cfgPath;
 const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
-function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
+function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
+process.on('uncaughtException', (e) => { log('uncaughtException', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); });
+process.on('unhandledRejection', (e) => { log('unhandledRejection', e && e.message ? e.message : e); });
 function loadCfg() { try { const j = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); cfg = Object.assign({}, DEFAULTS, j); cfg.look = require('./look').sanitizeLook(Object.assign({}, DEFAULTS.look, j.look || {})); } catch {} }
-function saveCfg() { try { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch {} }
+function saveCfg() { try { fs.writeFileSync(cfgPath + '.tmp', JSON.stringify(cfg)); fs.renameSync(cfgPath + '.tmp', cfgPath); } catch (e) { try { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch {} } }
 
 // Fixed-size transparent window (no per-frame resizing = no lag). Flush against the physical top edge: display.bounds (NOT workArea).
 function place() {
@@ -78,6 +80,7 @@ function createWindow() {
   win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
   win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
+  try { powerMonitor.on('resume', () => { log('resume from sleep'); setTimeout(() => { try { place(); top(true); if (!TEST) require('./zorder').start(win, log); } catch {} }, 1500); }); powerMonitor.on('unlock-screen', () => setTimeout(() => { try { place(); top(true); } catch {} }, 800)); } catch {}
   screen.on('display-metrics-changed', place); screen.on('display-added', place); screen.on('display-removed', place);
   // Glued to the top: other topmost windows (MyDockFinder etc.) can sneak above us, and the window must never stay hidden.
   win.on('minimize', () => { if (!quitting) try { win.restore(); win.showInactive(); top(); } catch {} });
@@ -377,7 +380,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
   ipcMain.on('reveal', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
-  ipcMain.on('openfile', (_e, p) => { if (typeof p === 'string') shell.openPath(p); });
+  ipcMain.on('openfile', (_e, p) => { if (typeof p !== 'string' || p.length > 520) return; if (/\.(bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|msi|scr|com|reg|lnk)$/i.test(p)) { log('openfile blocked', path.extname(p)); win && win.webContents.send('toast', { title: 'Blokkert', body: 'Av sikkerhetsgrunner åpner ikke Notch skript og installasjonsfiler. Åpne den fra Utforsker i stedet.' }); return; } shell.openPath(p); });
   ipcMain.handle('settings:get', () => ({ cfg, version: app.getVersion(), update: updater.snapshot(), defaults: DEFAULTS }));
   ipcMain.handle('settings:set', (_e, patch) => {
     const prev = Object.assign({}, cfg);

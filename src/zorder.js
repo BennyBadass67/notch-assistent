@@ -2,7 +2,7 @@
 // Native always-on-top enforcer (Windows only). A PowerShell child calls user32 SetWindowPos(HWND_TOPMOST, NOACTIVATE) every 100 ms and in a burst
 // right after the foreground window changes (e.g. user clicks MyDockFinder). It also logs which window covers the notch strip, so the cause is visible in log.txt.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
-const SCRIPT = String.raw`param([long]$hwnd,[int]$ppid)
+const SCRIPT = String.raw`param([long]$hwnd,[int]$parentPid)
 $ErrorActionPreference='SilentlyContinue'
 Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -33,12 +33,12 @@ public static class Z {
 "@
 $lastFg=''; $lastCover=''
 while ($true) {
-  if (-not (Get-Process -Id $ppid)) { break }
+  if (-not (Get-Process -Id $parentPid)) { break }
   [Z]::Top($hwnd)
   $fg=[Z]::Fg()
-  if ($fg -ne $lastFg) { $lastFg=$fg; 'fg: '+$fg; for ($i=0;$i -lt 5;$i++) { Start-Sleep -Milliseconds 40; [Z]::Top($hwnd) } }
+  if ($fg -ne $lastFg) { $lastFg=$fg; 'fg changed'; for ($i=0;$i -lt 5;$i++) { Start-Sleep -Milliseconds 40; [Z]::Top($hwnd) } }
   $c=[Z]::Cover($hwnd)
-  if ($c -ne $lastCover) { $lastCover=$c; if ($c) { 'COVERED by '+$c } else { 'cover cleared' } }
+  if ($c -ne $lastCover) { $lastCover=$c; if ($c) { 'COVERED by '+$c.Substring(0,[Math]::Min(90,$c.Length)) } else { 'cover cleared' } }
   Start-Sleep -Milliseconds 100
 }
 `;

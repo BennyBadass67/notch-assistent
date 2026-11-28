@@ -54,7 +54,7 @@ function parseDuration(text) {
     else ms += n * 3600000;
     found = true;
   }
-  return found ? Math.round(ms) : null;
+  return found && ms > 0 && ms <= 24 * 3600e3 ? Math.round(ms) : null;   // >24 h would overflow setTimeout (fires instantly); 0 is meaningless
 }
 
 function fmtDur(ms) {
