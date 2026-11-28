@@ -67,3 +67,6 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 #island.speaking #bars{display:flex}#island.speaking kbd{display:none}
 #live{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .3s var(--ease);pointer-events:none}
 #island.idle.livemode #live{opacity:1}#liveL{color:#ffb84a}#liveR{color:#fff}
+
+#out .w.fast{animation-duration:.22s}
+#out .sub{display:block}

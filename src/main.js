@@ -27,7 +27,9 @@ function place() {
   const d = open ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) : screen.getPrimaryDisplay();
   win.setBounds({ x: Math.round(d.bounds.x + (d.bounds.width - WIN_W) / 2), y: d.bounds.y, width: WIN_W, height: WIN_H });
 }
-function top() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
+// MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
+function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
+function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
 function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak }); }
 function pushTimers() { if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
 // Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
@@ -77,7 +79,8 @@ function createWindow() {
   win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
   screen.on('display-metrics-changed', place); screen.on('display-added', place); screen.on('display-removed', place);
   // Other topmost windows (docks, top bars) can sneak above us: re-assert z-order.
-  setInterval(() => { if (cfg.alwaysOnTop && !TEST) top(); }, 2000);
+  setInterval(() => { if (cfg.alwaysOnTop && !TEST) top(false); }, 500);
+  win.on('focus', () => top()); win.on('blur', () => { top(); setTimeout(top, 80); setTimeout(top, 300); });
 }
 
 function openSettings() {
@@ -197,6 +200,9 @@ app.whenReady().then(() => {
   ipcMain.handle('cmd', (_e, text) => handle(text));
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { if (open) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.on('raise', () => top());
+  ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
+  ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
   ipcMain.on('reveal', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
   ipcMain.on('openfile', (_e, p) => { if (typeof p === 'string') shell.openPath(p); });

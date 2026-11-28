@@ -12,6 +12,7 @@ function layout() {
 }
 new ResizeObserver(() => { if (isOpen) layout(); }).observe(content);
 
+document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
@@ -60,7 +61,7 @@ window.__show = show;
 function scheduleClose(ms) { clearTimeout(closeT); closeT = setTimeout(() => { if (!inp.value && !hover && !speaking) window.notch.close(); else if (speaking || hover) scheduleClose(1500); }, ms); }
 
 // --- speech out ---
-function stopSpeech() { if (audio) { audio.pause(); audio = null; } try { speechSynthesis.cancel(); } catch {} setSpeaking(false); }
+function stopSpeech() { subToken++; if (audio) { audio.pause(); audio = null; } try { speechSynthesis.cancel(); } catch {} setSpeaking(false); }
 function setSpeaking(v) { speaking = v; isl.classList.toggle('speaking', v); }
 async function speak(text) {
   stopSpeech(); if (!speakOn || !text) return;
@@ -81,6 +82,42 @@ async function speak(text) {
     if (v) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.onend = () => { setSpeaking(false); if (isOpen) scheduleClose(2500); }; speechSynthesis.speak(u); return; }
   } catch {}
   setSpeaking(false);
+}
+
+// --- subtitles: speech and text start together, words appear as they are spoken (Edge word-boundary timings) ---
+let subToken = 0;
+async function speakSubtitled(text, r) {
+  stopSpeech(); const my = ++subToken; const alive = () => my === subToken;
+  out.innerHTML = ''; isl.classList.remove('thinking');
+  const box = document.createElement('div'); box.className = 'sub'; out.appendChild(box); isl.classList.add('hasout');
+  const parts = await window.notch.ttsPieces(text);
+  if (!alive()) return;
+  if (!parts || !parts.length) { show(r); return; }
+  const jobs = parts.map((p, i) => i === 0 ? window.notch.ttsChunk(p) : null);
+  const get = (i) => (jobs[i] || (jobs[i] = window.notch.ttsChunk(parts[i])));
+  setSpeaking(true);
+  const add = (w) => { const s = document.createElement('span'); s.className = 'w fast'; s.textContent = w; if (box.firstChild) box.appendChild(document.createTextNode(' ')); box.appendChild(s); };
+  for (let i = 0; i < parts.length; i++) {
+    const res = await get(i); if (!alive()) return;
+    if (i + 1 < parts.length) get(i + 1); // prefetch next while this one plays
+    if (!res || !res.ok) { parts.slice(i).join(' ').split(/\s+/).forEach(add); break; }
+    const a = new Audio(URL.createObjectURL(new Blob([res.audio], { type: 'audio/mpeg' }))); audio = a;
+    const toks = res.words || null; let k = 0; const plain = parts[i].split(/\s+/).filter(Boolean);
+    await new Promise((done) => {
+      const tick = () => {
+        if (!alive() || audio !== a) return done();
+        const ms = a.currentTime * 1000;
+        if (toks) { while (k < toks.length && toks[k].t <= ms + 40) add(toks[k++].text); }
+        else if (a.duration) { const n = Math.floor(plain.length * Math.min(1, a.currentTime / a.duration) + 0.999); while (k < n) add(plain[k++]); }
+        if (!a.ended) requestAnimationFrame(tick);
+      };
+      a.onended = () => { if (toks) while (k < toks.length) add(toks[k++].text); else while (k < plain.length) add(plain[k++]); done(); };
+      a.onerror = () => { plain.slice(k).forEach(add); done(); };
+      a.play().then(() => requestAnimationFrame(tick)).catch(() => { plain.forEach(add); done(); });
+    });
+  }
+  if (!alive()) return;
+  audio = null; setSpeaking(false); if (isOpen) scheduleClose(2500);
 }
 
 // --- open/close ---
@@ -115,8 +152,10 @@ inp.addEventListener('keydown', async (e) => {
     const t = inp.value.trim(); if (!t) return;
     clearTimeout(closeT); stopSpeech(); hist.push(t); hi = -1; inp.value = '';
     out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
-    const r = await window.notch.cmd(t); show(r);
-    if (r.speak && r.text) speak(r.text);
+    const r = await window.notch.cmd(t);
+    const sub = r.speak && r.text && speakOn && !r.card && !r.files;
+    if (sub) speakSubtitled(r.text, r); else { show(r); if (r.speak && r.text) speak(r.text); }
+    if (sub) { /* closing is handled when speech ends */ }
     else if (r.card && r.card.kind === 'timer') scheduleClose(3200);
     else if (r.ok && !r.files && !/\n/.test(r.text) && r.text.length < 90) scheduleClose(1800);
   }
