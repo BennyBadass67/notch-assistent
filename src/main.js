@@ -18,7 +18,7 @@ const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, spea
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
-function loadCfg() { try { cfg = Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); } catch {} }
+function loadCfg() { try { const j = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); cfg = Object.assign({}, DEFAULTS, j); cfg.look = require('./look').sanitizeLook(Object.assign({}, DEFAULTS.look, j.look || {})); } catch {} }
 function saveCfg() { try { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch {} }
 
 // Fixed-size transparent window (no per-frame resizing = no lag). Flush against the physical top edge: display.bounds (NOT workArea).
@@ -97,9 +97,9 @@ function createWindow() {
         if (cfg.alwaysOnTop) top(n % 3 === 0);   // every 3rd tick drop and retake the topmost band to climb above other topmost windows
       } catch (e) { log('watchdog error', e.message); }
     }, 350); }
-  if (!ptrOn) { ptrOn = true; let lx = -1, ly = -1; setInterval(() => { try { if (TEST || !win || win.isDestroyed() || !(cfg.look && cfg.look.eyes)) return; const p = screen.getCursorScreenPoint(), b = win.getBounds(); if (p.x === lx && p.y === ly) return; lx = p.x; ly = p.y; win.webContents.send('pointer', { x: p.x - b.x, y: p.y - b.y }); } catch {} }, 40); }
+  if (!ptrOn) { ptrOn = { t: 0 }; let lx = -1, ly = -1; setInterval(() => { try { if (TEST || !win || win.isDestroyed() || !(cfg.look && cfg.look.eyes)) return; const p = screen.getCursorScreenPoint(), b = win.getBounds(); if (p.x === lx && p.y === ly) return; lx = p.x; ly = p.y; win.webContents.send('pointer', { x: p.x - b.x, y: p.y - b.y }); const nw = Date.now(); if (nw - (ptrOn.t || 0) > 5000) { ptrOn.t = nw; const dd = screen.getDisplayNearestPoint(p); log('eyes pointer', p.x + ',' + p.y, 'win', b.x + ',' + b.y, 'scale', dd.scaleFactor); } } catch (e) { log('eyes pointer err', e.message); } }, 40); }
 }
-let ptrOn = false;
+var ptrOn = false;
 let watchdogOn = false;
 
 function openSettings() {
@@ -344,6 +344,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
   ipcMain.on('open', () => { if (!open) setOpen(true); });
+  ipcMain.handle('settings:eyes-test', () => { if (!win) return; cfg.look = require('./look').sanitizeLook(Object.assign({}, cfg.look, { eyes: 1 })); win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); let n = 0; const iv = setInterval(() => { if (!win || win.isDestroyed() || ++n > 75) return clearInterval(iv); const t = n / 12; win.webContents.send('pointer', { x: 350 + Math.cos(t) * 330, y: 40 + Math.abs(Math.sin(t * .8)) * 300 }); }, 40); log('eyes test, look', JSON.stringify({ eyes: cfg.look.eyes, es: cfg.look.es, ec: cfg.look.ec })); return { text: 'Øynene skal nå se rundt i tre sekunder. Ser du dem ikke i notchen? Slå på «Øyne» og trykk igjen.' }; });
   ipcMain.handle('settings:log', () => { const rd = (n) => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-40).join('\n'); } catch { return ''; } }; return rd('log.txt') + '\n--- update.log ---\n' + rd('update.log'); });
   ipcMain.handle('settings:local-install', async () => {
     if (localBusy) return { ok: false, text: 'Holder allerede på…' }; localBusy = true;
@@ -378,7 +379,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     for (const k of Object.keys(DEFAULTS).concat(['startup'])) if (k !== 'look' && k in patch) cfg[k] = patch[k];
     cfg.quietFrom = Math.min(23, Math.max(0, parseInt(cfg.quietFrom, 10) || 0)); cfg.quietTo = Math.min(23, Math.max(0, parseInt(cfg.quietTo, 10) || 0)); if (!['calm', 'normal', 'often'].includes(cfg.proactiveLevel)) cfg.proactiveLevel = 'normal';
     if (patch.look && typeof patch.look === 'object') { const L = Object.assign({}, DEFAULTS.look, cfg.look, patch.look); const num = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d)); const col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
-      cfg.look = { c1: col(L.c1, '#5aa0ff'), c2: col(L.c2, '#b36bff'), c3: col(L.c3, '#ff6ab0'), glow: num(L.glow, 0, 150, 100), radius: num(L.radius, 14, 44, 32), fs: num(L.fs, 15, 28, 20), width: num(L.width, 480, 680, 620), iw: num(L.iw, 100, 320, 170), ih: num(L.ih, 22, 44, 30), ir: num(L.ir, 6, 24, 15), ig: num(L.ig, 0, 100, 0), breathe: L.breathe ? 1 : 0, snd: L.snd ? 1 : 0, ishow: ['none', 'clock', 'date', 'battery'].includes(L.ishow) ? L.ishow : 'none', speed: num(L.speed, 40, 220, 100), op: num(L.op, 55, 100, 100), tc: col(L.tc, '#ffffff'), font: ['system', 'rounded', 'mono', 'serif'].includes(L.font) ? L.font : 'system', bg: ['black', 'graphite', 'navy', 'plum', 'forest'].includes(L.bg) ? L.bg : 'black' };
+      cfg.look = require('./look').sanitizeLook(L);
       const idleOnly = Object.keys(patch.look).length && Object.keys(patch.look).every(k => ['iw', 'ih', 'ir', 'ig', 'breathe', 'ishow', 'eyes', 'es', 'ec'].includes(k));
       if (win && idleOnly) { win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); } else if (win) { win.webContents.send('look', cfg.look); if (!open) { open = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('preview'); } }
     saveCfg(); applyCfg(prev); return cfg;

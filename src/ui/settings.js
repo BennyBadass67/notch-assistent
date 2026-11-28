@@ -28,3 +28,5 @@ $('logbtn').onclick = async () => { const b = $('logbox'); b.style.display = 'bl
 window.notch.on('local-progress', (t) => { $('localres').textContent = t; });
 $('localon').onclick = async () => { $('localon').disabled = true; $('localres').textContent = 'Starter…'; const r = await window.notch.settings.localInstall(); $('localres').textContent = r.text; $('localon').disabled = false; };
 $('localoff').onclick = async () => { await window.notch.settings.localOff(); $('localres').textContent = 'Av. Bruker bare skymodellen.'; };
+
+$('eyetest').onclick = async () => { const r = await window.notch.settings.eyesTest(); $('eyes').checked = true; $('eyeres').textContent = r.text; };
