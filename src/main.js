@@ -138,7 +138,7 @@ const P = Object.assign({}, platform, { notify, ask: async (t, o) => {
   const res = await execute(r.intent, P, state); pushTimers(); return res;
 } });
 
-const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• spill lofi på youtube · hvor lenge til jul · snarvei lekser = classroom.google.com\n• oppdater · versjon · innstillinger\n• 5 km til miles · 100 f til c · oversett hei til engelsk\n• vær · terning · lekser: … · hva er på skjermen\n• husk at … · huskeliste · notat … · fokus 25 · dagen min · utklippstavle\nVenstre Ctrl åpner/lukker.';
+const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min · minn meg på lekser kl 18:30 (eller i morgen kl 8)\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• spill lofi på youtube · hvor lenge til jul · snarvei lekser = classroom.google.com\n• oppdater · versjon · innstillinger\n• 5 km til miles · 100 f til c · oversett hei til engelsk\n• vær · terning · lekser: … · hva er på skjermen\n• husk at … · huskeliste · notat … · fokus 25 · dagen min · utklippstavle\nVenstre Ctrl åpner/lukker.';
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }

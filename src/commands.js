@@ -70,7 +70,19 @@ function fmtDur(ms) {
 /**
  * parse(text) -> intent object or null. Pure function.
  */
-function parse(input) {
+// Absolute-time reminders: "minn meg på å ringe mormor kl 18:30", "i morgen kl 8 minn meg på lekser". Returns a timer intent or null.
+function parseClock(t, now = new Date()) {
+  if (!/^(minn meg|påminn meg|påminnelse|vekk meg|i morgen .*minn meg|i dag .*minn meg)/.test(t)) return null;
+  const m = /(?:^|\s)(i morgen\s+|i dag\s+)?kl\.?\s*(\d{1,2})(?:[:.](\d{2}))?(?=\s|$)/.exec(t); if (!m) return null;
+  const h = +m[2], mi = m[3] ? +m[3] : 0; if (h > 23 || mi > 59) return null;
+  let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, mi, 0, 0);
+  if (/i morgen/.test(m[1] || '') || target <= now) target = new Date(target.getTime() + 86400000 * (target <= now || /i morgen/.test(m[1] || '') ? 1 : 0));
+  if (/i morgen/.test(m[1] || '') && target <= now) return null;
+  const label = t.replace(m[0], ' ').replace(/^(i morgen|i dag)\s+/, '').replace(/^(minn meg|påminn meg|påminnelse|vekk meg)\s*(på|om)?\s*/, '').replace(/\s+/g, ' ').trim() || 'påminnelse';
+  const ms = target - now; if (ms < 1000 || ms > 48 * 3600e3) return null;
+  return { type: 'timer', ms, label: label.replace(/^å /, '') };
+}
+function parse(input, now) {
   const raw = String(input || '').trim();
   if (!raw) return null;
   const t = raw.toLowerCase().replace(/[.!?]+$/, '').trim();
@@ -89,6 +101,7 @@ function parse(input) {
   if (/^(lavere|mindre lyd)$/.test(t)) return { type: 'volume', op: 'down', value: 10 };
 
   // --- timer / reminder ---
+  { const cl = parseClock(t, now); if (cl) return cl; }
   if ((m = t.match(/^(?:sett |start |lag )?(?:en |et )?(?:timer|nedtelling|alarm)(?: på| for| til)?\s+(.+)$/))) {
     const d = parseDuration(m[1]);
     if (d) return { type: 'timer', ms: d, label: '' };
@@ -211,4 +224,4 @@ async function execute(intent, P, state) {
   return { ok: false, text: 'Forstod ikke det.' };
 }
 
-module.exports = { parse, execute, parseDuration, fmtDur, safeMath, APPS, SITES };
+module.exports = { parseClock, parse, execute, parseDuration, fmtDur, safeMath, APPS, SITES };
