@@ -4,65 +4,69 @@ const path = require('path'), fs = require('fs');
 const { parse, execute } = require('./commands');
 const platform = require('./platform');
 const ai = require('./ai');
+const tts = require('./tts');
 const { Updater } = require('./updater');
 
 const TEST = process.env.NOTCH_TEST === '1';
-const W_COLLAPSED = 170, H_COLLAPSED = 26, W_OPEN = 620;
-let win, settingsWin, tray, open = false, contentH = 120, hookRef, updater, autoTimer = null, quitting = false, globalFallback = false;
+const WIN_W = 680, WIN_H = 440;
+let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, quitting = false, globalFallback = false;
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', voiceKey: 'right-ctrl', voiceEnabled: true, aiEnabled: true, autoUpdate: true, autoInstall: true, autoClose: true };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
 function loadCfg() { try { cfg = Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); } catch {} }
 function saveCfg() { try { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch {} }
 
-// Flush against the physical top edge: display.bounds (NOT workArea) so top bars (MyDockFinder etc.) never push it down.
+// Fixed-size transparent window (no per-frame resizing = no lag). Flush against the physical top edge: display.bounds (NOT workArea).
 function place() {
   if (!win) return;
   const d = open ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) : screen.getPrimaryDisplay();
-  const w = open ? W_OPEN : W_COLLAPSED, h = open ? contentH : H_COLLAPSED;
-  win.setBounds({ x: Math.round(d.bounds.x + (d.bounds.width - w) / 2), y: d.bounds.y, width: w, height: h });
+  win.setBounds({ x: Math.round(d.bounds.x + (d.bounds.width - WIN_W) / 2), y: d.bounds.y, width: WIN_W, height: WIN_H });
 }
+function top() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
+function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak }); }
+function pushTimers() { if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
 function setOpen(v) {
   open = v;
   if (v) {
-    win.setIgnoreMouseEvents(false); place(); win.show(); win.setAlwaysOnTop(true, 'screen-saver'); win.focus();
-    win.webContents.send('state', { open: true });
+    place(); win.setFocusable(true); top(); win.show(); win.focus();
+    win.webContents.send('state', { open: true, speak: cfg.speak });
   } else {
     win.webContents.send('state', { open: false });
-    setTimeout(() => { if (!open) { win.setIgnoreMouseEvents(true, { forward: true }); place(); if (!cfg.showIdle) win.hide(); } }, 180);
+    win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); // give focus back to the app underneath
   }
 }
 const toggle = () => setOpen(!open);
-function startVoice() {
-  if (!cfg.voiceEnabled) { setOpen(true); win.webContents.send('toast', { title: 'Stemme', body: 'Stemme er slått av i innstillinger.' }); return; }
-  if (!open) setOpen(true);
-  setTimeout(() => win.webContents.send('voice-start'), 120);
-}
 
 function notify(title, body) {
+  setTimeout(pushTimers, 50);
   try { new Notification({ title, body, silent: false }).show(); } catch {}
   shell.beep();
-  if (win) { setOpen(true); win.webContents.send('toast', { title, body }); }
+  if (win) { setOpen(true); win.webContents.send('toast', { title, body, speak: true }); }
 }
 
 function createWindow() {
   win = new BrowserWindow({
-    width: W_COLLAPSED, height: H_COLLAPSED, x: 0, y: 0, frame: false, transparent: true, resizable: false, movable: false,
-    skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, focusable: true, thickFrame: false, fullscreenable: false,
+    width: WIN_W, height: WIN_H, x: 0, y: 0, frame: false, transparent: true, resizable: false, movable: false, focusable: false,
+    skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, thickFrame: false, fullscreenable: false, minimizable: false, maximizable: false,
     backgroundColor: '#00000000',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
-  win.setAlwaysOnTop(true, 'screen-saver');
+  top();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
-  win.once('ready-to-show', () => { place(); if (cfg.showIdle || TEST) win.showInactive(); win.setIgnoreMouseEvents(!TEST, { forward: true }); });
-  win.on('blur', () => { if (open && !TEST && !recording) setOpen(false); });
+  win.webContents.once('did-finish-load', () => pushCfg());
+  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); top(); pushCfg(); });
+  // never hide on focus loss unless the user asks for it
+  win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
+  win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
+  win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
   screen.on('display-metrics-changed', place); screen.on('display-added', place); screen.on('display-removed', place);
+  // Other topmost windows (docks, top bars) can sneak above us: re-assert z-order.
+  setInterval(() => { if (cfg.alwaysOnTop && !TEST) top(); }, 2000);
 }
-let recording = false;
 
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
@@ -78,7 +82,7 @@ function openSettings() {
 function applyCfg(prev) {
   if (!win) return;
   if (!TEST) { try { app.setLoginItemSettings({ openAtLogin: !!cfg.startup }); } catch {} }
-  if (prev && prev.showIdle !== cfg.showIdle && !open) { cfg.showIdle ? win.showInactive() : win.hide(); }
+  pushCfg(); top();
   if (updater) { cfg.autoUpdate ? updater.start() : updater.stop(); }
   if (tray) tray.setContextMenu(buildMenu());
 }
@@ -90,10 +94,10 @@ const P = Object.assign({}, platform, { notify, ask: async (t) => {
   if (r.intent.type === 'ask') return { ok: false, text: 'Forstod ikke.' };
   history.push({ role: 'user', content: t }); history.push({ role: 'assistant', content: JSON.stringify(r.intent.type === 'say' ? { action: 'say', text: r.intent.text } : { done: r.intent.type }) });
   if (history.length > 12) history.splice(0, history.length - 12);
-  return execute(r.intent, P, state);
+  const res = await execute(r.intent, P, state); pushTimers(); return res;
 } });
 
-const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• oppdater · versjon · innstillinger\nVenstre Ctrl åpner/lukker, høyre Ctrl = stemme.';
+const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• oppdater · versjon · innstillinger\nVenstre Ctrl åpner/lukker.';
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
@@ -121,7 +125,7 @@ async function handle(text) {
   if (tl === 'senere' && autoTimer) { clearTimeout(autoTimer); autoTimer = null; return { ok: true, text: 'Greit, oppdateringen installeres neste gang du lukker appen.' }; }
   const intent = parse(text);
   if (!intent) return { ok: false, text: '' };
-  try { return await execute(intent, P, state); } catch (e) { log('exec error', e.message); return { ok: false, text: 'Noe gikk galt: ' + e.message }; }
+  try { const res = await execute(intent, P, state); pushTimers(); return res; } catch (e) { log('exec error', e.message); return { ok: false, text: 'Noe gikk galt: ' + e.message }; }
 }
 
 // --- global key taps (uiohook). A "tap" = key pressed and released alone within 450 ms. ---
@@ -133,7 +137,7 @@ function keyHook() {
   const st = {}; let anyOther = false;
   const code = (name) => UiohookKey[KEYS[name]];
   uIOhook.on('keydown', (e) => {
-    const watched = [cfg.textKey, cfg.voiceKey].some(n => n && n !== 'none' && code(n) === e.keycode);
+    const watched = cfg.textKey && cfg.textKey !== 'none' && code(cfg.textKey) === e.keycode;
     if (watched) { if (!st[e.keycode]) st[e.keycode] = { at: Date.now(), other: false }; }
     else for (const k in st) st[k].other = true;
     // another watched key being down also cancels the tap of the first
@@ -143,8 +147,7 @@ function keyHook() {
   uIOhook.on('keyup', (e) => {
     const s = st[e.keycode]; if (!s) return; delete st[e.keycode];
     if (s.other || Date.now() - s.at > 450) return;
-    if (cfg.textKey !== 'none' && code(cfg.textKey) === e.keycode) toggle();
-    else if (cfg.voiceKey !== 'none' && code(cfg.voiceKey) === e.keycode) startVoice();
+    toggle();
   });
   uIOhook.start(); log('key hook started');
   app.on('will-quit', () => { try { uIOhook.stop(); } catch {} });
@@ -178,20 +181,19 @@ app.whenReady().then(() => {
     }
   });
   ipcMain.handle('cmd', (_e, text) => handle(text));
-  ipcMain.on('size', (_e, h) => { contentH = Math.max(60, Math.min(520, Math.ceil(h))); if (open) place(); });
   ipcMain.on('close', () => setOpen(false));
-  ipcMain.on('recording', (_e, v) => { recording = !!v; });
+  ipcMain.on('interactive', (_e, v) => { if (open) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
   ipcMain.on('reveal', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
   ipcMain.on('openfile', (_e, p) => { if (typeof p === 'string') shell.openPath(p); });
-  ipcMain.handle('transcribe', async (_e, buf) => { try { return { ok: true, text: await ai.transcribe(Buffer.from(buf)) }; } catch (e) { log('stt error', e.message); return { ok: false, text: '' }; } });
   ipcMain.handle('settings:get', () => ({ cfg, version: app.getVersion(), update: updater.snapshot(), defaults: DEFAULTS }));
   ipcMain.handle('settings:set', (_e, patch) => {
     const prev = Object.assign({}, cfg);
     for (const k of Object.keys(DEFAULTS).concat(['startup'])) if (k in patch) cfg[k] = patch[k];
-    if (cfg.textKey === cfg.voiceKey && cfg.textKey !== 'none') cfg.voiceKey = 'none';
     saveCfg(); applyCfg(prev); return cfg;
   });
   ipcMain.handle('settings:update', async () => { const r = await doUpdate(); return { text: r.text, snap: updater.snapshot() }; });
+  ipcMain.handle('settings:tts-test', async () => { win.webContents.send('toast', { title: 'Notch', body: 'Hei! Slik høres jeg ut.', speak: true }); setOpen(true); return { ok: true }; });
   ipcMain.handle('settings:ai-test', async () => { const r = await ai.plan('si bare: ok'); return r.fail ? { ok: false, text: r.fail } : { ok: true, text: 'AI svarer (' + r.via + ').' }; });
   if (!TEST) {
     const ok = keyHook();

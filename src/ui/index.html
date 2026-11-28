@@ -1,6 +1,17 @@
-<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'"><link rel="stylesheet" href="style.css"></head>
-<body><div id="notch" class="idle">
-  <div id="bar"><span id="dot"></span><input id="inp" type="text" placeholder="Skriv en kommando…" autocomplete="off" spellcheck="false"><button id="mic" title="Stemme (høyre Ctrl)">&#127908;</button><span id="hint">Esc</span></div>
-  <div id="out"></div>
-  <div id="chips"><span>åpne chrome</span><span>timer 10 min</span><span>volum 30</span><span>finn filen …</span></div>
-</div><script src="renderer.js"></script></body></html>
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:"><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="island" class="idle">
+  <i class="ear l"></i><i class="ear r"></i>
+  <div id="clip"><div id="live"><span id="liveL"></span><span id="liveR"></span></div>
+  <div id="content">
+    <div id="bar">
+      <svg id="spark" viewBox="0 0 24 24" width="20" height="20"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa8ff"/><stop offset="1" stop-color="#c58bff"/></linearGradient></defs><path fill="url(#g)" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path fill="url(#g)" opacity=".7" d="M19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
+      <input id="inp" type="text" placeholder="Spør Notch om hva som helst" autocomplete="off" spellcheck="false">
+      <span id="bars"><b></b><b></b><b></b><b></b><b></b></span>
+      <kbd>esc</kbd>
+    </div>
+    <div id="out"></div>
+    <div id="chips"><span>åpne youtube</span><span>timer 10 min</span><span>hva er hovedstaden i Peru?</span><span>volum 30</span></div>
+  </div></div>
+</div>
+<script src="renderer.js"></script></body></html>
