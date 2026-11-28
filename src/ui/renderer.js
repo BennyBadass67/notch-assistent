@@ -33,7 +33,8 @@ document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
-document.addEventListener('mousemove', (e) => { const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); hover = isOpen && e.clientX >= r.left && e.clientX <= r.right && e.clientY <= r.bottom + 2; setInteractive(hover); });
+document.addEventListener('mousemove', (e) => { const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
+isl.addEventListener('click', () => { if (!isOpen) window.notch.open(); });
 document.addEventListener('mouseleave', () => { hover = false; setInteractive(false); });
 
 function words(el, text, cls) {

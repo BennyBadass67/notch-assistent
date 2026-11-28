@@ -79,10 +79,25 @@ function createWindow() {
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
   win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
   screen.on('display-metrics-changed', place); screen.on('display-added', place); screen.on('display-removed', place);
-  // Other topmost windows (docks, top bars) can sneak above us: re-assert z-order.
-  setInterval(() => { if (cfg.alwaysOnTop && !TEST) top(false); }, 500);
+  // Glued to the top: other topmost windows (MyDockFinder etc.) can sneak above us, and the window must never stay hidden.
+  win.on('minimize', () => { if (!quitting) try { win.restore(); win.showInactive(); top(); } catch {} });
+  win.on('closed', () => { if (!quitting && !TEST) { log('window closed unexpectedly, recreating'); setTimeout(() => { try { createWindow(); } catch (e) { log('recreate failed', e.message); } }, 300); } });
+  win.webContents.on('render-process-gone', (_e, d) => { log('renderer gone', d && d.reason); if (!quitting) setTimeout(() => { try { win.reload(); } catch {} }, 300); });
+  win.on('unresponsive', () => { log('window unresponsive'); try { win.reload(); } catch {} });
   win.on('focus', () => top()); win.on('blur', () => { top(); setTimeout(top, 80); setTimeout(top, 300); });
+  if (!watchdogOn) { watchdogOn = true; let n = 0;
+    setInterval(() => {
+      if (TEST || quitting || !win || win.isDestroyed()) return; n++;
+      try {
+        if (win.isMinimized()) win.restore();
+        if (!win.isVisible()) { log('watchdog: window was hidden, showing'); win.showInactive(); }
+        const d = screen.getPrimaryDisplay(), b = win.getBounds(), ex = { x: Math.round(d.bounds.x + (d.bounds.width - WIN_W) / 2), y: d.bounds.y };
+        if (b.y !== ex.y || b.x !== ex.x || b.width !== WIN_W || b.height !== WIN_H) { log('watchdog: bounds drifted', JSON.stringify(b)); place(); }
+        if (cfg.alwaysOnTop) top(n % 3 === 0);   // every 3rd tick drop and retake the topmost band to climb above other topmost windows
+      } catch (e) { log('watchdog error', e.message); }
+    }, 350); }
 }
+let watchdogOn = false;
 
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
@@ -310,7 +325,8 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   });
   ipcMain.handle('cmd', (_e, text) => handle(text));
   ipcMain.on('close', () => setOpen(false));
-  ipcMain.on('interactive', (_e, v) => { if (open) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
+  ipcMain.on('open', () => { if (!open) setOpen(true); });
   ipcMain.handle('settings:log', () => { const rd = (n) => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-40).join('\n'); } catch { return ''; } }; return rd('log.txt') + '\n--- update.log ---\n' + rd('update.log'); });
   ipcMain.handle('settings:local-install', async () => {
     if (localBusy) return { ok: false, text: 'Holder allerede på…' }; localBusy = true;
