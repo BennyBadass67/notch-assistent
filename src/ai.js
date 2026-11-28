@@ -31,7 +31,10 @@ async function ollamaChat(messages) {
 let lastErr = '';
 async function chat(messages, tier) {
   lastErr = '';
-  try { const j = await post('/chat', JSON.stringify({ messages, tier }), { 'content-type': 'application/json' }, 25000); if (j.text) return { text: j.text, via: 'cloudflare' }; } catch (e) { lastErr = String(e && e.message); }
+  // short timeout first; if the first attempt is slow or fails, retry once on the other tier instead of making the user wait 25 s
+  for (const [tr, ms] of [[tier, 9000], [tier === 'hard' ? 'fast' : 'hard', 15000]]) {
+    try { const j = await post('/chat', JSON.stringify({ messages, tier: tr }), { 'content-type': 'application/json' }, ms); if (j.text) return { text: j.text, via: 'cloudflare' }; } catch (e) { lastErr = String(e && e.message); }
+  }
   try { const t = await ollamaChat(messages); if (t) return { text: t, via: 'ollama' }; } catch {}
   return null;
 }
