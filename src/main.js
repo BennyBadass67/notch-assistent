@@ -130,14 +130,15 @@ async function fallbackUpdate() {
       win.webContents.send('toast', { title: 'Oppdatering', body: `Laster ned v${y.version}…` });
       const f = await selfup.download(y, selfup.BASE);
       win.webContents.send('toast', { title: 'Oppdatering', body: `Installerer v${y.version}. Notch starter på nytt om litt.` });
-      quitting = true; try { hookRef && hookRef.stop(); } catch {}
-      setTimeout(() => { try { selfup.runInstaller(f); } catch (e) { log('runInstaller', e.message); fallbackBusy = false; quitting = false; win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); return; } setTimeout(() => app.exit(0), 1500); }, 500);
+      quitting = true; try { hookRef && hookRef.stop(); } catch {} try { media && media.stop(); } catch {}
+      const ulog = path.join(app.getPath('userData'), 'update.log'); log('fallback: starting helper for', f);
+      setTimeout(() => { try { selfup.runHelper(f, process.pid, process.execPath, ulog); log('helper started, exiting'); } catch (e) { log('runInstaller', e.message); fallbackBusy = false; quitting = false; win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); return; } setTimeout(() => app.exit(0), 1500); }, 500);
     } catch (e) { fallbackBusy = false; log('fallback update failed', e.message); win.webContents.send('toast', { title: 'Oppdatering feilet', body: e.message }); }
   })();
   return { ok: true, text: `Fant v${y.version}. Laster ned og installerer automatisk, vent litt…` };
 }
 async function doUpdate() {
-  if (updater.state === 'ready') { updater.installNow(); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
+  if (updater.state === 'ready') { fallbackUpdate(); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
   const s = await updater.check({ manual: true });
   if (s.state === 'error') { log('electron-updater feilet, bruker reserve:', s.error); return fallbackUpdate(); }
   if (s.state === 'downloading' || s.state === 'checking') {
@@ -146,7 +147,7 @@ async function doUpdate() {
   const n = updater.snapshot();
   if (n.state === 'uptodate') return fallbackUpdate(); // double-check against latest.yml directly
   if (n.state === 'downloading') return { ok: true, text: `Fant v${n.next}, laster ned (${n.progress}%). Skriv «oppdater» igjen for å installere når den er klar.` };
-  if (n.state === 'ready') { updater.installNow(); setTimeout(() => { if (!quitting || true) fallbackUpdate(); }, 30000); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
+  if (n.state === 'ready') { fallbackUpdate(); setTimeout(() => { if (!quitting || true) fallbackUpdate(); }, 30000); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
   if (n.state === 'error') return fallbackUpdate();
   return { ok: n.state !== 'error', text: describe(n) };
 }
@@ -211,17 +212,18 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media');
   createWindow();
   updater = new Updater({ autoUpdater: require('electron-updater').autoUpdater, currentVersion: app.getVersion(), isPackaged: app.isPackaged && !TEST, log,
-    beforeInstall: () => { quitting = true; try { hookRef && hookRef.stop(); } catch {} try { globalShortcut.unregisterAll(); } catch {} try { tray && tray.destroy(); } catch {} try { settingsWin && settingsWin.destroy(); } catch {} try { win && win.destroy(); } catch {} } });
+    beforeInstall: () => { quitting = true; try { media && media.stop(); } catch {} try { hookRef && hookRef.stop(); } catch {} try { globalShortcut.unregisterAll(); } catch {} try { tray && tray.destroy(); } catch {} try { settingsWin && settingsWin.destroy(); } catch {} try { win && win.destroy(); } catch {} } });
   updater.on('state', (s) => {
     if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('update-state', s);
     if (s.state === 'ready') {
-      if (cfg.autoInstall) { notify('Oppdatering klar', `v${s.next} installeres om 12 sek. Skriv «senere» for å vente.`); clearTimeout(autoTimer); autoTimer = setTimeout(() => updater.installNow(), 12000); }
+      if (cfg.autoInstall) { notify('Oppdatering klar', `v${s.next} installeres om 12 sek. Skriv «senere» for å vente.`); clearTimeout(autoTimer); autoTimer = setTimeout(() => fallbackUpdate(), 12000); }
       else notify('Oppdatering klar', `v${s.next}. Skriv «oppdater» for å installere.`);
     }
   });
   ipcMain.handle('cmd', (_e, text) => handle(text));
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { if (open) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.handle('settings:log', () => { const rd = (n) => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-40).join('\n'); } catch { return ''; } }; return rd('log.txt') + '\n--- update.log ---\n' + rd('update.log'); });
   ipcMain.on('raise', () => top());
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();

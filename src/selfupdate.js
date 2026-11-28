@@ -25,5 +25,21 @@ async function download(y, base = BASE, onProgress, fetchFn = fetch) {
   if (h.digest('base64') !== y.sha512) { try { fs.unlinkSync(dest); } catch {} throw new Error('sjekksum stemmer ikke'); }
   return dest;
 }
+const HELPER = String.raw`param($procId,$installer,$app,$logf)
+function L($m){ Add-Content -Path $logf -Value ((Get-Date -Format s)+' helper: '+$m) }
+L "start, waiting for Notch pid $procId"
+try { Wait-Process -Id $procId -Timeout 20 -ErrorAction SilentlyContinue } catch {}
+Get-Process -Name Notch -ErrorAction SilentlyContinue | ForEach-Object { L ('killing leftover Notch '+$_.Id); Stop-Process -Id $_.Id -Force }
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*notch-media.ps1*' } | ForEach-Object { L ('killing media child '+$_.ProcessId); Stop-Process -Id $_.ProcessId -Force }
+Start-Sleep -Seconds 2
+L "running installer $installer"
+try { $p = Start-Process -FilePath $installer -ArgumentList '/S','--updated','--force-run' -Wait -PassThru; L ('installer exit code '+$p.ExitCode) } catch { L ('installer failed: '+$_.Exception.Message) }
+Start-Sleep -Seconds 3
+if (-not (Get-Process -Name Notch -ErrorAction SilentlyContinue)) { L 'Notch not running after install, starting it'; try { Start-Process -FilePath $app } catch { L ('start failed: '+$_.Exception.Message) } } else { L 'Notch is running' }
+`;
+function runHelper(installer, pid, app, logf) {
+  const f = path.join(os.tmpdir(), 'notch-update.ps1'); fs.writeFileSync(f, '\ufeff' + HELPER, 'utf8');
+  const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true }); c.unref();
+}
 function runInstaller(file) { const c = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }); c.unref(); }
-module.exports = { parseYml, newer, latest, download, runInstaller, BASE };
+module.exports = { runHelper, HELPER, parseYml, newer, latest, download, runInstaller, BASE };

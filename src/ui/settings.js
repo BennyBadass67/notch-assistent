@@ -18,3 +18,5 @@ function fillLook(l) { for (const k of LK) $(k).value = l[k]; }
 window.notch.settings.get().then(({ cfg, defaults }) => { fillLook(cfg.look); window.__ld = defaults.look; });
 for (const k of LK) $(k).oninput = () => { const v = $(k).type === 'range' ? Number($(k).value) : $(k).value; window.notch.settings.set({ look: { [k]: v } }); };
 $('lookreset').onclick = async () => fillLook((await window.notch.settings.set({ look: window.__ld })).look);
+
+$('logbtn').onclick = async () => { const b = $('logbox'); b.style.display = 'block'; b.textContent = await window.notch.settings.log(); b.scrollTop = b.scrollHeight; };
