@@ -1,5 +1,6 @@
 // Cloudflare Worker: AI proxy for Notch (free Workers AI tier, no billing attached => hard stop at quota, no cost).
 const CHAT_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.2-3b-instruct'];
+const FAST_MODELS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.2-3b-instruct'];
 const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors } });
@@ -12,7 +13,7 @@ export default {
     try {
       if (url.pathname === '/chat' && req.method === 'POST') {
         const { messages, tier } = await req.json();
-        const order = tier === 'hard' ? [CHAT_MODELS[1], CHAT_MODELS[0], CHAT_MODELS[2]] : CHAT_MODELS;
+        const order = tier === 'hard' ? [CHAT_MODELS[1], CHAT_MODELS[0], CHAT_MODELS[2]] : tier === 'fast' ? FAST_MODELS : CHAT_MODELS;
         if (!Array.isArray(messages) || JSON.stringify(messages).length > 12000) return json({ error: 'bad request' }, 400);
         let last = 'no model';
         for (const m of order) {

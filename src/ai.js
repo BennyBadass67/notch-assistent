@@ -70,6 +70,7 @@ function classify(text) {
   if (t.length > 90 || words > 14) return 'hard';
   if (/(hvorfor|hvordan|forklar|sammenlign|analyser|regn ut|løs |skriv (en|et|ei)|lag (en|et|ei)|oppsummer|oversett|ide(er)?\b|hva er forskjellen|resonner|bevis|kode|program|essay|stil\b|lekse)/.test(t)) return 'hard';
   if (/\d\s*[+*/^x-]\s*\d/.test(t) && words > 4) return 'hard';
+  if (/^(hvem|når|hvor|hvilken|hvilke|hva|hvor mange|hvor mye|er det|kan du fortelle)\b/.test(t) && !/^(hva er klokka|hva er klokken)/.test(t)) return 'hard';   // facts: small models hallucinate (measured: 8B got the 2018 World Cup winner wrong)
   if (/\?/.test(t) && words > 6) return 'hard';
   return 'easy';
 }
@@ -82,7 +83,8 @@ function failText(err) {
 async function plan(text, history, ctx, opts) {
   const tier = (opts && opts.tier) || classify(text);
   const messages = [{ role: 'system', content: TOOLS_PROMPT + (ctx ? '\n\nKontekst om brukeren (privat, bruk bare når det er relevant, ikke nevn at du har den): ' + ctx : '') }, ...(history || []).slice(-6), { role: 'user', content: text }];
-  const r = (tier === 'easy' && localModel && await localPlan(messages)) || await chat(messages, tier);
+  const t0 = Date.now(); const r = (tier === 'easy' && localModel && await localPlan(messages)) || await chat(messages, tier === 'easy' ? 'fast' : tier);
+  if (opts && opts.log) opts.log('ai timing', tier, r ? r.via : 'fail', (Date.now() - t0) + 'ms');
   if (!r) return { fail: failText(lastErr) };
   let intent = toIntent(extractJson(r.text));
   if (!intent) { const m = r.text.match(/"text"\s*:\s*"([\s\S]*?)(?:"\s*}|$)/); intent = { type: 'say', text: (m ? m[1] : r.text.replace(/[{}"]/g, '')).trim().slice(0, 500) }; }

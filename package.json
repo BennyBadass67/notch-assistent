@@ -1,6 +1,6 @@
 {
  "name": "notch-assistent",
- "version": "0.17.0",
+ "version": "0.17.1",
  "description": "Notch assistent",
  "main": "src/main.js",
  "scripts": {

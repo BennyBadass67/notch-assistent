@@ -129,7 +129,7 @@ const P = Object.assign({}, platform, { notify, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
-  const r = await ai.plan(t, history, ctxParts.join(' '));
+  const r = await ai.plan(t, history, ctxParts.join(' '), { log });
   log('ai route', r.tier || '-', r.via || (r.fail ? 'fail' : '?'));
   if (r.fail) return { ok: false, text: r.fail };
   if (r.intent.type === 'ask') return { ok: false, text: 'Forstod ikke.' };
@@ -287,7 +287,7 @@ async function handle(text) {
   const intent = parse(text);
   if (!intent) return { ok: false, text: '' };
   // AI-always: AI gets the first look at everything except exact, safe commands (timer, volume) and the 'ask' fallback itself.
-  if (cfg.aiMode !== 'hybrid' && cfg.aiEnabled && intent.type !== 'ask' && intent.type !== 'timer' && intent.type !== 'volume') {
+  if (cfg.aiMode !== 'hybrid' && cfg.aiEnabled && (intent.type === 'app-guess' || intent.type === 'ask' && false)) {   // unambiguous commands (app, url, timer, volume, search, file, time...) run directly; only guesses go to AI first
     try { const r = await P.ask(text, { quiet: true }); if (r && !(r.ok === false && (/ikke kontakt|Forstod ikke/.test(r.text || '')))) return r; log('ai-first gave nothing, using fixed command', intent.type); } catch (e) { log('ai-first failed', e.message); }
   }
   try { const res = await execute(intent, P, state); pushTimers(); return res; } catch (e) { log('exec error', e.message); return { ok: false, text: 'Noe gikk galt: ' + e.message }; }
@@ -348,7 +348,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
       else notify('Oppdatering klar', `v${s.next}. Skriv «oppdater» for å installere.`);
     }
   });
-  ipcMain.handle('cmd', (_e, text) => handle(text));
+  ipcMain.handle('cmd', async (_e, text) => { const t0 = Date.now(); const r = await handle(text); log('cmd total', (Date.now() - t0) + 'ms', 'len', String(text || '').length); return r; });
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
   ipcMain.on('open', () => { if (!open) setOpen(true); });
@@ -377,7 +377,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   if (!clipTimer) clipTimer = setInterval(clipTick, 1200);
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
-  ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
+  ipcMain.handle('tts:chunk', async (_e, text) => { const t0 = Date.now(); const r = await tts.synthChunk(text, cfg.voice, log); log('tts chunk', (Date.now() - t0) + 'ms', r ? 'ok' : 'fail'); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
   ipcMain.on('reveal', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
   ipcMain.on('openfile', (_e, p) => { if (typeof p !== 'string' || p.length > 520) return; if (/\.(bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|msi|scr|com|reg|lnk)$/i.test(p)) { log('openfile blocked', path.extname(p)); win && win.webContents.send('toast', { title: 'Blokkert', body: 'Av sikkerhetsgrunner åpner ikke Notch skript og installasjonsfiler. Åpne den fra Utforsker i stedet.' }); return; } shell.openPath(p); });
