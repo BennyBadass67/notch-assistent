@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, Notification, nativeImage, shell, session } = require('electron');
+const { powerMonitor, app, BrowserWindow, Tray, Menu, screen, ipcMain, globalShortcut, Notification, nativeImage, shell, session } = require('electron');
 const path = require('path'), fs = require('fs');
 const { parse, execute } = require('./commands');
 const platform = require('./platform');
@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -45,7 +45,7 @@ function grabFocus() {
   }, ms);
 }
 function setOpen(v) {
-  open = v;
+  open = v; passiveOpen = false;
   if (v) {
     place(); win.webContents.send('state', { open: true, speak: cfg.speak }); grabFocus();
   } else {
@@ -53,7 +53,8 @@ function setOpen(v) {
     win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); // give focus back to the app underneath
   }
 }
-const toggle = () => setOpen(!open);
+let passiveOpen = false, lastInputAt = Date.now();
+const toggle = () => { if (open && passiveOpen) { passiveOpen = false; grabFocus(); return; } setOpen(!open); };
 
 function notify(title, body) {
   setTimeout(pushTimers, 50);
@@ -119,6 +120,29 @@ function describe(s) {
 }
 const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' };
 function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { lastMedia = m; if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
+const { Memory, parseMemory } = require('./memory'); const proactive = require('./proactive'); let memory = null, proTimer = null;
+// Windows: is something fullscreen/game/presentation/DND running? Anything other than "accepts notifications" counts as busy; failure counts as busy.
+function checkBusy() { return new Promise((res) => {
+  if (process.platform !== 'win32') return res(undefined);
+  const ps = "Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class Q{[DllImport(\"shell32.dll\")] public static extern int SHQueryUserNotificationState(out int s);}'; $s=0; [Q]::SHQueryUserNotificationState([ref]$s)|Out-Null; $g=Get-Process -Name RobloxPlayerBeta,RobloxStudioBeta,VALORANT-Win64-Shipping,FortniteClient-Win64-Shipping,cs2,Minecraft.Windows -ErrorAction SilentlyContinue; if($g){'busy'} elseif($s -eq 5){'free'} else {'busy'}";
+  try { require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { timeout: 8000, windowsHide: true }, (e, out) => res(e ? undefined : String(out).trim() === 'free' ? false : true)); } catch { res(undefined); }
+}); }
+async function proactiveTick() {
+  try {
+    if (!memory || !win || win.isDestroyed() || open) return;
+    const base = { cfg, mem: memory, idleSec: powerMonitor.getSystemIdleTime(), lastInputAgoMin: (Date.now() - lastInputAt) / 60e3 };
+    const note = memory.pending(); const day = new Date().toISOString().slice(0, 10);
+    const checkin = !note && cfg.proactiveLevel !== 'calm' && memory.d.lastCheckin !== day && new Date().getHours() >= 9;
+    if (!note && !checkin) return;
+    if (!proactive.decide({ ...base, busy: false }).ok) return;      // cheap checks first
+    const busy = await checkBusy();
+    const d = proactive.decide({ ...base, busy }); log('proactive', d.ok ? 'speak' : 'skip ' + d.why);
+    if (!d.ok) return;
+    let body; if (note) { memory.mention(note); body = `Husker du: ${note.text}? Si «ferdig» når det er gjort, eller «senere».`; } else { memory.d.lastCheckin = day; body = ['Hei! Trenger du hjelp med noe i dag?', 'Hei, jeg er her hvis du trenger noe.', 'Hvordan går dagen? Si fra hvis jeg kan hjelpe.'][Math.floor(Math.random() * 3)]; }
+    proactive.mark(memory);
+    open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); win.webContents.send('toast', { title: 'Notch', body, speak: true });
+  } catch (e) { log('proactive error', e.message); }
+}
 const selfup = require('./selfupdate'); let fallbackBusy = false;
 async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
@@ -156,6 +180,15 @@ async function handle(text) {
   text = String(text || '').trim();
   if (text === '/hjelp' || text === '/help' || text.toLowerCase() === 'hjelp') return { ok: true, text: HELP };
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
+  lastInputAt = Date.now();
+  const pm = memory && parseMemory(text);
+  if (pm) {
+    if (pm.op === 'add') { memory.add(pm.text); return { ok: true, text: `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` }; }
+    if (pm.op === 'list') { const o = memory.open(); return { ok: true, text: o.length ? 'Jeg husker:\n' + o.map((n, i) => `${i + 1}. ${n.text}`).join('\n') : 'Huskelisten er tom.' }; }
+    if (pm.op === 'done') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Ingenting å krysse av.' }; memory.done(n); return { ok: true, text: `Krysset av: ${n.text}. Bra jobba!` }; }
+    if (pm.op === 'snooze') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Greit.' }; memory.snooze(n, 3 * 3600e3); return { ok: true, text: 'Greit, jeg spør igjen senere.' }; }
+    if (pm.op === 'clear') { memory.clear(); return { ok: true, text: 'Huskelisten er tømt.' }; }
+  }
   if (/^(\/)?(oppdater( nå)?|se etter oppdatering(er)?|sjekk oppdatering(er)?|update)$/.test(tl)) return doUpdate();
   if (/^(\/)?(versjon|hvilken versjon)$/.test(tl)) return { ok: true, text: 'Notch v' + app.getVersion() + (updater ? ' · ' + describe(updater.snapshot()) : '') };
   if (/^(\/)?(innstillinger|settings|åpne innstillinger|åpne innstillinger for notch)$/.test(tl)) { openSettings(); return { ok: true, text: 'Åpner innstillinger.' }; }
@@ -227,6 +260,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('raise', () => top());
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
+  memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
@@ -236,6 +270,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('settings:set', (_e, patch) => {
     const prev = Object.assign({}, cfg);
     for (const k of Object.keys(DEFAULTS).concat(['startup'])) if (k !== 'look' && k in patch) cfg[k] = patch[k];
+    cfg.quietFrom = Math.min(23, Math.max(0, parseInt(cfg.quietFrom, 10) || 0)); cfg.quietTo = Math.min(23, Math.max(0, parseInt(cfg.quietTo, 10) || 0)); if (!['calm', 'normal', 'often'].includes(cfg.proactiveLevel)) cfg.proactiveLevel = 'normal';
     if (patch.look && typeof patch.look === 'object') { const L = Object.assign({}, DEFAULTS.look, cfg.look, patch.look); const num = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d)); const col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
       cfg.look = { c1: col(L.c1, '#5aa0ff'), c2: col(L.c2, '#b36bff'), c3: col(L.c3, '#ff6ab0'), glow: num(L.glow, 0, 150, 100), radius: num(L.radius, 14, 44, 32), fs: num(L.fs, 15, 28, 20), width: num(L.width, 480, 680, 620), iw: num(L.iw, 100, 320, 170), ih: num(L.ih, 22, 44, 30), ir: num(L.ir, 6, 24, 15), ig: num(L.ig, 0, 100, 0), breathe: L.breathe ? 1 : 0, snd: L.snd ? 1 : 0, ishow: ['none', 'clock', 'date', 'battery'].includes(L.ishow) ? L.ishow : 'none', speed: num(L.speed, 40, 220, 100), op: num(L.op, 55, 100, 100), tc: col(L.tc, '#ffffff'), font: ['system', 'rounded', 'mono', 'serif'].includes(L.font) ? L.font : 'system', bg: ['black', 'graphite', 'navy', 'plum', 'forest'].includes(L.bg) ? L.bg : 'black' };
       const idleOnly = Object.keys(patch.look).length && Object.keys(patch.look).every(k => ['iw', 'ih', 'ir', 'ig', 'breathe', 'ishow'].includes(k));
