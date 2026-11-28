@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const KEYOPTS = [['left-ctrl', 'Venstre Ctrl'], ['right-ctrl', 'Høyre Ctrl'], ['left-alt', 'Venstre Alt'], ['right-alt', 'Høyre Alt (AltGr)'], ['none', 'Av']];
 for (const id of ['textKey']) $(id).innerHTML = KEYOPTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-const FLAGS = ['proactive', 'startup', 'showIdle', 'alwaysOnTop', 'closeOnBlur', 'speak', 'music', 'aiEnabled', 'autoUpdate', 'autoInstall'];
+const FLAGS = ['control', 'proactive', 'startup', 'showIdle', 'alwaysOnTop', 'closeOnBlur', 'speak', 'music', 'aiEnabled', 'autoUpdate', 'autoInstall'];
 for (const id of ['quietFrom', 'quietTo']) $(id).innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
 function fill(cfg) { for (const k of ['textKey', 'voice', 'proactiveLevel', 'quietFrom', 'quietTo']) $(k).value = cfg[k]; for (const k of FLAGS) $(k).checked = !!cfg[k]; }
 function ustate(s) { $('ures').textContent = ({ idle: '', checking: 'Sjekker…', uptodate: 'Du har siste versjon.', downloading: `Laster ned v${s.next} (${s.progress}%)`, ready: `v${s.next} er klar`, error: s.error || 'Feil' })[s.state] || ''; }

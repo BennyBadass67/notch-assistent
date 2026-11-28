@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -143,6 +143,24 @@ async function proactiveTick() {
     open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); win.webContents.send('toast', { title: 'Notch', body, speak: true });
   } catch (e) { log('proactive error', e.message); }
 }
+const control = require('./control'); let pendingCtl = null;
+function passiveSay(body) { if (!win || win.isDestroyed()) return; if (!open) { open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('toast', { title: 'Notch', body, speak: false }); }
+function runControl(steps) {
+  setTimeout(async () => {
+    if (open) setOpen(false);               // give keyboard focus back to the window underneath before sending input
+    await new Promise(r => setTimeout(r, 450));
+    log('control run', control.describe(steps));
+    const r = await control.run(steps);
+    log('control result', JSON.stringify(r)); passiveSay(r.ok ? 'Ferdig.' : 'Stoppet/feilet: ' + (r.error || ''));
+  }, 700);
+}
+P.control = async (intent) => {
+  if (!cfg.control) return { ok: false, text: 'Skjermstyring er av. Slå den på i Innstillinger > Skjermstyring først.' };
+  const steps = control.validate(intent.steps); if (!steps) return { ok: false, text: 'Jeg forstod ikke den handlingen.' };
+  const what = intent.summary || control.describe(steps);
+  if (control.risky(steps, intent.risky)) { pendingCtl = { steps, until: Date.now() + 60000 }; return { ok: true, text: `Jeg skal: ${what}. Dette kan være uopprettelig. Skriv «ja» for å utføre eller «nei» for å avbryte. (Nødstopp: Ctrl+Alt+X)` }; }
+  runControl(steps); return { ok: true, text: `Utfører: ${what}. (Nødstopp: Ctrl+Alt+X)` };
+};
 const selfup = require('./selfupdate'); let fallbackBusy = false;
 async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
@@ -181,6 +199,8 @@ async function handle(text) {
   if (text === '/hjelp' || text === '/help' || text.toLowerCase() === 'hjelp') return { ok: true, text: HELP };
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
   lastInputAt = Date.now();
+  if (pendingCtl) { const p = pendingCtl; if (/^(ja|jepp|yes|ok|utfør)$/.test(tl) && Date.now() < p.until && cfg.control) { pendingCtl = null; runControl(p.steps); return { ok: true, text: 'Utfører. (Nødstopp: Ctrl+Alt+X)' }; } if (/^(nei|nope|avbryt|stopp)$/.test(tl)) { pendingCtl = null; return { ok: true, text: 'Avbrutt.' }; } if (Date.now() >= p.until) pendingCtl = null; }
+  if (cfg.control) { const ds = control.parseDirect(text); if (ds) return P.control({ steps: ds }); }
   const pm = memory && parseMemory(text);
   if (pm) {
     if (pm.op === 'add') { memory.add(pm.text); return { ok: true, text: `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` }; }
@@ -260,6 +280,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('raise', () => top());
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
+  try { globalShortcut.register('Control+Alt+X', () => { pendingCtl = null; const s = control.stop(); log('EMERGENCY STOP', s); passiveSay(s ? 'Nødstopp: stoppet.' : 'Nødstopp: ingenting kjørte.'); }); } catch {}
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const r = await tts.synthChunk(text, cfg.voice, log); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });

@@ -204,6 +204,7 @@ async function execute(intent, P, state) {
       const v = safeMath(intent.expr);
       return v == null ? { ok: false, text: 'Fikk ikke regnet ut det.' } : { ok: true, text: `${intent.expr.replace(/\*\*/g, '^')} = ${+v.toFixed(10)}`, card: { kind: 'big', big: String(+v.toFixed(10)), small: intent.expr.replace(/\*\*/g, '^') } };
     }
+    case 'control': return P.control ? await P.control(intent) : { ok: false, text: 'Skjermstyring er ikke tilgjengelig.' };
     case 'say': return { ok: true, text: intent.text, speak: true };
     case 'ask': return await P.ask(intent.text);
   }

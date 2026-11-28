@@ -10,6 +10,7 @@ Velg ett av:
 {"action":"timer","minutes":<tall>,"label":"<hva>"}
 {"action":"find_file","query":"<del av filnavn>"}
 {"action":"search","query":"<søk>"}
+{"action":"control","summary":"<hva du gjør, norsk>","risky":<true hvis sending, kjøp, betaling, sletting, passord>,"steps":[{"type":"type","text":"..."},{"type":"key","combo":"ctrl+c"},{"type":"scroll","dir":"down","amount":3},{"type":"click"},{"type":"wait","ms":500}]}  (bare når han uttrykkelig ber deg skrive, trykke, rulle eller klikke på skjermen; du ser ikke skjermen, så aldri gjett koordinater)
 {"action":"say","text":"<kort svar på norsk, maks 3 setninger>"}
 Bruk "say" for spørsmål, prat og alt som ikke er en PC-handling. Aldri finn på at du har gjort noe du ikke har et verktøy for.`;
 
@@ -47,6 +48,7 @@ function toIntent(a) {
     case 'timer': { const ms = Math.round((+a.minutes || 0) * 60000); return ms > 0 && ms <= 24 * 3600e3 ? { type: 'timer', ms, label: String(a.label || '').slice(0, 80) } : null; }
     case 'find_file': return a.query ? { type: 'find-file', query: String(a.query).slice(0, 80) } : null;
     case 'search': return a.query ? { type: 'search', query: String(a.query).slice(0, 120) } : null;
+    case 'control': { const steps = require('./control').validate(a.steps); return steps ? { type: 'control', steps, risky: !!a.risky, summary: String(a.summary || '').slice(0, 120) } : null; }
     case 'say': return a.text ? { type: 'say', text: String(a.text) } : null;
   }
   return null;
