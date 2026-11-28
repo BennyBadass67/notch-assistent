@@ -4,15 +4,28 @@ let isOpen = false, speaking = false, closeT = null, hover = false, audio = null
 const hist = []; let hi = -1;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
-let look = { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 };
+let look = { iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 };
 const FONTS = { system: '"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif', rounded: '"Segoe UI Variable Display","Nirmala UI","Trebuchet MS","Segoe UI",sans-serif', mono: 'Consolas,"Cascadia Mono",monospace', serif: 'Georgia,"Times New Roman",serif' };
 const BGS = { black: ['#000', '#08080b'], graphite: ['#0b0b0d', '#1a1a1f'], navy: ['#000', '#0a1226'], plum: ['#000', '#190a22'], forest: ['#000', '#0a1c14'] };
-function applyLook(l) { look = Object.assign(look, l); const s = document.documentElement.style; s.setProperty('--c1', look.c1); s.setProperty('--c2', look.c2); s.setProperty('--c3', look.c3); s.setProperty('--c4', look.c3); s.setProperty('--sparkc', look.c2 + '99'); s.setProperty('--glow', look.glow / 100); s.setProperty('--fs', look.fs + 'px'); s.setProperty('--sp', (look.speed || 100) / 100); s.setProperty('--tc', look.tc || '#fff'); s.setProperty('--op', (look.op || 100) / 100); s.setProperty('--ff', FONTS[look.font] || FONTS.system); s.setProperty('--cw', look.width + 'px'); const b = BGS[look.bg] || BGS.black; s.setProperty('--bg1', b[0]); s.setProperty('--bg2', b[1]); if (typeof layout === 'function') layout(); }
+function applyLook(l) { look = Object.assign(look, l); const s = document.documentElement.style; s.setProperty('--c1', look.c1); s.setProperty('--c2', look.c2); s.setProperty('--c3', look.c3); s.setProperty('--c4', look.c3); s.setProperty('--sparkc', look.c2 + '99'); s.setProperty('--glow', look.glow / 100); s.setProperty('--fs', look.fs + 'px'); s.setProperty('--ig', (look.ig || 0) / 100); isl.classList.toggle('breathe', !!look.breathe); idleInfo(); s.setProperty('--sp', (look.speed || 100) / 100); s.setProperty('--tc', look.tc || '#fff'); s.setProperty('--op', (look.op || 100) / 100); s.setProperty('--ff', FONTS[look.font] || FONTS.system); s.setProperty('--cw', look.width + 'px'); const b = BGS[look.bg] || BGS.black; s.setProperty('--bg1', b[0]); s.setProperty('--bg2', b[1]); if (typeof layout === 'function') layout(); }
+function idleInfo() {
+  const on = !isOpen && !isl.classList.contains('livemode') && look.ishow && look.ishow !== 'none';
+  isl.classList.toggle('idleinfo', !!on); if (!on) return;
+  const d = new Date(); let t = '';
+  if (look.ishow === 'clock') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+  else if (look.ishow === 'date') t = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
+  else if (look.ishow === 'battery' && navigator.getBattery) { navigator.getBattery().then(b => { if (isl.classList.contains('idleinfo')) $('liveR').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : ''); }); return; }
+  $('liveL').textContent = ''; $('liveR').textContent = t;
+}
+setInterval(() => { if (!document.hidden) idleInfo(); }, 5000);
+let actx = null;
+function blip(f, d = .12, v = .05, f2) { if (!look.snd) return; try { actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, actx.currentTime); if (f2) o.frequency.exponentialRampToValueAtTime(f2, actx.currentTime + d); g.gain.setValueAtTime(0, actx.currentTime); g.gain.linearRampToValueAtTime(v, actx.currentTime + .01); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d + .02); } catch {} }
+function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); pulse[cls] = setTimeout(() => isl.classList.remove(cls), ms); }
 function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
 function layout() {
   if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
   else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? 280 : 236, 32, 16);
-  else setSize(170, 30, 15);
+  else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
 new ResizeObserver(() => { if (isOpen) layout(); }).observe(content);
 
@@ -20,7 +33,7 @@ document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
-document.addEventListener('mousemove', (e) => { const r = isl.getBoundingClientRect(); hover = isOpen && e.clientX >= r.left && e.clientX <= r.right && e.clientY <= r.bottom + 2; setInteractive(hover); });
+document.addEventListener('mousemove', (e) => { const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); hover = isOpen && e.clientX >= r.left && e.clientX <= r.right && e.clientY <= r.bottom + 2; setInteractive(hover); });
 document.addEventListener('mouseleave', () => { hover = false; setInteractive(false); });
 
 function words(el, text, cls) {
@@ -54,6 +67,7 @@ function card(c, text) {
   return null;
 }
 function show(r) {
+  if (r.ok) { pulse('happy', 900); blip(660, .16, .05, 990); } else blip(300, .2, .05, 200);
   out.innerHTML = '';
   isl.classList.remove('thinking');
   const c = r.card && card(r.card, r.text);
@@ -127,12 +141,13 @@ async function speakSubtitled(text, r) {
 // --- open/close ---
 window.notch.on('state', ({ open, speak: sp }) => {
   isOpen = open; if (sp !== undefined) speakOn = sp;
-  if (open) { isl.classList.remove('idle', 'hidden'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); }
+  if (open) { blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
 });
 let showIdle = true;
-function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('livemode') && !speaking); }
+function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('forceshow') && !isl.classList.contains('livemode') && !speaking); }
 window.notch.on('look', (l) => applyLook(l));
+window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
 window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
 window.notch.on('toast', ({ title, body, speak: sp }) => { out.innerHTML = ''; words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(6000); });
@@ -160,6 +175,7 @@ function refreshLive() {
 setInterval(() => { if (timers.length && !document.hidden) refreshLive(); }, 1000);
 
 // --- input ---
+inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.random() * 120, .05, .02); });
 inp.addEventListener('keydown', async (e) => {
   if (e.key === 'ArrowUp') { if (hist.length) { hi = Math.min(hist.length - 1, hi + 1); inp.value = hist[hist.length - 1 - hi]; } e.preventDefault(); return; }
   if (e.key === 'ArrowDown') { hi = Math.max(-1, hi - 1); inp.value = hi < 0 ? '' : hist[hist.length - 1 - hi]; e.preventDefault(); return; }
