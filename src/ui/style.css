@@ -297,3 +297,14 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 .vizlive .wave b,.vizlive .wv b,.vizlive #bars b{animation:none!important;transition:transform .09s linear;opacity:.95}
 #music .mc button:active svg,#nook .nc button:active svg{transform:scale(.8)}#music .mc button svg{transition:transform .15s var(--spring)}
 #music .mc button[data-c=next]:active svg,#music .mc button[data-c=fwd]:active svg{transform:translateX(3px) scale(.9)}#music .mc button[data-c=prev]:active svg,#music .mc button[data-c=back]:active svg{transform:translateX(-3px) scale(.9)}
+
+/* Tray (v0.25.1) */
+#nook .tray{display:block;min-height:0}
+#tritems{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ti{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 4px 7px;border-radius:12px;background:rgba(255,255,255,.07);cursor:grab;transition:transform .25s var(--spring),background .2s;animation:rise .45s var(--spring) both}
+.ti:hover{transform:scale(1.06);background:rgba(255,255,255,.12)}.ti.ok{background:rgba(80,200,120,.3)}
+.tk{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff}
+.tn{font-size:10px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.8)}
+.tx{position:absolute;top:2px;right:5px;font-style:normal;font-size:13px;color:rgba(255,255,255,.4);opacity:0;transition:opacity .2s}.ti:hover .tx{opacity:1}
+.trbar{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:10px;color:rgba(255,255,255,.4)}
+.trbar button{background:rgba(255,255,255,.1);border:0;color:#fff;font-size:11px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer}.trbar button:hover{background:rgba(255,255,255,.18)}

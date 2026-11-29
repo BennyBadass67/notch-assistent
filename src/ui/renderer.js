@@ -337,3 +337,17 @@ function vizLoop() {
   bars.forEach((b, i) => { const k = Math.floor(Math.pow(i / Math.max(1, bars.length - 1), 1.4) * (m - 2)) + 1; const v = Math.min(1, (B[k] / 255) * 1.35); b.style.transform = 'scaleY(' + (0.14 + v * .86).toFixed(2) + ')'; });
 }
 setInterval(() => { if (mediaNow.status === 'Playing' && !viz) vizStart(); }, 5000);
+
+// --- Tray: file shelf (add via button or Portal, drag out, copy text) ---
+let trayList = [];
+const extOf = (n) => ((n.split('.').pop() || '').slice(0, 4)).toUpperCase();
+function drawTray() {
+  const b = $('tritems'); if (!b) return;
+  b.innerHTML = trayList.length ? trayList.slice(0, 8).map((it, i) => '<div class="ti" draggable="' + (it.kind === 'file') + '" data-i="' + i + '"><span class="tk">' + (it.kind === 'file' ? esc(extOf(it.name)) : 'Aa') + '</span><span class="tn">' + esc(it.name) + '</span><i class="tx" data-x="' + i + '">×</i></div>').join('') : '<div class="none">Tomt. Legg til en fil, eller send fra iPhone med Portal.</div>';
+  b.querySelectorAll('.ti').forEach((e) => { const i = +e.dataset.i; e.addEventListener('dragstart', (ev) => { ev.preventDefault(); window.notch.trayDrag(i); }); e.addEventListener('click', (ev) => { ev.stopPropagation(); const it = trayList[i]; if (!it) return; if (it.kind === 'file') window.notch.openFile(it.v); else { window.notch.trayCopy(i); e.classList.add('ok'); setTimeout(() => e.classList.remove('ok'), 700); } }); });
+  b.querySelectorAll('.tx').forEach((e) => e.addEventListener('click', (ev) => { ev.stopPropagation(); window.notch.trayRemove(+e.dataset.x); }));
+}
+window.notch.on('tray', (l) => { trayList = l; drawTray(); });
+window.notch.trayList().then((l) => { trayList = l; drawTray(); });
+$('tradd').addEventListener('click', async (e) => { e.stopPropagation(); trayList = await window.notch.trayAdd(); drawTray(); });
+window.__setTray = (l) => { trayList = l; drawTray(); };

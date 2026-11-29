@@ -161,6 +161,8 @@ function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
 const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' }, lastArtK = { k: '', art: '' };
+const trayItems = [];
+function trayPush(it) { trayItems.unshift(Object.assign({ ts: Date.now() }, it)); trayItems.splice(30); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); }
 let portalSrv = null;
 function showPortal(d) {
   try {
@@ -174,8 +176,8 @@ async function startPortal() {
   const dir = path.join(app.getPath('downloads'), 'Notch Portal');
   portalSrv = await require('./portal').start({ dir, log,
     onFile: (f, tr) => { const ext = path.extname(f).toLowerCase(); let img = ''; try { if (['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext) && fs.statSync(f).size < 8e6) img = 'data:image/' + ext.slice(1).replace('jpg', 'jpeg') + ';base64,' + fs.readFileSync(f).toString('base64'); } catch {}
-      showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); },
-    onText: (t, tr) => { clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
+      trayPush({ kind: 'file', v: f, name: path.basename(f) }); showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); },
+    onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
 }
 let fullWin = null;
@@ -431,6 +433,11 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   });
   ipcMain.on('raise', () => top());
   ipcMain.handle('lyrics', (_e, a) => require('./lyrics').get(a, log));
+  ipcMain.handle('tray:list', () => trayItems);
+  ipcMain.handle('tray:add', async () => { const { dialog } = require('electron'); const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] }); if (!r.canceled) for (const f of r.filePaths) trayPush({ kind: 'file', v: f, name: path.basename(f) }); return trayItems; });
+  ipcMain.on('tray:remove', (_e, i) => { trayItems.splice(+i, 1); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); });
+  ipcMain.on('tray:copy', (_e, i) => { const it = trayItems[+i]; if (it && it.kind === 'text') clipboard.writeText(it.v); });
+  ipcMain.on('tray:drag', async (e, i) => { const it = trayItems[+i]; if (!it || it.kind !== 'file' || !fs.existsSync(it.v)) return; try { const icon = await app.getFileIcon(it.v); e.sender.startDrag({ file: it.v, icon }); } catch {} });
   ipcMain.on('full:open', () => openFull()); ipcMain.on('full:close', () => { try { fullWin && fullWin.close(); } catch {} });
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
