@@ -1,5 +1,5 @@
 // Visual/geometry test: run with NOTCH_TEST=1 under xvfb. Not shipped behaviour.
-const fs = require('fs');
+const fs = require('fs'); const ART = (() => { try { return fs.readFileSync('/tmp/cover.b64', 'utf8'); } catch { return ''; } })();
 exports.run = ({ win, place, setOpen, handle, getOpen, screen, openSettings }) => {
   const out = process.env.NOTCH_OUT || '/tmp/notch-shots'; fs.mkdirSync(out, { recursive: true });
   const shot = async (n) => { const img = await win.webContents.capturePage(); fs.writeFileSync(`${out}/${n}.png`, img.toPNG()); return win.getBounds(); };
@@ -31,9 +31,9 @@ exports.run = ({ win, place, setOpen, handle, getOpen, screen, openSettings }) =
     await win.webContents.executeJavaScript("lookAt(100,60); applyLook({es:24,ec:'#9fe8ff'})"); await sleep(500); await shot('k-eyes-big-left');
     await win.webContents.executeJavaScript("document.getElementById('island').classList.add('happy')"); await sleep(400); await shot('l-eyes-happy');
     await win.webContents.executeJavaScript("document.getElementById('island').classList.remove('happy')"); setOpen(true); await sleep(900); await shot('m-eyes-open');
-    setOpen(false); await sleep(800); await win.webContents.executeJavaScript("applyLook({iw:190,ih:32,ir:11,ig:0,breathe:0,ishow:'none'}); window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing'});"); await sleep(1200); await shot('n-music-live');
+    setOpen(false); await sleep(800); await win.webContents.executeJavaScript("applyLook({iw:190,ih:32,ir:11,ig:0,breathe:0,ishow:'none'}); window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"'});"); await sleep(1200); await shot('n-music-live');
     await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Paused'});"); await sleep(1000); await shot('n2-music-paused-same-size');
-    await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing'});"); setOpen(true); await sleep(1100); await shot('o-music-open');
+    await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"'});"); setOpen(true); await sleep(1100); await shot('o-music-open');
     await win.webContents.executeJavaScript("window.__setMedia({status:'none'}); window.__upd({phase:'ready',from:'0.19.4',to:'0.20.0'});"); await sleep(1200); await shot('p-update-ready');
     await win.webContents.executeJavaScript("document.querySelector('.ubtn').onclick=null; document.querySelector('.upd').className='upd run'; window.__upd({phase:'download',from:'0.19.4',to:'0.20.0',pct:62});"); await sleep(1300); await shot('q-update-download');
     await win.webContents.executeJavaScript("window.__upd({phase:'install',from:'0.19.4',to:'0.20.0',pct:100});"); await sleep(900); await shot('r-update-install');

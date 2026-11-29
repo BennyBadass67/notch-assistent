@@ -6,18 +6,24 @@ $ErrorActionPreference='SilentlyContinue'
 [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]|Out-Null
+[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]|Out-Null
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + "`1" + String.raw`'})[0]
 function Await($op,$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$t.Wait(5000)|Out-Null;$t.Result}
 $mgr=Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $cf=Join-Path $env:TEMP 'notch-media.cmd'
-$last=''
+$last=''; $lastKey=''; $lastArt=''
 while($true){
   $s=$mgr.GetCurrentSession()
   if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} }
   if($s){
     $p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $st=[string]$s.GetPlaybackInfo().PlaybackStatus
-    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId}|ConvertTo-Json -Compress
+    $key=[string]$p.Title+'|'+[string]$p.Artist; $art=''
+    if($key -ne $lastKey){ $lastKey=$key; $lastArt=''
+      try{ if($p.Thumbnail){ $str=Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]); if($str -and $str.Size -gt 0 -and $str.Size -lt 600000){ $ms=New-Object System.IO.MemoryStream; $rs=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($str); $rs.CopyTo($ms); $lastArt=[Convert]::ToBase64String($ms.ToArray()) } } }catch{}
+    }
+    $art=$lastArt
+    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art}|ConvertTo-Json -Compress
   } else { $o='{"status":"none"}' }
   if($o -ne $last){Write-Output $o;$last=$o}
   Start-Sleep -Milliseconds 400

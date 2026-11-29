@@ -189,3 +189,14 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 .ubtn:hover{transform:scale(1.05)}.ubtn:active{transform:scale(.95)}.upd.run .ubtn{display:none}
 .upd.err .umsg{color:#ff9f93}
 #island.updavail.idle:not(.livemode):not(.idleinfo):after{content:"";position:absolute;right:9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#5dffa0;box-shadow:0 0 8px #5dffa0;z-index:6;animation:artpulse 1.8s ease-in-out infinite}
+
+/* album art */
+.hasart.mini-art,.hasart .art,#music .art.hasart{background-size:cover;background-position:center}
+.mini-art.hasart,#music .art.hasart{background-color:#111}
+#music .art.hasart svg{display:none}
+#music .art.hasart{box-shadow:0 12px 30px -8px var(--mc,var(--c2)),inset 0 0 0 1px rgba(255,255,255,.12)}
+.mini-art.hasart{box-shadow:0 2px 10px -2px var(--mc,var(--c2)),inset 0 0 0 1px rgba(255,255,255,.14)}
+#music .mtt,#liveM{transition:opacity .25s,transform .45s var(--spring)}
+.swap #music .mtt,.swap #music .mta,.swap #liveM{opacity:0;transform:translate3d(0,6px,0)}
+#island.music:not(.playing) .wv b,#island.music:not(.playing) .wave b{opacity:.45}
+.wave b,.wv b{background:linear-gradient(180deg,#fff,var(--mc,var(--c1)))}

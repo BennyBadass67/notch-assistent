@@ -174,11 +174,23 @@ const onMedia = (m) => {
   if (m.status === 'none' && hasMusic()) { clearTimeout(noneT); noneT = setTimeout(() => applyMedia({ status: 'none' }), 4000); return; }   // ignore short 'none' blips (track change) so the pill does not flip size
   clearTimeout(noneT); applyMedia(m);
 };
+let artKey = '', artData = '';
+function avgColor(src, cb) { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let R = 0, G = 0, B = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); const w = 1 + (mx - mn) / 40; R += d[i] * w; G += d[i + 1] * w; B += d[i + 2] * w; n += w; } R /= n; G /= n; B /= n; const k = 190 / Math.max(R, G, B, 1); cb('rgb(' + Math.min(255, R * k | 0) + ',' + Math.min(255, G * k | 0) + ',' + Math.min(255, B * k | 0) + ')'); } catch { cb(''); } }; im.onerror = () => cb(''); im.src = src; }
+function applyArt(m) {
+  const key = (m.title || '') + '|' + (m.artist || '');
+  if (m.art) { artData = 'data:image/jpeg;base64,' + m.art; artKey = key; } else if (key !== artKey) { artData = ''; artKey = key; }
+  const url = artData ? 'url("' + artData + '")' : '';
+  for (const el of [document.querySelector('#music .art'), document.querySelector('.mini-art')]) if (el) { el.classList.toggle('hasart', !!url); el.style.backgroundImage = url; }
+  if (artData) avgColor(artData, (c) => document.documentElement.style.setProperty('--mc', c || ''));
+  else document.documentElement.style.removeProperty('--mc');
+}
 function applyMedia(m) {
+  const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
+  if (hasMusic() && newKey !== prevKey && m.status !== 'none') { isl.classList.add('swap'); setTimeout(() => isl.classList.remove('swap'), 260); }
   mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
   isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
   const t = document.querySelector('#music .mtt'), a = document.querySelector('#music .mta'); if (t.textContent !== (m.title || '')) { t.textContent = m.title || ''; a.textContent = m.artist || ''; }
-  refreshLive(); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
+  refreshLive(); applyArt(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
 }
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;
@@ -188,7 +200,7 @@ function refreshLive() {
   const mus = !t && musHold();
   isl.classList.toggle('livemode', (!!t || mus) && !isOpen); isl.classList.toggle('musiclive', mus);
   if (t) { $('liveL').textContent = '⏱'; $('liveR').textContent = fmt(t.due - Date.now()); }
-  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
+  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
   if (!mus) { $('liveM').textContent = ''; if (t && $('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (!isOpen) layout(); applyHidden();
 }
