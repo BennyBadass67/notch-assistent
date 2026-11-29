@@ -143,7 +143,7 @@ function applyCfg(prev) {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
-const P = Object.assign({}, platform, { notify, ask: async (t, o) => {
+const P = Object.assign({}, platform, { openFull: () => openFull(), notify, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
@@ -161,7 +161,17 @@ function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
 const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' }, lastArtK = { k: '', art: '' };
-function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { const k = (m.title || '') + '|' + (m.artist || ''); if (m.art) lastArtK = { k, art: m.art }; else if (m.status !== 'none' && lastArtK.k === k) m = Object.assign({}, m, { _noart: 1 }); lastMedia = Object.assign({}, m, m.art ? {} : (lastArtK.k === k ? { art: lastArtK.art } : {})); if (!m.art) { /* renderer keeps art for same key */ } if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
+let fullWin = null;
+function openFull() {
+  if (fullWin && !fullWin.isDestroyed()) { fullWin.focus(); return; }
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  fullWin = new BrowserWindow({ x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, frame: false, backgroundColor: '#000', show: false, skipTaskbar: true, alwaysOnTop: true, fullscreenable: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false } });
+  fullWin.setAlwaysOnTop(true, 'screen-saver'); fullWin.setMenu(null);
+  fullWin.loadFile(path.join(__dirname, 'ui', 'full.html'));
+  fullWin.once('ready-to-show', () => { fullWin.show(); fullWin.focus(); fullWin.webContents.send('media', cfg.music ? lastMedia : { status: 'none' }); });
+  fullWin.on('closed', () => { fullWin = null; });
+}
+function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { const k = (m.title || '') + '|' + (m.artist || ''); if (m.art) lastArtK = { k, art: m.art }; else if (m.status !== 'none' && lastArtK.k === k) m = Object.assign({}, m, { _noart: 1 }); lastMedia = Object.assign({}, m, m.art ? {} : (lastArtK.k === k ? { art: lastArtK.art } : {})); if (!m.art) { /* renderer keeps art for same key */ } if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); if (fullWin && !fullWin.isDestroyed()) fullWin.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
 const { Memory, parseMemory } = require('./memory'); const proactive = require('./proactive'); let memory = null, proTimer = null;
 // Windows: is something fullscreen/game/presentation/DND running? Anything other than "accepts notifications" counts as busy; failure counts as busy.
 function checkBusy() { return new Promise((res) => {
@@ -403,9 +413,11 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   });
   ipcMain.on('raise', () => top());
   ipcMain.handle('lyrics', (_e, a) => require('./lyrics').get(a, log));
+  ipcMain.on('full:open', () => openFull()); ipcMain.on('full:close', () => { try { fullWin && fullWin.close(); } catch {} });
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
   if (cfg.localModel) require('./ai').setLocal(cfg.localModel);
+  try { globalShortcut.register('Control+Alt+L', () => { fullWin && !fullWin.isDestroyed() ? fullWin.close() : openFull(); }); } catch {}
   try { globalShortcut.register('Control+Alt+X', () => { pendingCtl = null; const s = control.stop(); log('EMERGENCY STOP', s); passiveSay(s ? 'Nødstopp: stoppet.' : 'Nødstopp: ingenting kjørte.'); }); } catch {}
   if (!clipTimer) clipTimer = setInterval(clipTick, 1200);
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
@@ -437,7 +449,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png')));
     tray.setToolTip('Notch'); tray.setContextMenu(buildMenu()); tray.on('click', () => setOpen(true));
     if (!ok) log('key hook failed, Ctrl+Space only');
-  } else require('./testrun').run({ win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
+  } else require('./testrun').run({ openFull, getFull: () => fullWin, win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
 });
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
 app.on('before-quit', () => { quitting = true; try { require('./zorder').stop(); } catch {} });

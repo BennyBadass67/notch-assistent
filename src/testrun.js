@@ -1,6 +1,6 @@
 // Visual/geometry test: run with NOTCH_TEST=1 under xvfb. Not shipped behaviour.
 const fs = require('fs'); const ART = (() => { try { return fs.readFileSync('/tmp/cover.b64', 'utf8'); } catch { return ''; } })();
-exports.run = ({ win, place, setOpen, handle, getOpen, screen, openSettings }) => {
+exports.run = ({ openFull, getFull, win, place, setOpen, handle, getOpen, screen, openSettings }) => {
   const out = process.env.NOTCH_OUT || '/tmp/notch-shots'; fs.mkdirSync(out, { recursive: true });
   const shot = async (n) => { const img = await win.webContents.capturePage(); fs.writeFileSync(`${out}/${n}.png`, img.toPNG()); return win.getBounds(); };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -35,6 +35,7 @@ exports.run = ({ win, place, setOpen, handle, getOpen, screen, openSettings }) =
     await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Paused'});"); await sleep(1000); await shot('n2-music-paused-same-size');
     await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:48,dur:209});"); setOpen(true); await sleep(1100); await shot('o-music-open');
     await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:20,dur:200}); window.__setLyrics([{t:0,s:'Yeah, I have been tryna call'},{t:19,s:'I have been on my own for long enough'},{t:23.5,s:'Maybe you can show me how to love, maybe'},{t:28,s:'I am going through withdrawals'}], 21.2);"); setOpen(true); await sleep(1300); await shot('q-lyrics-open'); setOpen(false); await sleep(900); await shot('q2-lyrics-pill');
+    try { openFull(); await sleep(2500); const fw = getFull(); await fw.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:20,dur:200});"); await sleep(900); await fw.webContents.executeJavaScript("window.__setLyrics([{t:0,s:'Yeah, I have been tryna call'},{t:19,s:'I have been on my own for long enough'},{t:23.5,s:'Maybe you can show me how to love, maybe'}],21.6);"); await sleep(1500); fs.writeFileSync(out+'/r-full.png', (await fw.webContents.capturePage()).toPNG()); fw.close(); } catch (e) { console.log('FULLERR', e.message); }
     await win.webContents.executeJavaScript("window.__setMedia({status:'none'}); window.__upd({phase:'ready',from:'0.19.4',to:'0.20.0'});"); await sleep(1200); await shot('p-update-ready');
     await win.webContents.executeJavaScript("document.querySelector('.ubtn').onclick=null; document.querySelector('.upd').className='upd run'; window.__upd({phase:'download',from:'0.19.4',to:'0.20.0',pct:62});"); await sleep(1300); await shot('q-update-download');
     await win.webContents.executeJavaScript("window.__upd({phase:'install',from:'0.19.4',to:'0.20.0',pct:100});"); await sleep(900); await shot('r-update-install');

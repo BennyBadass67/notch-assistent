@@ -224,6 +224,7 @@ const curPos = () => (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Dat
 const mm = (x) => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 function seekTo(x) { mediaNow.pos = Math.max(0, Math.min(mediaNow.dur || 0, x)); mediaNow.posAt = Date.now(); window.notch.media('seek ' + mediaNow.pos.toFixed(1)); }
 document.querySelectorAll('#music button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
+document.querySelector('#music .art').addEventListener('click', () => window.notch.fullOpen());
 $('pbar').addEventListener('click', (e) => { const r = $('pbar').getBoundingClientRect(); if (mediaNow.dur > 0) seekTo((e.clientX - r.left) / r.width * mediaNow.dur); });
 setInterval(() => { if (!isOpen || !hasMusic()) return; const d = mediaNow.dur || 0, p = Math.min(curPos(), d || 1e9); $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%'; document.querySelector('#music .t1').textContent = mm(p); document.querySelector('#music .t2').textContent = d > 0 ? '-' + mm(d - p) : ''; }, 250);
 function refreshLive() {

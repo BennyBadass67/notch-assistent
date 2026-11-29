@@ -88,6 +88,7 @@ function parse(input, now) {
   const t = raw.toLowerCase().replace(/[.!?]+$/, '').trim();
   let m;
 
+  if (/^(?:åpne |vis |start )?(?:fullskjerm|full skjerm|låseskjerm|lockscreen|musikkvisning|klokkevisning)(?: visning)?$/.test(t)) return { type: 'full' };
   // --- volume ---
   if (/^(demp|mute|slå av lyd(en)?|skru av lyd(en)?|lyd av)$/.test(t)) return { type: 'volume', op: 'mute' };
   if (/^(slå på lyd(en)?|skru på lyd(en)?|unmute|lyd på)$/.test(t)) return { type: 'volume', op: 'unmute' };
@@ -167,6 +168,7 @@ function safeMath(expr) {
 async function execute(intent, P, state) {
   state = state || { timers: [] };
   switch (intent.type) {
+    case 'full': { P.openFull && P.openFull(); return { ok: true, text: 'Åpner fullskjerm. Trykk Esc for å lukke.' }; }
     case 'volume': {
       await P.volume(intent.op, intent.value);
       const text = { mute: 'Demper lyden.', unmute: 'Lyd på.', set: `Volum satt til ${intent.value}%.`, up: `Skrur opp volumet.`, down: `Skrur ned volumet.` }[intent.op];
