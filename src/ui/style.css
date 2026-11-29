@@ -317,3 +317,6 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.pop #live,#island.pop.idle.livemode #live{opacity:0!important}
 #island.pop{filter:drop-shadow(0 10px 20px rgba(0,0,0,.4))}
 #island.pop #eyes,#island.sneak #eyes,#island.mini #eyes,#island.wide #eyes{opacity:0!important}
+
+#cal .mh{display:flex;align-items:center;justify-content:space-between}#cal .mon{margin-right:0}
+#cal .wx{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:650;color:rgba(255,255,255,.85)}

@@ -433,6 +433,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   });
   ipcMain.on('raise', () => top());
   ipcMain.handle('lyrics', (_e, a) => require('./lyrics').get(a, log));
+  ipcMain.handle('weather', () => require('./weather').get().catch(() => null));
   ipcMain.handle('tray:list', () => trayItems);
   ipcMain.handle('tray:add', async () => { const { dialog } = require('electron'); const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] }); if (!r.canceled) for (const f of r.filePaths) trayPush({ kind: 'file', v: f, name: path.basename(f) }); return trayItems; });
   ipcMain.on('tray:remove', (_e, i) => { trayItems.splice(+i, 1); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); });

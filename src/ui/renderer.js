@@ -35,8 +35,14 @@ new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.c
 let miniT = null;
 function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } layout(); setTimeout(layout, 60); }
 const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
+let wx = null, wxAt = 0;
+const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
+function wxHtml() { return wx ? '<span class="wx"><svg viewBox="0 0 24 24" width="18" height="18">' + (WXI[wx.kind] || WXI.cloud) + '</svg>' + wx.temp + '°</span>' : ''; }
+function loadWx() { if (Date.now() - wxAt < 600000) return; wxAt = Date.now(); window.notch.weather().then((w) => { if (w) { wx = w; if (isl.classList.contains('wide')) fillNook(); } }).catch(() => {}); }
+window.__setWx = (w) => { wx = w; wxAt = Date.now(); };
 function fillNook() {
-  const n = new Date(), box = $('cal'); let h = '<div class="mon">' + MN[n.getMonth()] + '</div><div class="days">';
+  loadWx();
+  const n = new Date(), box = $('cal'); let h = '<div class="mh"><div class="mon">' + MN[n.getMonth()] + '</div>' + wxHtml() + '</div><div class="days">';
   for (let k = -2; k <= 4; k++) { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + k); h += '<span class="' + (k === 0 ? 'today' : '') + '"><small>' + WD[d.getDay()] + '</small>' + d.getDate() + '</span>'; }
   const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime(); const ev = (timers || []).filter((t) => t.due < end).sort((a, b) => a.due - b.due);
   h += '</div><div class="ev">' + (ev.length ? ev.slice(0, 3).map((t) => '<div><b>' + new Date(t.due).toTimeString().slice(0, 5) + '</b> ' + esc(t.label || t.text || 'Påminnelse') + '</div>').join('') : '<div class="none">Ingenting i dag</div>') + '</div>';
