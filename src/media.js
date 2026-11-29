@@ -11,7 +11,7 @@ $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsT
 function Await($op,$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$t.Wait(5000)|Out-Null;$t.Result}
 $mgr=Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $cf=Join-Path $env:TEMP 'notch-media.cmd'
-$last=''; $lastKey=''; $lastArt=''
+$last=''; $lastKey=''; $lastArt=''; $emitKey=''
 while($true){
   $s=$mgr.GetCurrentSession()
   if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} }
@@ -22,8 +22,9 @@ while($true){
     if($key -ne $lastKey){ $lastKey=$key; $lastArt=''
       try{ if($p.Thumbnail){ $str=Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]); if($str -and $str.Size -gt 0 -and $str.Size -lt 600000){ $ms=New-Object System.IO.MemoryStream; $rs=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($str); $rs.CopyTo($ms); $lastArt=[Convert]::ToBase64String($ms.ToArray()) } } }catch{}
     }
-    $art=$lastArt
-    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art}|ConvertTo-Json -Compress
+    $art=''; if($key -ne $emitKey){$art=$lastArt;$emitKey=$key}
+    $pos=0;$dur=0; try{$tl=$s.GetTimelineProperties();$pos=[math]::Round($tl.Position.TotalSeconds,1);$dur=[math]::Round($tl.EndTime.TotalSeconds-$tl.StartTime.TotalSeconds,1)}catch{}
+    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art;pos=$pos;dur=$dur}|ConvertTo-Json -Compress
   } else { $o='{"status":"none"}' }
   if($o -ne $last){Write-Output $o;$last=$o}
   Start-Sleep -Milliseconds 400

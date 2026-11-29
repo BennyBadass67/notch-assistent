@@ -171,6 +171,8 @@ const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 let lastPlayAt = 0, noneT = null;
 const onMedia = (m) => {
   m = m || { status: 'none' };
+  if (m.status !== 'none' && hasMusic() && m.status === mediaNow.status && m.title === mediaNow.title && m.artist === mediaNow.artist && !m.art) { mediaNow.pos = m.pos; mediaNow.dur = m.dur; mediaNow.posAt = Date.now(); return; }
+  m.posAt = Date.now();
   if (m.status === 'none' && hasMusic()) { clearTimeout(noneT); noneT = setTimeout(() => applyMedia({ status: 'none' }), 4000); return; }   // ignore short 'none' blips (track change) so the pill does not flip size
   clearTimeout(noneT); applyMedia(m);
 };
@@ -184,13 +186,37 @@ function applyArt(m) {
   if (artData) avgColor(artData, (c) => document.documentElement.style.setProperty('--mc', c || ''));
   else document.documentElement.style.removeProperty('--mc');
 }
+// --- synced lyrics (LRCLIB via main), word by word ---
+let ly = { k: '', lines: null }, curLine = '', lyIdx = -2, lyWords = [];
+function loadLyrics(m) {
+  const k = (m.title || '') + '|' + (m.artist || ''); if (!m.title || k === ly.k) return;
+  ly = { k, lines: null }; setLy(-1); window.notch.lyrics({ title: m.title, artist: m.artist, dur: m.dur }).then((l) => { if (ly.k === k) { ly.lines = l; lyIdx = -2; } }).catch(() => {});
+}
+window.__setLyrics = (lines, pos) => { ly = { k: (mediaNow.title || '') + '|' + (mediaNow.artist || ''), lines }; lyIdx = -2; if (pos != null) { mediaNow.pos = pos; mediaNow.posAt = Date.now(); } };
+function setLy(i) {
+  const box = $('lyr'); if (!box) return; lyIdx = i; lyWords = []; const L = ly.lines;
+  if (!L || i < 0 || !L[i] || !L[i].s) { box.classList.toggle('has', !!(L && i >= 0)); box.innerHTML = ''; curLine = ''; return; }
+  box.classList.add('has'); const ws = L[i].s.split(/\s+/); const tot = ws.reduce((a, w) => a + w.length + 1, 0); let cum = 0;
+  box.innerHTML = '<div class="pl">' + (L[i - 1] && L[i - 1].s ? esc(L[i - 1].s) : '') + '</div><div class="cl">' + ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ') + '</div><div class="nl">' + (L[i + 1] && L[i + 1].s ? esc(L[i + 1].s) : '') + '</div>';
+  curLine = L[i].s;
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function lyTick() {
+  const L = ly.lines; if (!L || !hasMusic()) { if (curLine) { setLy(-1); refreshLive(); } return; }
+  const t = (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Date.now() - (mediaNow.posAt || Date.now())) / 1000 : 0) + 0.15;
+  let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t) i = k; else break; }
+  if (i !== lyIdx) { const was = curLine; setLy(i); if (curLine !== was) refreshLive(); }
+  if (i >= 0 && L[i]) { const dur = Math.min(Math.max(((L[i + 1] ? L[i + 1].t : L[i].t + 5) - L[i].t) * 0.85, 0.8), 7), f = (t - L[i].t) / dur; const sp = $('lyr').querySelectorAll('.cl span'); sp.forEach((e, n) => e.classList.toggle('on', f >= lyWords[n])); }
+}
+setInterval(lyTick, 120);
 function applyMedia(m) {
   const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
   if (hasMusic() && newKey !== prevKey && m.status !== 'none') { isl.classList.add('swap'); setTimeout(() => isl.classList.remove('swap'), 260); }
   mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
   isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
   const t = document.querySelector('#music .mtt'), a = document.querySelector('#music .mta'); if (t.textContent !== (m.title || '')) { t.textContent = m.title || ''; a.textContent = m.artist || ''; }
-  refreshLive(); applyArt(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
+  if (!m.art && mediaNow !== m) {}
+  refreshLive(); applyArt(m); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
 }
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;
@@ -200,7 +226,7 @@ function refreshLive() {
   const mus = !t && musHold();
   isl.classList.toggle('livemode', (!!t || mus) && !isOpen); isl.classList.toggle('musiclive', mus);
   if (t) { $('liveL').textContent = '⏱'; $('liveR').textContent = fmt(t.due - Date.now()); }
-  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
+  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = curLine && mediaNow.status === 'Playing' ? short(curLine, 34) : short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
   if (!mus) { $('liveM').textContent = ''; if (t && $('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (!isOpen) layout(); applyHidden();
 }

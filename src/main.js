@@ -160,8 +160,8 @@ const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volu
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
-const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' };
-function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { lastMedia = m; if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
+const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' }, lastArtK = { k: '', art: '' };
+function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { const k = (m.title || '') + '|' + (m.artist || ''); if (m.art) lastArtK = { k, art: m.art }; else if (m.status !== 'none' && lastArtK.k === k) m = Object.assign({}, m, { _noart: 1 }); lastMedia = Object.assign({}, m, m.art ? {} : (lastArtK.k === k ? { art: lastArtK.art } : {})); if (!m.art) { /* renderer keeps art for same key */ } if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
 const { Memory, parseMemory } = require('./memory'); const proactive = require('./proactive'); let memory = null, proTimer = null;
 // Windows: is something fullscreen/game/presentation/DND running? Anything other than "accepts notifications" counts as busy; failure counts as busy.
 function checkBusy() { return new Promise((res) => {
@@ -402,6 +402,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     return [...starts, ...incl].slice(0, 4);
   });
   ipcMain.on('raise', () => top());
+  ipcMain.handle('lyrics', (_e, a) => require('./lyrics').get(a, log));
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
   if (cfg.localModel) require('./ai').setLocal(cfg.localModel);

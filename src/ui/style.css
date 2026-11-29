@@ -203,3 +203,10 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island::before,#island::after{content:"";position:absolute;top:0;width:9px;height:9px;z-index:0;pointer-events:none;transition:opacity .3s}
 #island::before{left:-9px;background:radial-gradient(circle at 0 100%,transparent 8.5px,var(--bg1) 9px)}
 #island::after{right:-9px;background:radial-gradient(circle at 100% 100%,transparent 8.5px,var(--bg1) 9px)}
+
+#lyr{display:none;margin:0 26px 12px;text-align:left;line-height:1.25}
+#island.open.music:not(.hasout) #lyr.has{display:block;animation:rise .5s var(--spring) both}
+#lyr .pl,#lyr .nl{font-size:13px;font-weight:600;color:rgba(255,255,255,.28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
+#lyr .cl{font-size:21px;font-weight:750;letter-spacing:-.02em;margin:3px 0;min-height:27px}
+#lyr .cl span{color:rgba(255,255,255,.3);transition:color .28s ease,text-shadow .3s ease}
+#lyr .cl span.on{color:#fff;text-shadow:0 0 18px var(--mc,var(--c2))}
