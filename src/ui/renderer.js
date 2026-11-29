@@ -23,7 +23,8 @@ function blip(f, d = .12, v = .05, f2) { if (!look.snd) return; try { actx = act
 function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); pulse[cls] = setTimeout(() => isl.classList.remove(cls), ms); }
 function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
 function layout() {
-  if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
+  if (isl.classList.contains('pop') && !isOpen) setSize(250, Math.max(40, look.ih + 8), 22);
+  else if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
   else if (isl.classList.contains('sneak')) setSize(290, Math.min(120, content.offsetHeight + 6), 22);
   else if (isl.classList.contains('wide')) setSize(520, Math.min(230, content.offsetHeight + 4), 28);
   else if (isl.classList.contains('mini')) setSize(300, Math.min(230, content.offsetHeight + 4), 24);
@@ -351,3 +352,16 @@ window.notch.on('tray', (l) => { trayList = l; drawTray(); });
 window.notch.trayList().then((l) => { trayList = l; drawTray(); });
 $('tradd').addEventListener('click', async (e) => { e.stopPropagation(); trayList = await window.notch.trayAdd(); drawTray(); });
 window.__setTray = (l) => { trayList = l; drawTray(); };
+
+// --- pop: short system notice in the island (charging, battery low) ---
+let popT = null;
+function popNow(icon, text, val, ms) {
+  if (isOpen) return; $('pop').querySelector('.pi').innerHTML = icon; $('pop').querySelector('.pt').textContent = text; $('pop').querySelector('.pv').textContent = val || '';
+  isl.classList.remove('sneak'); isl.classList.add('pop'); layout(); clearTimeout(popT); popT = setTimeout(() => { isl.classList.remove('pop'); layout(); }, ms || 2800);
+}
+window.__pop = popNow;
+const BOLTI = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#4cd964" d="M13 2L4.5 13.5H11L10 22l9-12h-6.5z"/></svg>', LOWI = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#ff453a" d="M3 8h15a1 1 0 011 1v1.5h1.5v3H19V15a1 1 0 01-1 1H3a1 1 0 01-1-1V9a1 1 0 011-1zm1.5 2v4h4v-4z"/></svg>';
+if (navigator.getBattery) navigator.getBattery().then((b) => { let first = true, low = false;
+  b.addEventListener('chargingchange', () => { popNow(b.charging ? BOLTI : LOWI, b.charging ? 'Lader' : 'Strøm koblet fra', Math.round(b.level * 100) + '%'); });
+  b.addEventListener('levelchange', () => { const l = Math.round(b.level * 100); if (!b.charging && l <= 20 && !low) { low = true; popNow(LOWI, 'Lavt batteri', l + '%', 4000); } if (l > 25) low = false; });
+}).catch(() => {});

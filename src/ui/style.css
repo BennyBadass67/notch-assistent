@@ -308,3 +308,12 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 .tx{position:absolute;top:2px;right:5px;font-style:normal;font-size:13px;color:rgba(255,255,255,.4);opacity:0;transition:opacity .2s}.ti:hover .tx{opacity:1}
 .trbar{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:10px;color:rgba(255,255,255,.4)}
 .trbar button{background:rgba(255,255,255,.1);border:0;color:#fff;font-size:11px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer}.trbar button:hover{background:rgba(255,255,255,.18)}
+
+/* pop (v0.26) */
+#pop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:650;opacity:0;transform:scale(.94);transition:opacity .25s,transform .45s var(--spring);pointer-events:none;z-index:3}
+#island.pop #pop{opacity:1;transform:none;transition-delay:.12s}
+#pop .pi{display:flex;animation:pbounce .7s var(--spring) both}@keyframes pbounce{from{transform:scale(.3) rotate(-30deg)}}
+#pop .pv{color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
+#island.pop #live,#island.pop.idle.livemode #live{opacity:0!important}
+#island.pop{filter:drop-shadow(0 10px 20px rgba(0,0,0,.4))}
+#island.pop #eyes,#island.sneak #eyes,#island.mini #eyes,#island.wide #eyes{opacity:0!important}
