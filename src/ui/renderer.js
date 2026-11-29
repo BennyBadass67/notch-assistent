@@ -24,7 +24,7 @@ function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); puls
 function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
 function layout() {
   if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
-  else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? 280 : 236, 32, 16);
+  else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(310, look.iw + 130) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
 new ResizeObserver(() => { if (isOpen) layout(); }).observe(content);
@@ -148,7 +148,7 @@ async function speakSubtitled(text, r) {
 // --- open/close ---
 window.notch.on('state', ({ open, speak: sp }) => {
   isOpen = open; if (sp !== undefined) speakOn = sp;
-  if (open) { blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); }
+  if (open) { blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); if (updInfo) setTimeout(() => updCard({ phase: 'ready', from: updInfo.from, to: updInfo.to }), 60); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
 });
 let showIdle = true;
@@ -168,15 +168,28 @@ window.__media = (m) => window.dispatchEvent(new CustomEvent('media-in', { detai
 let mediaNow = { status: 'none' };
 const hasMusic = () => mediaNow.status !== 'none' && (mediaNow.title || mediaNow.artist);
 const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
-const onMedia = (m) => { mediaNow = m || { status: 'none' }; const on = hasMusic(); isl.classList.toggle('music', on); isl.classList.toggle('playing', on && mediaNow.status === 'Playing'); document.querySelector('#music .mtt').textContent = mediaNow.title || ''; document.querySelector('#music .mta').textContent = mediaNow.artist || ''; refreshLive(); };
+let lastPlayAt = 0, noneT = null;
+const onMedia = (m) => {
+  m = m || { status: 'none' };
+  if (m.status === 'none' && hasMusic()) { clearTimeout(noneT); noneT = setTimeout(() => applyMedia({ status: 'none' }), 4000); return; }   // ignore short 'none' blips (track change) so the pill does not flip size
+  clearTimeout(noneT); applyMedia(m);
+};
+function applyMedia(m) {
+  mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
+  isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
+  const t = document.querySelector('#music .mtt'), a = document.querySelector('#music .mta'); if (t.textContent !== (m.title || '')) { t.textContent = m.title || ''; a.textContent = m.artist || ''; }
+  refreshLive(); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
+}
+const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;
 document.querySelectorAll('#music button').forEach(b => b.addEventListener('click', () => window.notch.media(b.dataset.c)));
 function refreshLive() {
   const t = timers.slice().sort((a, b) => a.due - b.due)[0];
-  const mus = !t && hasMusic() && mediaNow.status === 'Playing';
+  const mus = !t && musHold();
   isl.classList.toggle('livemode', (!!t || mus) && !isOpen); isl.classList.toggle('musiclive', mus);
   if (t) { $('liveL').textContent = '⏱'; $('liveR').textContent = fmt(t.due - Date.now()); }
-  else if (mus) { if (!$('liveL').firstChild || !$('liveL').querySelector('.mi')) $('liveL').innerHTML = '<span class="mi"><b></b><b></b><b></b></span>'; $('liveR').textContent = short(mediaNow.title || mediaNow.artist, 18); }
+  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
+  if (!mus) { $('liveM').textContent = ''; if (t && $('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (!isOpen) layout(); applyHidden();
 }
 setInterval(() => { if (timers.length && !document.hidden) refreshLive(); }, 1000);
@@ -215,3 +228,23 @@ function lookAt(x, y) {
 window.notch.on('pointer', (p) => lookAt(p.x, p.y));
 window.__lookAt = lookAt;
 (function blinkLoop() { setTimeout(() => { eyeEls.forEach(e => e.classList.add('blink')); setTimeout(() => { eyeEls.forEach(e => e.classList.remove('blink')); if (Math.random() < .2) setTimeout(() => { eyeEls.forEach(e => e.classList.add('blink')); setTimeout(() => eyeEls.forEach(e => e.classList.remove('blink')), 110); }, 220); }, 130); blinkLoop(); }, 2500 + Math.random() * 3500); })();
+
+// --- one-button update card ---
+let updInfo = null;
+function updCard(o) {
+  const set = (cls, msg) => { const c = out.querySelector('.upd'); if (c) { c.className = 'upd ' + cls; c.querySelector('.umsg').textContent = msg; } };
+  if (o.phase === 'available') { updInfo = o; isl.classList.add('updavail'); return; }
+  if (o.phase === 'none') { updInfo = null; isl.classList.remove('updavail'); return; }
+  if (!isOpen) window.notch.open();
+  let c = out.querySelector('.upd');
+  if (!c) { clearTimeout(closeT); stopSpeech(); out.innerHTML = '<div class="upd"><div class="uv"><span class="old"></span><svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg><span class="new"></span></div><div class="ubar"><i></i></div><div class="umsg"></div><button class="ubtn">Oppdater nå</button></div>'; c = out.querySelector('.upd'); isl.classList.add('hasout'); c.querySelector('.ubtn').onclick = () => { c.className = 'upd run'; c.querySelector('.umsg').textContent = 'Starter…'; window.notch.updRun(); }; layout(); }
+  c.querySelector('.old').textContent = 'v' + (o.from || ''); c.querySelector('.new').textContent = 'v' + (o.to || '');
+  clearTimeout(closeT);
+  if (o.phase === 'ready') set('', 'Ny versjon klar. Trykk for å oppdatere.');
+  else if (o.phase === 'download') { set('run', 'Laster ned… ' + (o.pct || 0) + '%'); c.querySelector('.ubar i').style.transform = 'scaleX(' + (Math.max(2, o.pct || 0) / 100) + ')'; }
+  else if (o.phase === 'install') { set('run install', 'Åpner installasjonen. Følg vinduet. Hvis Windows sier «beskyttet PC-en din»: Mer info, så Kjør likevel.'); c.querySelector('.ubar i').style.transform = 'scaleX(1)'; }
+  else if (o.phase === 'error') { set('err', 'Oppdateringen feilet på «' + (o.msg || '?') + '». Feilloggen er kopiert. Trykk for å prøve igjen.'); c.querySelector('.ubtn').style.display = 'inline-block'; c.querySelector('.ubtn').textContent = 'Prøv igjen'; c.querySelector('.ubar i').style.transform = 'scaleX(0)'; }
+}
+window.notch.on('upd', updCard);
+window.notch.updAvail().then((v) => { if (v) updCard({ phase: 'available', from: v.from, to: v.to }); }).catch(() => {});
+window.__upd = updCard;

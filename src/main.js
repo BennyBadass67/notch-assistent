@@ -14,13 +14,14 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
 process.on('uncaughtException', (e) => { log('uncaughtException', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); });
 process.on('unhandledRejection', (e) => { log('unhandledRejection', e && e.message ? e.message : e); });
 function loadCfg() { try { const j = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); cfg = Object.assign({}, DEFAULTS, j); cfg.look = require('./look').sanitizeLook(Object.assign({}, DEFAULTS.look, j.look || {})); } catch {} }
+const MAC_LOOK = { iw: 190, ih: 32, ir: 11, ig: 0, breathe: 0, bg: 'black', radius: 30, glow: 90 };
 function saveCfg() { try { fs.writeFileSync(cfgPath + '.tmp', JSON.stringify(cfg)); fs.renameSync(cfgPath + '.tmp', cfgPath); } catch (e) { try { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch {} } }
 
 // Fixed-size transparent window (no per-frame resizing = no lag). Flush against the physical top edge: display.bounds (NOT workArea).
@@ -220,6 +221,9 @@ P.control = async (intent) => {
 const selfup = require('./selfupdate'); let fallbackBusy = false;
 let updSteps = [];
 function ustep(s) { const l = new Date().toISOString().slice(11, 19) + ' ' + s; updSteps.push(l); log('update:', s); try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), l + '\n'); } catch {} }
+let updAvail = null;
+function updSend(o) { try { win.webContents.send('upd', Object.assign({ from: app.getVersion() }, o)); } catch {} }
+async function checkAvail() { try { if (!app.isPackaged || TEST) return; const y = await selfup.latest(); if (selfup.newer(y.version, app.getVersion())) { if (updAvail !== y.version) log('update available', y.version); updAvail = y.version; updSend({ phase: 'available', to: y.version }); } else updAvail = null; } catch (e) { log('checkAvail', e.message); } }
 function utoast(title, body, ms) { try { win.webContents.send('toast', { title, body, ms }); } catch {} }
 function killChildren() {
   try { require('./zorder').stop(); } catch {}
@@ -227,7 +231,7 @@ function killChildren() {
   if (process.platform === 'win32') { try { require('child_process').execSync('taskkill /F /T /FI "IMAGENAME eq Notch.exe" /FI "PID ne ' + process.pid + '"', { stdio: 'ignore', timeout: 5000 }); } catch {} try { require('child_process').execSync('wmic process where "CommandLine like \'%notch-media.ps1%\'" call terminate', { stdio: 'ignore', timeout: 5000 }); } catch {} }
 }
 function copyUpdateLog() { const t = updSteps.join('\n') + '\n--- log.txt/update.log ---\n' + ['log.txt', 'update.log'].map(n => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-30).join('\n'); } catch { return ''; } }).join('\n'); clipboard.writeText(t); return t.length; }
-function ufail(step, e) { fallbackBusy = false; quitting = false; const msg = `Feilet på steget «${step}»: ${(e && e.message) || e}`; ustep(msg); copyUpdateLog(); utoast('Oppdatering feilet', msg + ' Feillogg er kopiert (lim inn og send til Benjamin/utvikler). Du kan også laste ned Notch-Setup manuelt fra github.com/BennyBadass67/notch-assistent/releases/latest', 20000); return { ok: false, text: msg + ' (feillogg kopiert)' }; }
+function ufail(step, e) { updSend({ phase: 'error', to: updAvail, msg: step }); fallbackBusy = false; quitting = false; const msg = `Feilet på steget «${step}»: ${(e && e.message) || e}`; ustep(msg); copyUpdateLog(); utoast('Oppdatering feilet', msg + ' Feillogg er kopiert (lim inn og send til Benjamin/utvikler). Du kan også laste ned Notch-Setup manuelt fra github.com/BennyBadass67/notch-assistent/releases/latest', 20000); return { ok: false, text: msg + ' (feillogg kopiert)' }; }
 async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
   updSteps = []; ustep('start, nåværende v' + app.getVersion());
@@ -236,9 +240,9 @@ async function fallbackUpdate() {
   fallbackBusy = true;
   (async () => {
     let f;
-    try { utoast('Oppdatering', `Laster ned v${y.version} til Nedlastinger…`, 8000); f = await selfup.download(y, selfup.BASE, null, fetch, app.getPath('downloads')); ustep('lastet ned: ' + f); } catch (e) { ufail('nedlasting', e); return; }
+    try { updSend({ phase: 'download', to: y.version, pct: 0 }); let lp = -1; f = await selfup.download(y, selfup.BASE, (p) => { if (p !== lp) { lp = p; updSend({ phase: 'download', to: y.version, pct: p }); } }, fetch, app.getPath('downloads')); ustep('lastet ned: ' + f); } catch (e) { ufail('nedlasting', e); return; }
     try {
-      utoast('Installerer', 'Installerer, følg vinduet. Hvis Windows sier «Windows beskyttet PC-en din»: trykk «Mer info» og så «Kjør likevel». Det trengs ikke admin.', 30000);
+      updSend({ phase: 'install', to: y.version, pct: 100 });
       await new Promise(r => setTimeout(r, 1500));
       quitting = true; killChildren(); ustep('barneprosesser stoppet');
       try { shell.showItemInFolder(f); ustep('mappen åpnet'); } catch (e) { ustep('åpne mappe feilet: ' + e.message); }
@@ -377,6 +381,9 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
   ipcMain.on('open', () => { if (!open) setOpen(true); });
+  ipcMain.handle('update:avail', () => updAvail ? { to: updAvail, from: app.getVersion() } : null);
+  ipcMain.handle('update:run', async () => { const r = await fallbackUpdate(); if (r && r.ok && /siste versjon/.test(r.text || '')) { updAvail = null; updSend({ phase: 'none' }); } return r; });
+  setTimeout(checkAvail, 20000); setInterval(checkAvail, 30 * 60e3);
   ipcMain.handle('settings:eyes-test', () => { if (!win) return; cfg.look = require('./look').sanitizeLook(Object.assign({}, cfg.look, { eyes: 1 })); win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); let n = 0; const iv = setInterval(() => { if (!win || win.isDestroyed() || ++n > 75) return clearInterval(iv); const t = n / 12; win.webContents.send('pointer', { x: 350 + Math.cos(t) * 330, y: 40 + Math.abs(Math.sin(t * .8)) * 300 }); }, 40); log('eyes test, look', JSON.stringify({ eyes: cfg.look.eyes, es: cfg.look.es, ec: cfg.look.ec })); return { text: 'Øynene skal nå se rundt i tre sekunder. Ser du dem ikke i notchen? Slå på «Øyne» og trykk igjen.' }; });
   ipcMain.handle('settings:log', () => { const rd = (n) => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-40).join('\n'); } catch { return ''; } }; return rd('log.txt') + '\n--- update.log ---\n' + rd('update.log'); });
   ipcMain.handle('settings:local-install', async () => {
@@ -402,6 +409,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   if (!clipTimer) clipTimer = setInterval(clipTick, 1200);
   memory = new Memory(path.join(app.getPath('userData'), 'memory.json')); if (!proTimer) proTimer = setInterval(proactiveTick, 60000);
   restoreTimers();
+  if (!cfg.macApplied) { cfg.macApplied = 1; cfg.look = require('./look').sanitizeLook(Object.assign({}, cfg.look, MAC_LOOK)); saveCfg(); pushCfg(); log('applied macOS look'); }
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const t0 = Date.now(); const r = await tts.synthChunk(text, cfg.voice, log); log('tts chunk', (Date.now() - t0) + 'ms', r ? 'ok' : 'fail'); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
