@@ -14,7 +14,7 @@ $cf=Join-Path $env:TEMP 'notch-media.cmd'
 $last=''; $lastKey=''; $lastArt=''; $emitKey=''
 while($true){
   $s=$mgr.GetCurrentSession()
-  if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} }
+  if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} elseif($c -like 'seek *'){ $s.TryChangePlaybackPositionAsync([int64]([double]($c.Substring(5))*10000000))|Out-Null } }
   if($s){
     $p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $st=[string]$s.GetPlaybackInfo().PlaybackStatus
@@ -44,7 +44,7 @@ class Media {
       p.on('exit', (c) => { this.p = null; if (!this.stopped && ++this.fails < 4) setTimeout(() => this.start(), 5000); else this.onChange({ status: 'none' }); });
     } catch (e) { this.log('media start', e.message); }
   }
-  cmd(c) { if (this.p && ['toggle', 'next', 'prev'].includes(c)) try { fs.writeFileSync(path.join(os.tmpdir(), 'notch-media.cmd'), c); } catch {} }
+  cmd(c) { if (this.p && (['toggle', 'next', 'prev'].includes(c) || /^seek \d+(\.\d+)?$/.test(c))) try { fs.writeFileSync(path.join(os.tmpdir(), 'notch-media.cmd'), c); } catch {} }
   stop() { this.stopped = true; try { this.p && this.p.kill(); } catch {} this.p = null; this.onChange({ status: 'none' }); }
 }
 module.exports = { Media, PS };

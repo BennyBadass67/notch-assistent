@@ -210,3 +210,22 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #lyr .cl{font-size:21px;font-weight:750;letter-spacing:-.02em;margin:3px 0;min-height:27px}
 #lyr .cl span{color:rgba(255,255,255,.3);transition:color .28s ease,text-shadow .3s ease}
 #lyr .cl span.on{color:#fff;text-shadow:0 0 18px var(--mc,var(--c2))}
+
+/* v0.22 Canopy-style music card */
+#music{display:none;flex-direction:column;align-items:stretch;gap:9px;margin:2px 22px 10px;padding:12px 16px 10px;border-radius:22px;background:none;box-shadow:none}
+#island.open.music:not(.hasout) #music{display:flex}
+#music .mrow{display:flex;align-items:center;gap:12px}
+#music .art{width:46px;height:46px;border-radius:11px}
+#music .mtt{font-size:15px}#music .mta{font-size:12.5px;margin-top:1px}
+#music .wave{margin:0;height:20px;gap:2.5px;align-self:flex-start;margin-top:4px}
+#music .wave b{width:2.5px}
+.prog{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
+.prog span{min-width:32px}.prog .t2{text-align:right}
+.prog .bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.18);cursor:pointer;position:relative;transition:height .2s var(--spring)}
+.prog .bar:hover{height:7px}
+.prog .bar i{display:block;height:100%;width:0;border-radius:inherit;background:#fff;box-shadow:0 0 10px var(--mc,var(--c2));transition:width .26s linear}
+#music .mc{display:flex;justify-content:center;align-items:center;gap:34px;margin-top:2px}
+#music .mc button{background:none;box-shadow:none;border:0;padding:4px;width:auto;height:auto;opacity:.92;transition:transform .2s var(--spring),opacity .2s}
+#music .mc button:hover{transform:scale(1.15);opacity:1}#music .mc button:active{transform:scale(.88)}
+#music .mc .pp{background:none!important;box-shadow:none!important}
+#music .mc button.pp{width:auto;height:auto;border-radius:0}
