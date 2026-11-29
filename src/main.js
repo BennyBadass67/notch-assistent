@@ -392,6 +392,7 @@ app.on('second-instance', () => { if (win) setOpen(true); });
 
 Promise.all([app.whenReady(), lockP]).then(() => {
   cfgPath = path.join(app.getPath('userData'), 'config.json'); loadCfg();
+  try { session.defaultSession.setDisplayMediaRequestHandler((req, cb) => { desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).then((src) => cb({ video: src[0], audio: 'loopback' })).catch(() => cb({})); }); } catch (e) { log('displaymedia', e.message); }
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media'));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media');
   createWindow();

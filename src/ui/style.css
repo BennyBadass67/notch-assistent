@@ -281,3 +281,19 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #cal .days{display:flex;gap:4px}#cal .days span{display:flex;flex-direction:column;align-items:center;width:26px;padding:4px 0;border-radius:9px;font-size:12px;font-weight:650;color:rgba(255,255,255,.75)}
 #cal .days small{font-size:8.5px;color:rgba(255,255,255,.35);margin-bottom:1px}#cal .days .today{background:#2f8cff;color:#fff;box-shadow:0 4px 14px -4px #2f8cff}#cal .days .today small{color:rgba(255,255,255,.8)}
 #cal .ev{font-size:11.5px;color:rgba(255,255,255,.8)}#cal .ev b{color:#ffb84a;font-variant-numeric:tabular-nums}
+
+/* v0.25 animasjoner: sneak peek, cover-bytte, live EQ */
+#island.sneak #content{opacity:1;transform:none;filter:none;pointer-events:none;transition-delay:.04s;width:290px;margin-left:-145px;padding-bottom:4px}
+#island.sneak #bar,#island.sneak #chips,#island.sneak #out,#island.sneak #lyr,#island.sneak .prog,#island.sneak .mc,#island.sneak #nook{display:none!important}
+#island.sneak.music #music{display:flex;margin:4px 12px 0;padding:6px 4px;animation:none}
+#island.sneak #music .art{width:36px;height:36px;border-radius:9px}#island.sneak #music .mtt{font-size:12.5px}#island.sneak #music .mta{font-size:10.5px}
+#island.sneak #music .wave{display:flex;height:16px;margin-top:2px}
+#island.sneak #live,#island.sneak.idle.livemode #live{opacity:0!important}
+#island.sneak{filter:drop-shadow(0 12px 22px rgba(0,0,0,.45))}
+@keyframes artin{0%{transform:scale(.55) rotate(-6deg);opacity:0;filter:blur(8px)}60%{transform:scale(1.08);opacity:1;filter:none}100%{transform:scale(1)}}
+.artin{animation:artin .62s var(--ease) both!important}
+#music .art{transition:transform .5s var(--spring),box-shadow .5s}
+#island.music:not(.playing) #music .art{transform:scale(.9)}
+.vizlive .wave b,.vizlive .wv b,.vizlive #bars b{animation:none!important;transition:transform .09s linear;opacity:.95}
+#music .mc button:active svg,#nook .nc button:active svg{transform:scale(.8)}#music .mc button svg{transition:transform .15s var(--spring)}
+#music .mc button[data-c=next]:active svg,#music .mc button[data-c=fwd]:active svg{transform:translateX(3px) scale(.9)}#music .mc button[data-c=prev]:active svg,#music .mc button[data-c=back]:active svg{transform:translateX(-3px) scale(.9)}

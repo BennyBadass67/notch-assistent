@@ -24,12 +24,13 @@ function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); puls
 function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
 function layout() {
   if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
+  else if (isl.classList.contains('sneak')) setSize(290, Math.min(120, content.offsetHeight + 6), 22);
   else if (isl.classList.contains('wide')) setSize(520, Math.min(230, content.offsetHeight + 4), 28);
   else if (isl.classList.contains('mini')) setSize(300, Math.min(230, content.offsetHeight + 4), 24);
   else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(310, look.iw + 130) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
-new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide')) layout(); }).observe(content);
+new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
 let miniT = null;
 function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } layout(); setTimeout(layout, 60); }
 const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
@@ -45,6 +46,8 @@ function fillNook() {
 setInterval(() => { if (isl.classList.contains('wide')) fillNook(); }, 3000);
 document.querySelectorAll('#nook .tab').forEach((t) => t.addEventListener('click', (e) => { e.stopPropagation(); document.querySelectorAll('#nook .tab').forEach((x) => x.classList.toggle('on', x === t)); $('nook').dataset.tab = t.dataset.t; }));
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
+let sneakT = null;
+function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
 function miniSet(v) { if (v === isl.classList.contains('mini')) return; isl.classList.toggle('mini', v); layout(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
@@ -230,10 +233,12 @@ setInterval(lyTick, 120);
 function applyMedia(m) {
   const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
   if (hasMusic() && newKey !== prevKey && m.status !== 'none') { isl.classList.add('swap'); setTimeout(() => isl.classList.remove('swap'), 260); }
+  const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
   mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
   isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
   const t = document.querySelector('#music .mtt'), a = document.querySelector('#music .mta'); if (t.textContent !== (m.title || '')) { t.textContent = m.title || ''; a.textContent = m.artist || ''; }
   if (!m.art && mediaNow !== m) {}
+  if (changed) { document.querySelectorAll('#music .art, .mini-art, #nook .nart').forEach((e) => { e.classList.remove('artin'); void e.offsetWidth; e.classList.add('artin'); }); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
   refreshLive(); applyArt(m); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
 }
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
@@ -312,3 +317,23 @@ function updCard(o) {
 window.notch.on('upd', updCard);
 window.notch.updAvail().then((v) => { if (v) updCard({ phase: 'available', from: v.from, to: v.to }); }).catch(() => {});
 window.__upd = updCard;
+
+// --- real audio visualizer (WASAPI loopback via display-media, no driver) ---
+let viz = null;
+async function vizStart() {
+  if (viz || viz === false) return;
+  try {
+    const st = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true }); st.getVideoTracks().forEach((t) => t.stop());
+    if (!st.getAudioTracks().length) throw new Error('no audio');
+    const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = .72; ac.createMediaStreamSource(st).connect(an);
+    viz = { ac, an, st, buf: new Uint8Array(an.frequencyBinCount) }; document.documentElement.classList.add('vizlive'); vizLoop();
+  } catch (e) { viz = false; setTimeout(() => { if (viz === false) viz = null; }, 60000); }
+}
+let vizT = 0;
+function vizLoop() {
+  if (!viz) return; requestAnimationFrame(vizLoop); const n = performance.now(); if (n - vizT < 40) return; vizT = n;
+  if (!(mediaNow.status === 'Playing') || document.hidden) return;
+  viz.an.getByteFrequencyData(viz.buf); const bars = document.querySelectorAll('.wave b, .wv b, #bars b'); const B = viz.buf, m = Math.floor(B.length * .7);
+  bars.forEach((b, i) => { const k = Math.floor(Math.pow(i / Math.max(1, bars.length - 1), 1.4) * (m - 2)) + 1; const v = Math.min(1, (B[k] / 255) * 1.35); b.style.transform = 'scaleY(' + (0.14 + v * .86).toFixed(2) + ')'; });
+}
+setInterval(() => { if (mediaNow.status === 'Playing' && !viz) vizStart(); }, 5000);

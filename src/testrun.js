@@ -9,6 +9,7 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     if (process.env.NOTCH_ONLY === 'mini') { await sleep(800); await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:48,dur:209,shuf:true,rep:0}); miniSet(true);"); await sleep(1400); await shot('t-mini'); require('electron').app.exit(0); return; }
+    if (process.env.NOTCH_ONLY === 'sneak') { await sleep(800); await win.webContents.executeJavaScript("window.__setMedia({title:'Old Song',artist:'X',status:'Playing',pos:1,dur:100}); "); await sleep(4200); await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:1,dur:209});"); await sleep(1000); await shot('v-sneak'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'wide') { await sleep(800); await win.webContents.executeJavaScript("window.__setMedia({title:'Love Me (feat. Drake & Future)',artist:'Lil Wayne',status:'Playing',art:'"+ART+"',pos:48,dur:209}); wideSet(true);"); await sleep(1500); await shot('u-wide'); require('electron').app.exit(0); return; }
     await sleep(700); res.idle = await shot('1-idle');
     setOpen(true);
