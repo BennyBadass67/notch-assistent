@@ -89,6 +89,7 @@ function parse(input, now) {
   let m;
 
   if (/^(?:åpne |vis |start )?(?:fullskjerm|full skjerm|låseskjerm|lockscreen|musikkvisning|klokkevisning)(?: visning)?$/.test(t)) return { type: 'full' };
+  if (/^(?:åpne |start |slå på )?(?:portal|iphone[- ]?portal|send fra iphone)$/.test(t)) return { type: 'portal' };
   // --- volume ---
   if (/^(demp|mute|slå av lyd(en)?|skru av lyd(en)?|lyd av)$/.test(t)) return { type: 'volume', op: 'mute' };
   if (/^(slå på lyd(en)?|skru på lyd(en)?|unmute|lyd på)$/.test(t)) return { type: 'volume', op: 'unmute' };
@@ -168,6 +169,7 @@ function safeMath(expr) {
 async function execute(intent, P, state) {
   state = state || { timers: [] };
   switch (intent.type) {
+    case 'portal': { const r = P.portal && await P.portal(); return r ? { ok: true, text: `Portal er på. Åpne ${r.url} i Safari på iPhone (samme Wi-Fi) og skriv koden ${r.pin.slice(0,3)} ${r.pin.slice(3)}.` } : { ok: false, text: 'Kunne ikke starte Portal (port opptatt?).' }; }
     case 'full': { P.openFull && P.openFull(); return { ok: true, text: 'Åpner fullskjerm. Trykk Esc for å lukke.' }; }
     case 'volume': {
       await P.volume(intent.op, intent.value);

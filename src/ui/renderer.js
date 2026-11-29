@@ -24,18 +24,36 @@ function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); puls
 function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
 function layout() {
   if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
+  else if (isl.classList.contains('wide')) setSize(520, Math.min(230, content.offsetHeight + 4), 28);
+  else if (isl.classList.contains('mini')) setSize(300, Math.min(230, content.offsetHeight + 4), 24);
   else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(310, look.iw + 130) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
-new ResizeObserver(() => { if (isOpen) layout(); }).observe(content);
+new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide')) layout(); }).observe(content);
+let miniT = null;
+function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } layout(); setTimeout(layout, 60); }
+const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
+function fillNook() {
+  const n = new Date(), box = $('cal'); let h = '<div class="mon">' + MN[n.getMonth()] + '</div><div class="days">';
+  for (let k = -2; k <= 4; k++) { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + k); h += '<span class="' + (k === 0 ? 'today' : '') + '"><small>' + WD[d.getDay()] + '</small>' + d.getDate() + '</span>'; }
+  const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime(); const ev = (timers || []).filter((t) => t.due < end).sort((a, b) => a.due - b.due);
+  h += '</div><div class="ev">' + (ev.length ? ev.slice(0, 3).map((t) => '<div><b>' + new Date(t.due).toTimeString().slice(0, 5) + '</b> ' + esc(t.label || t.text || 'Påminnelse') + '</div>').join('') : '<div class="none">Ingenting i dag</div>') + '</div>';
+  box.innerHTML = h;
+  $('nkart').style.backgroundImage = artData ? 'url("' + artData + '")' : ''; $('nkart').classList.toggle('hasart', !!artData); $('nktt').textContent = mediaNow.title || 'Ingen musikk'; $('nkta').textContent = mediaNow.artist || '';
+  document.querySelector('#nook').classList.toggle('nomusic', !hasMusic());
+}
+setInterval(() => { if (isl.classList.contains('wide')) fillNook(); }, 3000);
+document.querySelectorAll('#nook .tab').forEach((t) => t.addEventListener('click', (e) => { e.stopPropagation(); document.querySelectorAll('#nook .tab').forEach((x) => x.classList.toggle('on', x === t)); $('nook').dataset.tab = t.dataset.t; }));
+document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
+function miniSet(v) { if (v === isl.classList.contains('mini')) return; isl.classList.toggle('mini', v); layout(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
-document.addEventListener('mousemove', (e) => { const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
-isl.addEventListener('click', () => { if (!isOpen) window.notch.open(); });
-document.addEventListener('mouseleave', () => { hover = false; setInteractive(false); });
+document.addEventListener('mousemove', (e) => { const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); { const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6; if (isl.classList.contains('wide')) { if (!ins) { clearTimeout(miniT); miniT = setTimeout(() => wideSet(false), 450); } else clearTimeout(miniT); } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) { clearTimeout(miniT); if (!isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(true), 160); } else { clearTimeout(miniT); if (isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(false), 380); } } const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
+isl.addEventListener('click', (e) => { if (e.target.closest('#music button, #pbar')) return; if (isl.classList.contains('mini')) { wideSet(true); return; } if (isl.classList.contains('wide')) return; if (!isOpen) { miniSet(false); window.notch.open(); } });
+document.addEventListener('mouseleave', () => { hover = false; setInteractive(false); clearTimeout(miniT); miniSet(false); wideSet(false); });
 
 function words(el, text, cls) {
   const frag = document.createDocumentFragment(); const ws = text.split(/(\s+)/); let i = 0;
@@ -224,9 +242,11 @@ const curPos = () => (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Dat
 const mm = (x) => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 function seekTo(x) { mediaNow.pos = Math.max(0, Math.min(mediaNow.dur || 0, x)); mediaNow.posAt = Date.now(); window.notch.media('seek ' + mediaNow.pos.toFixed(1)); }
 document.querySelectorAll('#music button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
-document.querySelector('#music .art').addEventListener('click', () => window.notch.fullOpen());
+function mixState() { document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf); document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0); }
+setInterval(mixState, 600);
+document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
 $('pbar').addEventListener('click', (e) => { const r = $('pbar').getBoundingClientRect(); if (mediaNow.dur > 0) seekTo((e.clientX - r.left) / r.width * mediaNow.dur); });
-setInterval(() => { if (!isOpen || !hasMusic()) return; const d = mediaNow.dur || 0, p = Math.min(curPos(), d || 1e9); $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%'; document.querySelector('#music .t1').textContent = mm(p); document.querySelector('#music .t2').textContent = d > 0 ? '-' + mm(d - p) : ''; }, 250);
+setInterval(() => { if ((!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide')) || !hasMusic()) return; const d = mediaNow.dur || 0, p = Math.min(curPos(), d || 1e9); $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%'; document.querySelector('#music .t1').textContent = mm(p); document.querySelector('#music .t2').textContent = d > 0 ? '-' + mm(d - p) : ''; }, 250);
 function refreshLive() {
   const t = timers.slice().sort((a, b) => a.due - b.due)[0];
   const mus = !t && musHold();

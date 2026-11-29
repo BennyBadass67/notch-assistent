@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:"><style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Segoe UI",sans-serif;color:#fff}
+#c{position:absolute;right:26px;top:50%;width:260px;height:260px;margin-top:-130px;border-radius:26px;background:#14151d center/cover;box-shadow:0 30px 70px -10px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.2);display:grid;place-items:center;font-size:15px;text-align:center;padding:14px;word-break:break-all}
+#c.img{color:transparent}#n{position:absolute;right:26px;top:calc(50% + 146px);width:260px;text-align:center;font-weight:600;font-size:14px;text-shadow:0 2px 10px #000}
+.glide{animation:glide .9s cubic-bezier(.22,.9,.28,1) both}@keyframes glide{from{transform:translateX(420px) scale(.8);opacity:0}}
+.plane{animation:plane 1.3s cubic-bezier(.22,.9,.28,1) both}@keyframes plane{0%{transform:translate(500px,-260px) rotate(35deg) scale(.3);opacity:0}60%{transform:translate(-30px,14px) rotate(-8deg) scale(1.03);opacity:1}100%{transform:none}}
+.rainbow{animation:glide .8s both,rb 1.6s linear 2}@keyframes rb{to{filter:hue-rotate(360deg)}}.rainbow{box-shadow:0 0 0 4px #ff5a5a,0 0 40px 8px #5aa0ff,0 0 80px 12px #b36bff}
+.volcano{animation:volc 1.1s cubic-bezier(.2,1.4,.4,1) both}@keyframes volc{from{transform:translateY(520px) scale(.5);opacity:0}}.volcano{box-shadow:0 30px 90px 10px #ff6a2a,0 0 0 2px #ffb06a}
+.out{animation:out .5s ease-in both!important}@keyframes out{to{transform:translateX(420px) scale(.8);opacity:0}}
+</style></head><body><div id="c"></div><div id="n"></div><script>
+window.show=(d)=>{const c=document.getElementById('c');c.className=d.tr;if(d.img){c.classList.add('img');c.style.backgroundImage='url("'+d.img+'")';c.textContent=''}else{c.style.backgroundImage='';c.textContent=d.label||''}document.getElementById('n').textContent=d.note||'';setTimeout(()=>c.classList.add('out'),d.ms||5200);setTimeout(()=>window.close(),(d.ms||5200)+600)};
+window.addEventListener('message',e=>{});
+</script></body></html>

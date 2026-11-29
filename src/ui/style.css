@@ -229,3 +229,55 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #music .mc button:hover{transform:scale(1.15);opacity:1}#music .mc button:active{transform:scale(.88)}
 #music .mc .pp{background:none!important;box-shadow:none!important}
 #music .mc button.pp{width:auto;height:auto;border-radius:0}
+
+/* v0.24 mini-spiller ved hover (som Canopy) */
+#island.mini #content{opacity:1;transform:none;filter:none;pointer-events:auto;transition-delay:.04s;width:344px;margin-left:-172px;padding-bottom:6px}
+#island.mini #bar,#island.mini #chips,#island.mini #out{display:none}
+#island.mini.music #music{display:flex;margin:6px 16px 4px;padding:8px 6px 4px;gap:7px;animation:none}
+#island.mini #music .art{width:38px;height:38px;border-radius:9px}
+#island.mini #music .mtt{font-size:13.5px}#island.mini #music .mta{font-size:11.5px}
+#island.mini #music .mc{gap:30px}#island.mini #music .mc svg{width:22px;height:22px}#island.mini #music .mc .pp svg{width:25px;height:25px}
+#island.mini #lyr.has{display:block;margin:0 22px 8px;animation:none}#island.mini #lyr .pl,#island.mini #lyr .nl{display:none}#island.mini #lyr .cl{font-size:14.5px;margin:0;min-height:18px;text-align:center}
+#island.mini #live{opacity:0}
+#island.mini{filter:drop-shadow(0 14px 24px rgba(0,0,0,.45))}
+
+/* Canopy-lik kompakt øy (v0.24) */
+#music .mx,#music .mx2{display:none}
+#island.mini #music .mx,#island.mini #music .mx2{display:block}
+#island.mini #music .mc button[data-c=back],#island.mini #music .mc button[data-c=fwd]{display:none}
+#island.mini #music .mc{gap:22px;margin-top:0}
+#island.mini #music .mx{opacity:.6}
+#island.mini #music .mx.on{opacity:1;filter:drop-shadow(0 0 6px var(--mc,var(--c2)))}
+#island.mini #music .wave{display:none}
+#island.mini #music .mrow::after{content:"•••";font-size:10px;letter-spacing:1px;color:rgba(255,255,255,.55);align-self:flex-start;margin-top:3px}
+#island.mini #content{width:300px;margin-left:-150px}
+#island.mini #music{margin:4px 14px 2px;padding:6px 4px 2px;gap:5px}
+#island.mini #music .art{width:30px;height:30px;border-radius:7px}
+#island.mini #music .mtt{font-size:11.5px}#island.mini #music .mta{font-size:10px}
+#island.mini .prog{font-size:9px;gap:7px}#island.mini .prog .bar{height:3px}#island.mini .prog span{min-width:24px}
+#island.mini #music .mc svg{width:20px!important;height:20px!important}#island.mini #music .mc .mx svg{width:15px!important;height:15px!important}#island.mini #music .mc .pp svg{width:22px!important;height:22px!important}
+#island.mini #lyr.has{display:none}
+#island.mini.idle.livemode #live,#island.mini #live{opacity:0!important}
+
+/* Nook/Tray bred øy (v0.24) */
+#nook{display:none;padding:10px 20px 14px}
+#island.wide #nook{display:block}
+#island.wide #content{opacity:1;transform:none;filter:none;pointer-events:auto;transition-delay:.04s;width:520px;margin-left:-260px}
+#island.wide #bar,#island.wide #chips,#island.wide #out,#island.wide #music,#island.wide #lyr{display:none!important}
+#island.wide #live,#island.wide.idle.livemode #live{opacity:0!important}
+#island.wide{filter:drop-shadow(0 16px 28px rgba(0,0,0,.5))}
+#nook .tabs{display:flex;gap:18px;font-size:11px;font-weight:650;color:rgba(255,255,255,.4);margin-bottom:10px}
+#nook .tab{cursor:pointer;transition:color .2s}#nook .tab.on{color:#fff}#nook .tab:hover{color:#fff}
+#nook .nbody{display:flex;gap:22px;align-items:stretch}
+#nook[data-tab=tray] .nbody{display:none}#nook:not([data-tab=tray]) .tray{display:none}
+#nook .tray{min-height:70px;display:grid;place-items:center}.none{font-size:12px;color:rgba(255,255,255,.4)}
+#nook .np{display:flex;gap:12px;align-items:center;flex:1.1;min-width:0}
+#nook .nart{flex:none;width:68px;height:68px;border-radius:12px;background:linear-gradient(135deg,var(--c1),var(--c2) 55%,var(--c3)) center/cover;box-shadow:0 10px 24px -8px var(--mc,var(--c2)),inset 0 0 0 1px rgba(255,255,255,.12)}
+#nook .nm{min-width:0}#nktt{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nkta{font-size:11.5px;color:rgba(255,255,255,.55);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nook .nc{display:flex;gap:14px;margin-top:9px}#nook .nc button{background:none;border:0;padding:2px;cursor:pointer;transition:transform .2s var(--spring)}#nook .nc button:hover{transform:scale(1.18)}#nook .nc button:active{transform:scale(.86)}
+#nook.nomusic .nc{display:none}
+#cal{flex:1;min-width:0;border-left:1px solid rgba(255,255,255,.1);padding-left:20px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+#cal .mon{font-size:17px;font-weight:750;letter-spacing:-.01em;display:inline-block;margin-right:12px;text-transform:capitalize}
+#cal .days{display:flex;gap:4px}#cal .days span{display:flex;flex-direction:column;align-items:center;width:26px;padding:4px 0;border-radius:9px;font-size:12px;font-weight:650;color:rgba(255,255,255,.75)}
+#cal .days small{font-size:8.5px;color:rgba(255,255,255,.35);margin-bottom:1px}#cal .days .today{background:#2f8cff;color:#fff;box-shadow:0 4px 14px -4px #2f8cff}#cal .days .today small{color:rgba(255,255,255,.8)}
+#cal .ev{font-size:11.5px;color:rgba(255,255,255,.8)}#cal .ev b{color:#ffb84a;font-variant-numeric:tabular-nums}

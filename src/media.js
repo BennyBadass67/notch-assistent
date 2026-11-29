@@ -7,6 +7,7 @@ $ErrorActionPreference='SilentlyContinue'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]|Out-Null
 [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]|Out-Null
+[Windows.Media.MediaPlaybackAutoRepeatMode,Windows.Media,ContentType=WindowsRuntime]|Out-Null
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + "`1" + String.raw`'})[0]
 function Await($op,$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$t.Wait(5000)|Out-Null;$t.Result}
 $mgr=Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
@@ -14,7 +15,7 @@ $cf=Join-Path $env:TEMP 'notch-media.cmd'
 $last=''; $lastKey=''; $lastArt=''; $emitKey=''
 while($true){
   $s=$mgr.GetCurrentSession()
-  if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} elseif($c -like 'seek *'){ $s.TryChangePlaybackPositionAsync([int64]([double]($c.Substring(5))*10000000))|Out-Null } }
+  if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} elseif($c -eq 'shuffle'){ try{$s.TryChangeShuffleActiveAsync(-not [bool]$s.GetPlaybackInfo().IsShuffleActive)|Out-Null}catch{} } elseif($c -eq 'repeat'){ try{$r=[int]$s.GetPlaybackInfo().AutoRepeatMode; $n=if($r -eq 0){2}elseif($r -eq 2){1}else{0}; $s.TryChangeAutoRepeatModeAsync([Windows.Media.MediaPlaybackAutoRepeatMode]$n)|Out-Null}catch{} } elseif($c -like 'seek *'){ $s.TryChangePlaybackPositionAsync([int64]([double]($c.Substring(5))*10000000))|Out-Null } }
   if($s){
     $p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $st=[string]$s.GetPlaybackInfo().PlaybackStatus
@@ -24,7 +25,7 @@ while($true){
     }
     $art=''; if($key -ne $emitKey){$art=$lastArt;$emitKey=$key}
     $pos=0;$dur=0; try{$tl=$s.GetTimelineProperties();$pos=[math]::Round($tl.Position.TotalSeconds,1);$dur=[math]::Round($tl.EndTime.TotalSeconds-$tl.StartTime.TotalSeconds,1)}catch{}
-    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art;pos=$pos;dur=$dur}|ConvertTo-Json -Compress
+    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art;pos=$pos;dur=$dur;shuf=[bool]$s.GetPlaybackInfo().IsShuffleActive;rep=[int]$s.GetPlaybackInfo().AutoRepeatMode}|ConvertTo-Json -Compress
   } else { $o='{"status":"none"}' }
   if($o -ne $last){Write-Output $o;$last=$o}
   Start-Sleep -Milliseconds 400
@@ -44,7 +45,7 @@ class Media {
       p.on('exit', (c) => { this.p = null; if (!this.stopped && ++this.fails < 4) setTimeout(() => this.start(), 5000); else this.onChange({ status: 'none' }); });
     } catch (e) { this.log('media start', e.message); }
   }
-  cmd(c) { if (this.p && (['toggle', 'next', 'prev'].includes(c) || /^seek \d+(\.\d+)?$/.test(c))) try { fs.writeFileSync(path.join(os.tmpdir(), 'notch-media.cmd'), c); } catch {} }
+  cmd(c) { if (this.p && (['toggle', 'next', 'prev', 'shuffle', 'repeat'].includes(c) || /^seek \d+(\.\d+)?$/.test(c))) try { fs.writeFileSync(path.join(os.tmpdir(), 'notch-media.cmd'), c); } catch {} }
   stop() { this.stopped = true; try { this.p && this.p.kill(); } catch {} this.p = null; this.onChange({ status: 'none' }); }
 }
 module.exports = { Media, PS };

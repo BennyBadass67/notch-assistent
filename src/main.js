@@ -143,7 +143,7 @@ function applyCfg(prev) {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
-const P = Object.assign({}, platform, { openFull: () => openFull(), notify, ask: async (t, o) => {
+const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await startPortal(); return r ? { url: r.url, pin: r.pin } : null; }, notify, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
@@ -161,6 +161,23 @@ function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
 const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' }, lastArtK = { k: '', art: '' };
+let portalSrv = null;
+function showPortal(d) {
+  try {
+    const dp = screen.getPrimaryDisplay(); const w = new BrowserWindow({ x: dp.bounds.x + dp.bounds.width - 420, y: dp.bounds.y, width: 420, height: dp.bounds.height, frame: false, transparent: true, hasShadow: false, skipTaskbar: true, focusable: false, alwaysOnTop: true, show: false, webPreferences: { contextIsolation: true, nodeIntegration: false } });
+    w.setAlwaysOnTop(true, 'screen-saver'); w.setIgnoreMouseEvents(true); w.loadFile(path.join(__dirname, 'ui', 'portal.html'));
+    w.webContents.once('did-finish-load', () => { global.__portalWin = w; w.showInactive(); w.webContents.executeJavaScript('window.show(' + JSON.stringify(d) + ')').catch(() => {}); });
+  } catch (e) { log('portal show', e.message); }
+}
+async function startPortal() {
+  if (portalSrv) return portalSrv;
+  const dir = path.join(app.getPath('downloads'), 'Notch Portal');
+  portalSrv = await require('./portal').start({ dir, log,
+    onFile: (f, tr) => { const ext = path.extname(f).toLowerCase(); let img = ''; try { if (['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext) && fs.statSync(f).size < 8e6) img = 'data:image/' + ext.slice(1).replace('jpg', 'jpeg') + ';base64,' + fs.readFileSync(f).toString('base64'); } catch {}
+      showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); },
+    onText: (t, tr) => { clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
+  return portalSrv;
+}
 let fullWin = null;
 function openFull() {
   if (fullWin && !fullWin.isDestroyed()) { fullWin.focus(); return; }
@@ -449,7 +466,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png')));
     tray.setToolTip('Notch'); tray.setContextMenu(buildMenu()); tray.on('click', () => setOpen(true));
     if (!ok) log('key hook failed, Ctrl+Space only');
-  } else require('./testrun').run({ openFull, getFull: () => fullWin, win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
+  } else require('./testrun').run({ showPortal, openFull, getFull: () => fullWin, win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
 });
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
 app.on('before-quit', () => { quitting = true; try { require('./zorder').stop(); } catch {} });
