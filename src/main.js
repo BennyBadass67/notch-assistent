@@ -265,7 +265,7 @@ async function doUpdate() {
 
 async function handle(text) {
   text = String(text || '').trim();
-  if (text === '/hjelp' || text === '/help' || text.toLowerCase() === 'hjelp') return { ok: true, text: HELP };
+  if (text === '/hjelp' || text === '/help' || /^(hjelp|hva kan du( gjøre)?|hva kan notch( gjøre)?|kommandoer)[?!. ]*$/i.test(text)) return { ok: true, text: HELP };
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
   lastInputAt = Date.now();
   if (pendingCtl) { const p = pendingCtl; if (/^(ja|jepp|yes|ok|utfør)$/.test(tl) && Date.now() < p.until && cfg.control) { pendingCtl = null; runControl(p.steps); return { ok: true, text: 'Utfører. (Nødstopp: Ctrl+Alt+X)' }; } if (/^(nei|nope|avbryt|stopp)$/.test(tl)) { pendingCtl = null; return { ok: true, text: 'Avbrutt.' }; } if (Date.now() >= p.until) pendingCtl = null; }
