@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -93,7 +93,7 @@ function createWindow() {
   top();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.once('did-finish-load', () => pushCfg());
-  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} top(); pushCfg(); });
+  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); top(); pushCfg(); });
   // never hide on focus loss unless the user asks for it
   win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
@@ -176,10 +176,12 @@ async function startPortal() {
   const dir = path.join(app.getPath('downloads'), 'Notch Portal');
   portalSrv = await require('./portal').start({ dir, log,
     onFile: (f, tr) => { const ext = path.extname(f).toLowerCase(); let img = ''; try { if (['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext) && fs.statSync(f).size < 8e6) img = 'data:image/' + ext.slice(1).replace('jpg', 'jpeg') + ';base64,' + fs.readFileSync(f).toString('base64'); } catch {}
-      trayPush({ kind: 'file', v: f, name: path.basename(f) }); showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); },
+      trayPush({ kind: 'file', v: f, name: path.basename(f) }); showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) { setOpen(true); win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); } },
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
 }
+const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Skriv «portal» for å sende fra iPhone.';
+function whatsNew() { try { if (cfg.seenVer === app.getVersion()) return; const first = !cfg.seenVer; cfg.seenVer = app.getVersion(); saveCfg(); if (win && !win.isDestroyed()) setTimeout(() => { setOpen(true); win.webContents.send('toast', { title: (first ? 'Velkommen til Notch' : 'Nytt i Notch ' + app.getVersion()), body: NEWS, ms: 14000 }); }, 4000); } catch {} }
 let cornerWins = [];
 function applyCorners() {
   cornerWins.forEach((w) => { try { w.destroy(); } catch {} }); cornerWins = [];
