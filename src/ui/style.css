@@ -420,3 +420,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #tritems{border:1.5px dashed rgba(255,255,255,.22);border-radius:16px;padding:8px;transition:border-color .2s,background .2s}
 #tritems.drag,#nook .tray.drag #tritems{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.05)}
 .ti{background:transparent}.ti:hover{background:rgba(255,255,255,.1)}
+
+/* v0.46 Nook cover badge (NotchNook-style app badge) */
+#nook .nart{position:relative;overflow:visible}
+#nook .nart::after{content:"";position:absolute;right:-5px;bottom:-5px;width:22px;height:22px;border-radius:7px;background:#1db954 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='white' d='M9 17.5V7l10-2v10.5a2.5 2.5 0 11-1.5-2.3V8.2L10.5 9.5v8a2.5 2.5 0 11-1.5-2.3z' transform='translate(2 2) scale(.82)'/></svg>") center/14px no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.45)}
