@@ -34,6 +34,10 @@ if($hit){ Start-Process $hit.FullName; "OK" } else { "NO" }`;
     return r.ok && /OK/.test(r.out);
   },
   openUrl: (u) => shell.openExternal(u),
+  async appVolume(app, value) {
+    const { PS, appKey } = require('./appvol'); const k = appKey(app); if (!k) return 'err';
+    const r = await ps(PS, { NOTCH_APP: k, NOTCH_VOL: String(Number(value) | 0) }, 20000); return r.ok ? r.out.split(/\r?\n/).pop() : 'err';
+  },
   async volume(op, value) {
     if (op === 'mute' || op === 'unmute') return keys(173, 1); // toggle mute
     if (op === 'up') return keys(175, Math.max(1, Math.round((value || 10) / 2)));

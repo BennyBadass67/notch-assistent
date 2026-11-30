@@ -91,6 +91,7 @@ function parse(input, now) {
   if (/^(?:åpne |vis |start )?(?:fullskjerm|full skjerm|låseskjerm|lockscreen|musikkvisning|klokkevisning)(?: visning)?$/.test(t)) return { type: 'full' };
   if (/^(?:åpne |start |slå på )?(?:portal|iphone[- ]?portal|send fra iphone)$/.test(t)) return { type: 'portal' };
   // --- volume ---
+  { const av = require('./appvol').parseAppVol(t); if (av) return { type: 'appvolume', app: av.app, value: av.value }; }
   if (/^(demp|mute|slå av lyd(en)?|skru av lyd(en)?|lyd av)$/.test(t)) return { type: 'volume', op: 'mute' };
   if (/^(slå på lyd(en)?|skru på lyd(en)?|unmute|lyd på)$/.test(t)) return { type: 'volume', op: 'unmute' };
   if ((m = t.match(/^(?:sett |skru |still )?(?:volum(?:et)?|lyd(?:en)?)(?: til| på)? (\d{1,3}) ?(?:%|prosent)?$/)) ||
@@ -171,6 +172,12 @@ async function execute(intent, P, state) {
   switch (intent.type) {
     case 'portal': { const r = P.portal && await P.portal(); return r ? { ok: true, text: `Portal er på. Åpne ${r.url} i Safari på iPhone (samme Wi-Fi) og skriv koden ${r.pin.slice(0,3)} ${r.pin.slice(3)}.` } : { ok: false, text: 'Kunne ikke starte Portal (port opptatt?).' }; }
     case 'full': { P.openFull && P.openFull(); return { ok: true, text: 'Åpner fullskjerm. Trykk Esc for å lukke.' }; }
+    case 'appvolume': {
+      const r = P.appVolume ? await P.appVolume(intent.app, intent.value) : 'err';
+      if (/^ok/.test(r)) return { ok: true, text: `${intent.app} satt til ${intent.value}%.` };
+      if (r === 'none') return { ok: true, text: `Fant ikke ${intent.app} blant appene som spiller lyd akkurat nå. Start lyden først.` };
+      return { ok: true, text: 'Klarte ikke å endre volumet til den appen.' };
+    }
     case 'volume': {
       await P.volume(intent.op, intent.value);
       const text = { mute: 'Demper lyden.', unmute: 'Lyd på.', set: `Volum satt til ${intent.value}%.`, up: `Skrur opp volumet.`, down: `Skrur ned volumet.` }[intent.op];
