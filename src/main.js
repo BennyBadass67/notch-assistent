@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -316,11 +316,14 @@ async function doUpdate() {
   return { ok: n.state !== 'error', text: describe(n) };
 }
 
+let helloAt = 0;
 async function handle(text) {
   text = String(text || '').trim();
   if (text === '/hjelp' || text === '/help' || /^(hjelp|hva kan du( gjøre)?|hva kan notch( gjøre)?|kommandoer)[?!. ]*$/i.test(text)) return { ok: true, text: HELP };
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
   lastInputAt = Date.now();
+  { const hc = require('./hello').parseCmd(tl); if (hc) { if (hc === 'på') { if (!(await require('./hello').available())) return { ok: true, text: 'Windows Hello er ikke satt opp på denne PC-en (Innstillinger > Kontoer > Påloggingsalternativer).' }; cfg.hello = true; helloAt = Date.now(); saveCfg(); return { ok: true, text: 'Hello-lås er på. Notch ber om Windows Hello (PIN/ansikt/fingeravtrykk) før kommandoer, og husker det i 10 minutter.' }; } cfg.hello = false; saveCfg(); return { ok: true, text: 'Hello-lås er av.' }; } }
+  if (cfg.hello && Date.now() - helloAt > 600000) { if (!(await require('./hello').verify())) return { ok: true, text: 'Låst. Bekreft med Windows Hello for å bruke Notch.' }; helloAt = Date.now(); }
   if (pendingCtl) { const p = pendingCtl; if (/^(ja|jepp|yes|ok|utfør)$/.test(tl) && Date.now() < p.until && cfg.control) { pendingCtl = null; runControl(p.steps); return { ok: true, text: 'Utfører. (Nødstopp: Ctrl+Alt+X)' }; } if (/^(nei|nope|avbryt|stopp)$/.test(tl)) { pendingCtl = null; return { ok: true, text: 'Avbrutt.' }; } if (Date.now() >= p.until) pendingCtl = null; }
   const cv = tools.convert(text); if (cv) { const [l, r] = cv.text.split(' = '); return { ok: true, text: cv.text, card: { kind: 'big', big: r, small: l } }; }
   if (memory && memory.d.sc && Object.prototype.hasOwnProperty.call(memory.d.sc, tl)) { const tg = memory.d.sc[tl]; return /^https:\/\//i.test(tg) ? execute({ type: 'url', url: tg, label: tl }, P, state) : execute({ type: 'app-guess', name: tg }, P, state); }
