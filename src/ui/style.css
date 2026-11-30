@@ -406,3 +406,12 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 
 .hello{font:italic 700 46px/1.1 "Segoe Script","Brush Script MT",cursive;text-align:center;background:linear-gradient(90deg,#5aa0ff,#b36bff 55%,#ff6ab0);-webkit-background-clip:text;background-clip:text;color:transparent;padding:6px 0 0}
 .hs{text-align:center;font-size:13px;color:rgba(255,255,255,.6);margin:2px 0 8px}.hb{text-align:center}
+
+/* v0.43 polish */
+#tritems{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ti{min-width:0}.tn{display:block;text-align:center;box-sizing:border-box;padding:0 2px}
+html,body{-webkit-user-select:none;user-select:none;overflow:hidden}
+img{-webkit-user-drag:none}
+button{-webkit-tap-highlight-color:transparent;outline:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+*{-webkit-font-smoothing:antialiased}
