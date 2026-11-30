@@ -371,3 +371,7 @@ if (navigator.getBattery) navigator.getBattery().then((b) => { let first = true,
   b.addEventListener('chargingchange', () => { popNow(b.charging ? BOLTI : LOWI, b.charging ? 'Lader' : 'Strøm koblet fra', Math.round(b.level * 100) + '%'); });
   b.addEventListener('levelchange', () => { const l = Math.round(b.level * 100); if (!b.charging && l <= 20 && !low) { low = true; popNow(LOWI, 'Lavt batteri', l + '%', 4000); } if (l > 25) low = false; });
 }).catch(() => {});
+
+// --- Apper: launcher tiles in the Nook ---
+const APPT = [['Chrome', '#4285f4', 'åpne chrome'], ['YouTube', '#ff0033', 'åpne youtube'], ['Spotify', '#1db954', 'åpne spotify'], ['Discord', '#5865f2', 'åpne discord'], ['WhatsApp', '#25d366', 'åpne whatsapp'], ['Filer', '#f5b942', 'åpne filutforsker'], ['Kalkulator', '#8e8e93', 'åpne kalkulator'], ['Innstillinger', '#636366', 'åpne innstillinger']];
+(() => { const g = $('appgrid'); if (!g) return; g.innerHTML = APPT.map((a, i) => '<div class="at" data-i="' + i + '"><span style="background:' + a[1] + '">' + esc(a[0][0]) + '</span><b>' + esc(a[0]) + '</b></div>').join(''); g.querySelectorAll('.at').forEach((e) => e.addEventListener('click', (ev) => { ev.stopPropagation(); e.classList.add('go'); setTimeout(() => e.classList.remove('go'), 500); window.notch.cmd(APPT[+e.dataset.i][2]).catch(() => {}); })); })();
