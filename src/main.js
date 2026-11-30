@@ -93,7 +93,7 @@ function createWindow() {
   top();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.once('did-finish-load', () => pushCfg());
-  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); startBt(); top(); pushCfg(); });
+  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); startBt(); startVol(); top(); pushCfg(); });
   // never hide on focus loss unless the user asks for it
   win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
@@ -181,6 +181,8 @@ async function startPortal() {
   return portalSrv;
 }
 const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Skriv «portal» for å sende fra iPhone.';
+let volW = null;
+function startVol() { if (volW || TEST) return; volW = require('./volume').start((r, first) => { if (!first && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'vol', vol: r.vol, mute: r.mute }); }, log); }
 let btSet = null, btOn = false;
 function startBt() { if (btOn || TEST || process.platform !== 'win32') return; btOn = true;
   const ps = "Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -and $_.InstanceId -like 'BTHENUM*' -or $_.InstanceId -like 'BTHLE*' } | ForEach-Object { $_.FriendlyName }";
