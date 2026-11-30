@@ -383,3 +383,23 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.musiclive .mini-art.hasart{box-shadow:none}
 #island.musiclive #liveR .wv{height:16px;width:20px;gap:2.5px}
 #island.musiclive #liveR .wv b{background:rgba(255,255,255,.8)!important;width:2.5px!important;border-radius:2px}
+
+/* v0.41: measured from Canopy official still (island 344x173 pt, r35; scaled x1.1 => 378x190, r38) */
+#island.mini #content{width:378px;margin-left:-189px;height:186px;padding:0;box-sizing:border-box}
+#island.mini #music{margin:20px 19px 0;padding:0;gap:17px}
+#island.mini #music .mrow{height:62px;align-items:center}
+#island.mini #music .art,#island.mini #music .art.hasart{width:62px;height:62px;border-radius:14px}
+#island.mini #music .mtt{font-size:18.5px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
+#island.mini #music .mta{font-size:16px;margin-top:5px;line-height:1.15}
+#island.mini .prog{margin:18px 16px 0;font-size:12px;gap:10px}
+#island.mini .prog .bar{height:6px}
+#island.mini .prog span{min-width:36px}
+#island.mini #music .mc{margin-top:20px;gap:27px}
+#island.mini #music .mc button{width:44px;height:40px}
+#island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:28px!important;height:28px!important}
+#island.mini #music .mc .pp svg{width:33px!important;height:33px!important}
+#island.mini #music .mc::after{right:36px;width:22px;height:22px;margin-top:-11px}
+#island.mini #music .mrow::after{width:20px;height:18px;margin-top:-2px;margin-right:2px;align-self:flex-start;position:relative;top:14px}
+#island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:32px!important;height:32px!important}
+#island.mini #music .mc .pp svg{width:40px!important;height:40px!important}
+#island.mini #music .mc::after{width:25px;height:25px;margin-top:-12px;opacity:.55}
