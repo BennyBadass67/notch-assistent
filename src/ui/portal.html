@@ -7,7 +7,4 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .rainbow{animation:glide .8s both,rb 1.6s linear 2}@keyframes rb{to{filter:hue-rotate(360deg)}}.rainbow{box-shadow:0 0 0 4px #ff5a5a,0 0 40px 8px #5aa0ff,0 0 80px 12px #b36bff}
 .volcano{animation:volc 1.1s cubic-bezier(.2,1.4,.4,1) both}@keyframes volc{from{transform:translateY(520px) scale(.5);opacity:0}}.volcano{box-shadow:0 30px 90px 10px #ff6a2a,0 0 0 2px #ffb06a}
 .out{animation:out .5s ease-in both!important}@keyframes out{to{transform:translateX(420px) scale(.8);opacity:0}}
-</style></head><body><div id="c"></div><div id="n"></div><script>
-window.show=(d)=>{const c=document.getElementById('c');c.className=d.tr;if(d.img){c.classList.add('img');c.style.backgroundImage='url("'+d.img+'")';c.textContent=''}else{c.style.backgroundImage='';c.textContent=d.label||''}document.getElementById('n').textContent=d.note||'';setTimeout(()=>c.classList.add('out'),d.ms||5200);setTimeout(()=>window.close(),(d.ms||5200)+600)};
-window.addEventListener('message',e=>{});
-</script></body></html>
+</style></head><body><div id="c"></div><div id="n"></div><script src="portal.js"></script></body></html>

@@ -1,0 +1,2 @@
+window.show=(d)=>{const c=document.getElementById('c');c.className=d.tr;if(d.img){c.classList.add('img');c.style.backgroundImage='url("'+d.img+'")';c.textContent=''}else{c.style.backgroundImage='';c.textContent=d.label||''}document.getElementById('n').textContent=d.note||'';setTimeout(()=>c.classList.add('out'),d.ms||5200);setTimeout(()=>window.close(),(d.ms||5200)+600)};
+window.addEventListener('message',e=>{});
