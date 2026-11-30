@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -93,7 +93,7 @@ function createWindow() {
   top();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.once('did-finish-load', () => pushCfg());
-  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); top(); pushCfg(); });
+  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} top(); pushCfg(); });
   // never hide on focus loss unless the user asks for it
   win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
@@ -179,6 +179,17 @@ async function startPortal() {
       trayPush({ kind: 'file', v: f, name: path.basename(f) }); showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); },
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
+}
+let cornerWins = [];
+function applyCorners() {
+  cornerWins.forEach((w) => { try { w.destroy(); } catch {} }); cornerWins = [];
+  if (!cfg.corners) return;
+  for (const d of screen.getAllDisplays()) {
+    try {
+      const b = d.bounds; const w = new BrowserWindow({ x: b.x, y: b.y + b.height - 18, width: b.width, height: 18, frame: false, transparent: true, hasShadow: false, skipTaskbar: true, focusable: false, resizable: false, show: false, alwaysOnTop: true, webPreferences: { contextIsolation: true } });
+      w.setAlwaysOnTop(true, 'screen-saver'); w.setIgnoreMouseEvents(true); w.loadFile(path.join(__dirname, 'ui', 'corners.html')); w.once('ready-to-show', () => w.showInactive()); cornerWins.push(w);
+    } catch (e) { log('corners', e.message); }
+  }
 }
 let fullWin = null;
 function openFull() {
@@ -338,6 +349,7 @@ async function handle(text) {
   }
   if (/^(\/)?(oppdater( nå)?|se etter oppdatering(er)?|sjekk oppdatering(er)?|update)$/.test(tl)) return doUpdate();
   { const vm = /^(?:bytt|skift|bruk)\s+(?:stemme\s+(?:til\s+)?)?(finn|pernille|iselin)$/.exec(tl) || /^(?:bytt|skift)\s+stemme\s+til\s+(finn|pernille|iselin)$/.exec(tl); if (vm) { cfg.voice = vm[1]; saveCfg(); pushCfg(); return { ok: true, speak: true, text: `Greit, nå snakker ${vm[1][0].toUpperCase() + vm[1].slice(1)}.` }; } }
+  { const cm = /^(?:slå|skru)\s+(på|av)\s+(?:avrundede\s+)?(?:skjerm)?hjørner$|^(?:avrundede\s+)?(?:skjerm)?hjørner\s+(på|av)$/.exec(tl); if (cm) { cfg.corners = (cm[1] || cm[2]) === 'på'; saveCfg(); applyCorners(); return { ok: true, text: cfg.corners ? 'Avrundede nedre skjermhjørner er på.' : 'Avrundede skjermhjørner er av.' }; } }
   if (/^(\/)?kopier feillogg$/.test(tl)) { const n = copyUpdateLog(); return { ok: true, text: `Feillogg kopiert (${n} tegn).` }; }
   if (/^(\/)?(versjon|hvilken versjon)$/.test(tl)) return { ok: true, text: 'Notch v' + app.getVersion() + (updater ? ' · ' + describe(updater.snapshot()) : '') };
   if (/^(\/)?(innstillinger|settings|åpne innstillinger|åpne innstillinger for notch)$/.test(tl)) { openSettings(); return { ok: true, text: 'Åpner innstillinger.' }; }
