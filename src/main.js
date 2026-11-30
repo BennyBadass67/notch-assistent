@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, portalKey: '', corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -93,7 +93,7 @@ function createWindow() {
   top();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.once('did-finish-load', () => pushCfg());
-  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); startBt(); startVol(); top(); pushCfg(); });
+  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); startBt(); startVol(); if (cfg.portalKey && !TEST) startPortal().catch(() => {}); top(); pushCfg(); });
   // never hide on focus loss unless the user asks for it
   win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
@@ -143,7 +143,7 @@ function applyCfg(prev) {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
-const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await startPortal(); return r ? { url: r.url, pin: r.pin } : null; }, notify, ask: async (t, o) => {
+const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
@@ -163,7 +163,22 @@ function describe(s) {
 const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' }, lastArtK = { k: '', art: '' };
 const trayItems = [];
 function trayPush(it) { trayItems.unshift(Object.assign({ ts: Date.now() }, it)); trayItems.splice(30); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); }
-let portalSrv = null;
+let portalSrv = null, pairWin = null;
+async function showPair() {
+  const r = await startPortal(); if (!r) return null;
+  const link = r.url + '/?k=' + r.key; const q = require('qrcode-generator')(0, 'M'); q.addData(link); q.make();
+  const d = { qr: q.createDataURL(8, 2), url: link, send: r.url + '/send?k=' + r.key + '&name=' };
+  if (pairWin && !pairWin.isDestroyed()) { pairWin.show(); pairWin.focus(); pairWin.webContents.executeJavaScript('window.setPair(' + JSON.stringify(d) + ')').catch(() => {}); return r; }
+  pairWin = new BrowserWindow({ width: 820, height: 560, title: 'Koble til iPhone', autoHideMenuBar: true, backgroundColor: '#0b0c12', webPreferences: { contextIsolation: true, nodeIntegration: false } });
+  pairWin.loadFile(path.join(__dirname, 'ui', 'pair.html')); pairWin.webContents.once('did-finish-load', () => pairWin.webContents.executeJavaScript('window.setPair(' + JSON.stringify(d) + ')').catch(() => {}));
+  return r;
+}
+async function sendToPhone() {
+  const r = await startPortal(); if (!r) return { ok: true, text: 'Portal startet ikke (porten er opptatt).' };
+  const x = await require('electron').dialog.showOpenDialog({ title: 'Velg filer å sende til iPhone', properties: ['openFile', 'multiSelections'] }); if (x.canceled || !x.filePaths.length) return { ok: true, text: 'Avbrutt.' };
+  x.filePaths.forEach((f) => { try { r.addOutbox(f); } catch {} }); showPortal({ tr: 'glide', label: x.filePaths.length + ' fil(er)', note: 'Klar til iPhone' });
+  return { ok: true, text: x.filePaths.length + ' fil(er) ligger klare. Åpne Portal-appen på iPhone og trykk på filen under «Fra PC-en».' };
+}
 function showPortal(d) {
   try {
     const dp = screen.getPrimaryDisplay(); const w = new BrowserWindow({ x: dp.bounds.x + dp.bounds.width - 420, y: dp.bounds.y, width: 420, height: dp.bounds.height, frame: false, transparent: true, hasShadow: false, skipTaskbar: true, focusable: false, alwaysOnTop: true, show: false, webPreferences: { contextIsolation: true, nodeIntegration: false } });
@@ -174,7 +189,8 @@ function showPortal(d) {
 async function startPortal() {
   if (portalSrv) return portalSrv;
   const dir = path.join(app.getPath('downloads'), 'Notch Portal');
-  portalSrv = await require('./portal').start({ dir, log,
+  if (!cfg.portalKey) { cfg.portalKey = require('crypto').randomBytes(12).toString('hex'); saveCfg(); }
+  portalSrv = await require('./portal').start({ dir, log, key: cfg.portalKey,
     onFile: (f, tr) => { const ext = path.extname(f).toLowerCase(); let img = ''; try { if (['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext) && fs.statSync(f).size < 8e6) img = 'data:image/' + ext.slice(1).replace('jpg', 'jpeg') + ';base64,' + fs.readFileSync(f).toString('base64'); } catch {}
       trayPush({ kind: 'file', v: f, name: path.basename(f) }); showPortal({ tr, img, label: path.basename(f), note: 'Fra iPhone: ' + path.basename(f) }); if (win && !win.isDestroyed()) { setOpen(true); win.webContents.send('toast', { title: 'Portal', body: 'Mottok ' + path.basename(f) + ' (lagret i Nedlastinger/Notch Portal)', ms: 5000 }); } },
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
@@ -322,6 +338,8 @@ async function handle(text) {
   if (text === '/hjelp' || text === '/help' || /^(hjelp|hva kan du( gjøre)?|hva kan notch( gjøre)?|kommandoer)[?!. ]*$/i.test(text)) return { ok: true, text: HELP };
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
   lastInputAt = Date.now();
+  if (/^(send til iphone|send fil til iphone|send til telefon)$/.test(tl)) return sendToPhone();
+  if (/^(koble til iphone|koble iphone|parr iphone|portal qr|qr)$/.test(tl)) { const r = await showPair(); return { ok: true, text: r ? 'Skann QR-koden i vinduet med iPhone-kameraet. Der står hele oppskriften.' : 'Klarte ikke å starte Portal.' }; }
   if (/^(kom i gang|veiledning|guide|introduksjon|onboarding|vis meg rundt)$/.test(tl)) return { ok: true, text: 'Kom i gang: 1) Venstre Ctrl åpner skrivefeltet. 2) Skriv "spill av", "timer 10 min" eller et spørsmål, så svarer jeg med stemme. 3) Hold musa over øya for musikkontroll, klikk den for Nook (Tray, Apper, Timere, Speil). 4) "fullskjerm" viser musikk og tekst i stor visning. 5) "portal" sender filer fra iPhone. 6) "hjelp" viser alt jeg kan.' };
   { const hc = require('./hello').parseCmd(tl); if (hc) { if (hc === 'på') { if (!(await require('./hello').available())) return { ok: true, text: 'Windows Hello er ikke satt opp på denne PC-en (Innstillinger > Kontoer > Påloggingsalternativer).' }; cfg.hello = true; helloAt = Date.now(); saveCfg(); return { ok: true, text: 'Hello-lås er på. Notch ber om Windows Hello (PIN/ansikt/fingeravtrykk) før kommandoer, og husker det i 10 minutter.' }; } cfg.hello = false; saveCfg(); return { ok: true, text: 'Hello-lås er av.' }; } }
   if (cfg.hello && Date.now() - helloAt > 600000) { if (!(await require('./hello').verify())) return { ok: true, text: 'Låst. Bekreft med Windows Hello for å bruke Notch.' }; helloAt = Date.now(); }

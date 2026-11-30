@@ -1,0 +1,10 @@
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:"><title>Koble til iPhone</title><style>
+body{margin:0;background:#0b0c12;color:#fff;font:15px "Segoe UI",sans-serif;padding:26px 30px;display:flex;gap:30px}
+#qr{width:230px;height:230px;border-radius:16px;background:#fff;padding:10px;image-rendering:pixelated;flex:none}
+h1{font-size:22px;margin:0 0 10px}ol{padding-left:20px;line-height:1.55;margin:6px 0}code{background:#1d1f2b;padding:2px 6px;border-radius:6px;word-break:break-all;font-size:13px}
+h2{font-size:16px;margin:16px 0 4px;color:#9ec5ff}small{color:#9aa0b8}
+</style></head><body><div><img id="qr" alt="QR"><p><small id="u"></small></p></div><div style="flex:1;overflow:auto"><h1>Koble iPhone til Notch Portal</h1>
+<ol><li>Åpne kameraet på iPhone og skann QR-koden. Trykk på lenken (Safari åpnes).</li><li>Trykk Del-knappen nederst og velg <b>Legg til på Hjemskjerm</b>. Trykk Legg til.</li><li>Ferdig. Åpne <b>Portal</b> fra hjemskjermen når som helst. Den husker PC-en, ingen ny kode.</li></ol>
+<h2>Send fra Del-menyen (som AirDrop)</h2><ol><li>Åpne appen <b>Snarveier</b> på iPhone, trykk <b>+</b>.</li><li>Legg til handlingen <b>Hent innhold fra URL</b>. URL: <code id="su"></code> og legg til variabelen <i>Navn</i> fra Snarveisinndata etter <code>name=</code>.</li><li>Åpne <b>Vis mer</b>: Metode <b>POST</b>, Forespørselstekst <b>Fil</b>, velg <i>Snarveisinndata</i>.</li><li>Trykk på navnet øverst, slå på <b>Vis i Del-ark</b> og velg filtyper (Bilder, Medier, Filer).</li><li>Nå dukker snarveien opp når du trykker Del i Bilder/Filer.</li></ol>
+<h2>PC til iPhone</h2><ol><li>Skriv <code>send til iphone</code> i Notch og velg fil. Den dukker opp under «Fra PC-en» i Portal-appen, trykk for å laste ned.</li></ol>
+<small>Alt skjer lokalt på samme Wi-Fi. Første gang spør Windows Brannmur: velg Tillat.</small></div><script src="pair.js"></script></body></html>

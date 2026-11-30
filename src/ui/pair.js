@@ -1,0 +1,1 @@
+window.setPair=(d)=>{document.getElementById('qr').src=d.qr;document.getElementById('u').textContent=d.url;document.getElementById('su').textContent=d.send};

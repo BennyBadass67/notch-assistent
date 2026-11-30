@@ -170,7 +170,7 @@ function safeMath(expr) {
 async function execute(intent, P, state) {
   state = state || { timers: [] };
   switch (intent.type) {
-    case 'portal': { const r = P.portal && await P.portal(); return r ? { ok: true, text: `Portal er på. Åpne ${r.url} i Safari på iPhone (samme Wi-Fi) og skriv koden ${r.pin.slice(0,3)} ${r.pin.slice(3)}.` } : { ok: false, text: 'Kunne ikke starte Portal (port opptatt?).' }; }
+    case 'portal': { const r = P.portal && await P.portal(); return r ? { ok: true, text: 'Portal er på. Skann QR-koden i vinduet som åpnet seg med iPhone-kameraet. Der står hele oppskriften (hjemskjerm-app og Del-meny).' } : { ok: false, text: 'Kunne ikke starte Portal (port opptatt?).' }; }
     case 'full': { P.openFull && P.openFull(); return { ok: true, text: 'Åpner fullskjerm. Trykk Esc for å lukke.' }; }
     case 'appvolume': {
       const r = P.appVolume ? await P.appVolume(intent.app, intent.value) : 'err';

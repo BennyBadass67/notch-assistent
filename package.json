@@ -1,6 +1,6 @@
 {
  "name": "notch-assistent",
- "version": "0.38.0",
+ "version": "0.39.0",
  "description": "Notch assistent",
  "main": "src/main.js",
  "scripts": {
@@ -19,6 +19,7 @@
  "dependencies": {
   "electron-updater": "^6.8.11",
   "msedge-tts": "^2.1.1",
+  "qrcode-generator": "^2.0.4",
   "uiohook-napi": "^1.5.5"
  },
  "build": {
