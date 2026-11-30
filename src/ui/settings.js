@@ -30,3 +30,15 @@ $('localon').onclick = async () => { $('localon').disabled = true; $('localres')
 $('localoff').onclick = async () => { await window.notch.settings.localOff(); $('localres').textContent = 'Av. Bruker bare skymodellen.'; };
 
 $('eyetest').onclick = async () => { const r = await window.notch.settings.eyesTest(); $('eyes').checked = true; $('eyeres').textContent = r.text; };
+
+// Canopy-style sidebar: one section at a time
+(function () {
+  const secs = Array.from(document.querySelectorAll('body > section')); if (!secs.length) return;
+  const h1 = document.querySelector('body > h1'); const nav = document.createElement('nav'); nav.id = 'nav'; const main = document.createElement('main'); main.id = 'mn';
+  const ICON = { 0: '⌨', 1: '⚙', 2: '🎨' };
+  const side = document.createElement('div'); side.className = 'brand'; if (h1) { side.appendChild(h1); }
+  nav.appendChild(side);
+  const sel = (i) => { secs.forEach((x, j) => { x.style.display = j === i ? 'block' : 'none'; }); nav.querySelectorAll('a').forEach((a, j) => a.classList.toggle('on', j === i)); main.scrollTop = 0; };
+  secs.forEach((x, i) => { const t = (x.querySelector('h2') || {}).textContent || 'Seksjon ' + (i + 1); const a = document.createElement('a'); a.textContent = t.replace(/\(.*?\)/g, '').trim(); a.onclick = () => sel(i); nav.appendChild(a); main.appendChild(x); });
+  document.body.appendChild(nav); document.body.appendChild(main); document.body.classList.add('side'); sel(0);
+})();

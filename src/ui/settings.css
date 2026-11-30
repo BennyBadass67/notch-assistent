@@ -25,3 +25,12 @@ input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 2px 8px rgba(0,0,0,.5
 input[type=color]{width:46px;height:28px;border:1px solid var(--line);border-radius:9px;background:none;padding:2px;cursor:pointer}
 input[type=text],input[type=password],textarea{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;color:#fff;padding:8px 12px;outline:0}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:9px;border:3px solid transparent;background-clip:content-box}
+
+/* v0.42: Canopy-style glass sidebar */
+body.side{display:grid;grid-template-columns:210px 1fr;height:100vh;padding:0;overflow:hidden;background:radial-gradient(900px 420px at 10% -10%,rgba(120,100,255,.14),transparent 60%),#0a0a0d}
+#nav{padding:22px 12px;background:rgba(255,255,255,.04);border-right:1px solid var(--line);backdrop-filter:blur(30px);overflow:auto}
+#nav .brand h1{font-size:18px;margin:0 6px 20px}#nav .brand h1 small{display:none}
+#nav a{display:block;padding:9px 12px;margin-bottom:3px;border-radius:10px;font-size:13.5px;color:#c9c9d3;cursor:pointer;text-transform:none;letter-spacing:0}
+#nav a:hover{background:rgba(255,255,255,.07)}#nav a.on{background:rgba(255,255,255,.14);color:#fff}
+#mn{padding:26px 28px 40px;overflow:auto;height:100vh}
+#mn section{max-width:560px}

@@ -403,3 +403,6 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:32px!important;height:32px!important}
 #island.mini #music .mc .pp svg{width:40px!important;height:40px!important}
 #island.mini #music .mc::after{width:25px;height:25px;margin-top:-12px;opacity:.55}
+
+.hello{font:italic 700 46px/1.1 "Segoe Script","Brush Script MT",cursive;text-align:center;background:linear-gradient(90deg,#5aa0ff,#b36bff 55%,#ff6ab0);-webkit-background-clip:text;background-clip:text;color:transparent;padding:6px 0 0}
+.hs{text-align:center;font-size:13px;color:rgba(255,255,255,.6);margin:2px 0 8px}.hb{text-align:center}

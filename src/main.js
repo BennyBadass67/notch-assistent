@@ -125,7 +125,7 @@ let watchdogOn = false;
 
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
-  settingsWin = new BrowserWindow({ width: 540, height: 720, title: 'Notch innstillinger', backgroundColor: '#0b0b0d', autoHideMenuBar: true, show: false,
+  settingsWin = new BrowserWindow({ width: 860, height: 640, minWidth: 700, minHeight: 480, title: 'Notch innstillinger', backgroundColor: '#0b0b0d', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   settingsWin.setMenu(null);
@@ -204,7 +204,7 @@ function startBt() { if (btOn || TEST || process.platform !== 'win32') return; b
   const ps = "Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -and $_.InstanceId -like 'BTHENUM*' -or $_.InstanceId -like 'BTHLE*' } | ForEach-Object { $_.FriendlyName }";
   const poll = () => { try { require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { timeout: 12000, windowsHide: true }, (e, out) => { if (e) return; const cur = new Set(String(out).split(/\r?\n/).map(x => x.trim()).filter(x => x && !/^(Bluetooth|Generic|Microsoft|Standard|Service|Device|Avrcp|A2DP|Hands)/i.test(x) && !/Transport|Enumerator|Protocol|Gatt/i.test(x))); if (btSet) for (const n of cur) if (!btSet.has(n) && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'bt', text: n, val: 'Tilkoblet' }); btSet = cur; }); } catch {} };
   poll(); setInterval(poll, 10000); }
-function whatsNew() { try { if (cfg.seenVer === app.getVersion()) return; const first = !cfg.seenVer; cfg.seenVer = app.getVersion(); saveCfg(); if (win && !win.isDestroyed()) setTimeout(() => { setOpen(true); win.webContents.send('toast', { title: (first ? 'Velkommen til Notch' : 'Nytt i Notch ' + app.getVersion()), body: NEWS, ms: 14000 }); }, 4000); } catch {} }
+function whatsNew() { try { if (cfg.seenVer === app.getVersion()) return; const first = !cfg.seenVer; cfg.seenVer = app.getVersion(); saveCfg(); if (win && !win.isDestroyed()) setTimeout(() => { setOpen(true); win.webContents.send('toast', { title: (first ? 'Velkommen til Notch' : 'Nytt i Notch ' + app.getVersion()), body: first ? 'Venstre Ctrl åpner skrivefeltet. Hold musa over øya når musikk spiller. Skriv «kom i gang» for en rask guide.' : NEWS, ms: 14000, hello: first }); }, 4000); } catch {} }
 let cornerWins = [];
 function applyCorners() {
   cornerWins.forEach((w) => { try { w.destroy(); } catch {} }); cornerWins = [];
