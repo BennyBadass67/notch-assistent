@@ -313,15 +313,14 @@ async function fallbackUpdate() {
       updSend({ phase: 'install', to: y.version, pct: 100 });
       await new Promise(r => setTimeout(r, 1500));
       quitting = true; killChildren(); ustep('barneprosesser stoppet');
-      try { shell.showItemInFolder(f); ustep('mappen åpnet'); } catch (e) { ustep('åpne mappe feilet: ' + e.message); }
-      await selfup.runVisible(f); ustep('installer startet (synlig)');
+      selfup.runHelper(f, process.pid, process.execPath, path.join(app.getPath('userData'), 'update.log')); ustep('stille installasjon startet (skjult hjelper, starter Notch på nytt)');
       setTimeout(() => app.exit(0), 2500);
     } catch (e) { ufail('start installer', e); }
   })();
-  return { ok: true, text: `Fant v${y.version}. Laster ned og åpner installasjonsvinduet, vent litt…` };
+  return { ok: true, text: `Fant v${y.version}. Laster ned og installerer stille, Notch starter på nytt av seg selv…` };
 }
 async function doUpdate() {
-  if (updater.state === 'ready') { fallbackUpdate(); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
+  if (updater.state === 'ready') { updater.installNow(); setTimeout(() => { if (!fallbackBusy) fallbackUpdate(); }, 25000); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
   const s = await updater.check({ manual: true });
   if (s.state === 'error') { log('electron-updater feilet, bruker reserve:', s.error); return fallbackUpdate(); }
   if (s.state === 'downloading' || s.state === 'checking') {
@@ -330,7 +329,7 @@ async function doUpdate() {
   const n = updater.snapshot();
   if (n.state === 'uptodate') return fallbackUpdate(); // double-check against latest.yml directly
   if (n.state === 'downloading') return { ok: true, text: `Fant v${n.next}, laster ned (${n.progress}%). Skriv «oppdater» igjen for å installere når den er klar.` };
-  if (n.state === 'ready') { fallbackUpdate(); setTimeout(() => { if (!quitting || true) fallbackUpdate(); }, 30000); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
+  if (n.state === 'ready') { updater.installNow(); setTimeout(() => { if (!fallbackBusy) fallbackUpdate(); }, 25000); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
   if (n.state === 'error') return fallbackUpdate();
   return { ok: n.state !== 'error', text: describe(n) };
 }
