@@ -384,3 +384,17 @@ if (navigator.getBattery) navigator.getBattery().then((b) => { let first = true,
 // --- Apper: launcher tiles in the Nook ---
 const APPT = [['Chrome', '#4285f4', 'åpne chrome'], ['YouTube', '#ff0033', 'åpne youtube'], ['Spotify', '#1db954', 'åpne spotify'], ['Discord', '#5865f2', 'åpne discord'], ['WhatsApp', '#25d366', 'åpne whatsapp'], ['Filer', '#f5b942', 'åpne filutforsker'], ['Kalkulator', '#8e8e93', 'åpne kalkulator'], ['Innstillinger', '#636366', 'åpne innstillinger']];
 (() => { const g = $('appgrid'); if (!g) return; g.innerHTML = APPT.map((a, i) => '<div class="at" data-i="' + i + '"><span style="background:' + a[1] + '">' + esc(a[0][0]) + '</span><b>' + esc(a[0]) + '</b></div>').join(''); g.querySelectorAll('.at').forEach((e) => e.addEventListener('click', (ev) => { ev.stopPropagation(); e.classList.add('go'); setTimeout(() => e.classList.remove('go'), 500); window.notch.cmd(APPT[+e.dataset.i][2]).catch(() => {}); })); })();
+
+// --- perf log: frame times during island animations (copied with «kopier feillogg») ---
+(function () {
+  let run = false;
+  isl.addEventListener('transitionrun', (e) => {
+    if (run || (e.propertyName !== 'width' && e.propertyName !== 'height')) return; run = true;
+    const t0 = performance.now(); let last = t0, n = 0, worst = 0, long = 0;
+    (function f(t) {
+      const d = t - last; last = t; n++; if (d > worst) worst = d; if (d > 25) long++;
+      if (t - t0 < 700) requestAnimationFrame(f);
+      else { run = false; try { window.notch.perf({ cls: isl.className.replace(/\s+/g, '.').slice(0, 40), frames: n, fps: Math.round(n / ((t - t0) / 1000)), worstMs: Math.round(worst), longFrames: long }); } catch {} }
+    })(t0);
+  });
+})();

@@ -497,6 +497,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('tts:pieces', (_e, text) => tts.pieces(text));
   ipcMain.handle('tts:chunk', async (_e, text) => { const t0 = Date.now(); const r = await tts.synthChunk(text, cfg.voice, log); log('tts chunk', (Date.now() - t0) + 'ms', r ? 'ok' : 'fail'); return r ? { ok: true, audio: r.audio, words: r.words } : { ok: false }; });
   ipcMain.handle('tts', async (_e, text) => { const r = await tts.synth(text, cfg.voice, log); return r ? { ok: true, parts: r.parts, via: r.via } : { ok: false }; });
+  ipcMain.on('perf', (_e, o) => { try { log('perf', JSON.stringify(o).slice(0, 200)); } catch {} });
   ipcMain.on('reveal', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
   ipcMain.on('openfile', (_e, p) => { if (typeof p !== 'string' || p.length > 520) return; if (/\.(bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|msi|scr|com|reg|lnk)$/i.test(p)) { log('openfile blocked', path.extname(p)); win && win.webContents.send('toast', { title: 'Blokkert', body: 'Av sikkerhetsgrunner åpner ikke Notch skript og installasjonsfiler. Åpne den fra Utforsker i stedet.' }); return; } shell.openPath(p); });
   ipcMain.handle('settings:get', () => ({ cfg, version: app.getVersion(), update: updater.snapshot(), defaults: DEFAULTS }));

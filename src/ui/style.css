@@ -424,3 +424,13 @@ input,textarea{-webkit-user-select:text;user-select:text}
 /* v0.46 Nook cover badge (NotchNook-style app badge) */
 #nook .nart{position:relative;overflow:visible}
 #nook .nart::after{content:"";position:absolute;right:-5px;bottom:-5px;width:22px;height:22px;border-radius:7px;background:#1db954 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='white' d='M9 17.5V7l10-2v10.5a2.5 2.5 0 11-1.5-2.3V8.2L10.5 9.5v8a2.5 2.5 0 11-1.5-2.3z' transform='translate(2 2) scale(.82)'/></svg>") center/14px no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+
+/* v0.47 smoothness: box-shadow instead of filter:drop-shadow on the animated island (filter re-blurs every frame on the CPU-composited transparent window) */
+#island.open{filter:none;box-shadow:0 18px 30px -6px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.4)}
+#island.mini{filter:none;box-shadow:0 14px 24px -6px rgba(0,0,0,.45)}
+#island.wide{filter:none;box-shadow:0 16px 28px -6px rgba(0,0,0,.5)}
+#island.sneak{filter:none;box-shadow:0 12px 22px -6px rgba(0,0,0,.45)}
+#island.pop{filter:none;box-shadow:0 10px 20px -6px rgba(0,0,0,.4)}
+#island.theme-light{filter:invert(0);box-shadow:0 12px 24px -6px rgba(0,0,0,.28)}
+#island{contain:layout style;backface-visibility:hidden}
+#content{will-change:opacity,transform}
