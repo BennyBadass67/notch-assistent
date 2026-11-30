@@ -374,3 +374,12 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:30px!important;height:30px!important}
 #island.mini #music .mc .pp svg{width:36px!important;height:36px!important}
 #island.mini .prog .bar i{box-shadow:none}
+
+/* v0.40: resting music pill like Canopy: cover left, bars right, thin black, no title text */
+#island.idle.musiclive #liveM,#island.musiclive #liveM{display:none!important}
+#island.musiclive #live{padding:0 12px}
+#island.musiclive #liveL .mini-art{width:22px;height:22px;border-radius:6px;box-shadow:none}
+#island.musiclive #liveR .wv{height:16px}
+#island.musiclive .mini-art.hasart{box-shadow:none}
+#island.musiclive #liveR .wv{height:16px;width:20px;gap:2.5px}
+#island.musiclive #liveR .wv b{background:rgba(255,255,255,.8)!important;width:2.5px!important;border-radius:2px}

@@ -28,7 +28,7 @@ function layout() {
   else if (isl.classList.contains('sneak')) setSize(290, Math.min(120, content.offsetHeight + 6), 22);
   else if (isl.classList.contains('wide')) setSize(520, Math.min(230, content.offsetHeight + 4), 28);
   else if (isl.classList.contains('mini')) setSize(320, Math.min(240, content.offsetHeight + 4), 34);
-  else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(310, look.iw + 130) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
+  else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(250, look.iw + 90) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);

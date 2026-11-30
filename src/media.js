@@ -20,14 +20,17 @@ while($true){
     $p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $st=[string]$s.GetPlaybackInfo().PlaybackStatus
     $key=[string]$p.Title+'|'+[string]$p.Artist; $art=''
-    if($key -ne $lastKey){ $lastKey=$key; $lastArt=''
-      try{ if($p.Thumbnail){ $str=Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]); if($str -and $str.Size -gt 0 -and $str.Size -lt 600000){ $ms=New-Object System.IO.MemoryStream; $rs=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($str); $rs.CopyTo($ms); $lastArt=[Convert]::ToBase64String($ms.ToArray()) } } }catch{}
+    if($key -ne $lastKey){ $lastKey=$key; $lastArt=''; $artTry=0; $artSent=$false; $loop=0 }
+    $loop++
+    if(-not $lastArt -and $artTry -lt 10 -and ($artTry -eq 0 -or $loop % 4 -eq 0)){ $artTry++
+      try{ if($p.Thumbnail){ $str=Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]); if($str -and $str.Size -gt 0 -and $str.Size -lt 3000000){ $ms=New-Object System.IO.MemoryStream; $rs=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($str); $rs.CopyTo($ms); $lastArt=[Convert]::ToBase64String($ms.ToArray()) } } }catch{}
     }
-    $art=''; if($key -ne $emitKey){$art=$lastArt;$emitKey=$key}
-    $pos=0;$dur=0; try{$tl=$s.GetTimelineProperties();$pos=[math]::Round($tl.Position.TotalSeconds,1);$dur=[math]::Round($tl.EndTime.TotalSeconds-$tl.StartTime.TotalSeconds,1)}catch{}
-    $o=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art;pos=$pos;dur=$dur;shuf=[bool]$s.GetPlaybackInfo().IsShuffleActive;rep=[int]$s.GetPlaybackInfo().AutoRepeatMode}|ConvertTo-Json -Compress
-  } else { $o='{"status":"none"}' }
-  if($o -ne $last){Write-Output $o;$last=$o}
+    if($lastArt -and -not $artSent){ $art=$lastArt; $artSent=$true }
+    $pos=0;$dur=0;$posx=0; try{$tl=$s.GetTimelineProperties();$pos=[math]::Round($tl.Position.TotalSeconds,1);$dur=[math]::Round($tl.EndTime.TotalSeconds-$tl.StartTime.TotalSeconds,1);$posx=$pos; if($st -eq 'Playing'){ $age=([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalSeconds; if($age -gt 0 -and $age -lt 900){ $posx=[math]::Round([math]::Min([math]::Max($dur,$pos),$pos+$age),1) } }}catch{}
+    $h=@{title=[string]$p.Title;artist=[string]$p.Artist;status=$st;app=[string]$s.SourceAppUserModelId;art=$art;pos=$pos;dur=$dur;shuf=[bool]$s.GetPlaybackInfo().IsShuffleActive;rep=[int]$s.GetPlaybackInfo().AutoRepeatMode}
+    $cmp=$h|ConvertTo-Json -Compress; $h.pos=$posx; $o=$h|ConvertTo-Json -Compress
+  } else { $o='{"status":"none"}'; $cmp=$o }
+  if($cmp -ne $last){Write-Output $o;$last=$cmp}
   Start-Sleep -Milliseconds 400
 }`;
 class Media {
