@@ -366,6 +366,8 @@ function popNow(icon, text, val, ms) {
   isl.classList.remove('sneak'); isl.classList.add('pop'); layout(); clearTimeout(popT); popT = setTimeout(() => { isl.classList.remove('pop'); layout(); }, ms || 2800);
 }
 window.__pop = popNow;
+const BTI = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>';
+window.notch.on('pop', (d) => popNow(BTI, d.text, d.val, 3500));
 const BOLTI = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#4cd964" d="M13 2L4.5 13.5H11L10 22l9-12h-6.5z"/></svg>', LOWI = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#ff453a" d="M3 8h15a1 1 0 011 1v1.5h1.5v3H19V15a1 1 0 01-1 1H3a1 1 0 01-1-1V9a1 1 0 011-1zm1.5 2v4h4v-4z"/></svg>';
 if (navigator.getBattery) navigator.getBattery().then((b) => { let first = true, low = false;
   b.addEventListener('chargingchange', () => { popNow(b.charging ? BOLTI : LOWI, b.charging ? 'Lader' : 'Strøm koblet fra', Math.round(b.level * 100) + '%'); });

@@ -93,7 +93,7 @@ function createWindow() {
   top();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.once('did-finish-load', () => pushCfg());
-  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); top(); pushCfg(); });
+  win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); startBt(); top(); pushCfg(); });
   // never hide on focus loss unless the user asks for it
   win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
@@ -181,6 +181,11 @@ async function startPortal() {
   return portalSrv;
 }
 const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Skriv «portal» for å sende fra iPhone.';
+let btSet = null, btOn = false;
+function startBt() { if (btOn || TEST || process.platform !== 'win32') return; btOn = true;
+  const ps = "Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -and $_.InstanceId -like 'BTHENUM*' -or $_.InstanceId -like 'BTHLE*' } | ForEach-Object { $_.FriendlyName }";
+  const poll = () => { try { require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { timeout: 12000, windowsHide: true }, (e, out) => { if (e) return; const cur = new Set(String(out).split(/\r?\n/).map(x => x.trim()).filter(x => x && !/^(Bluetooth|Generic|Microsoft|Standard|Service|Device|Avrcp|A2DP|Hands)/i.test(x) && !/Transport|Enumerator|Protocol|Gatt/i.test(x))); if (btSet) for (const n of cur) if (!btSet.has(n) && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'bt', text: n, val: 'Tilkoblet' }); btSet = cur; }); } catch {} };
+  poll(); setInterval(poll, 10000); }
 function whatsNew() { try { if (cfg.seenVer === app.getVersion()) return; const first = !cfg.seenVer; cfg.seenVer = app.getVersion(); saveCfg(); if (win && !win.isDestroyed()) setTimeout(() => { setOpen(true); win.webContents.send('toast', { title: (first ? 'Velkommen til Notch' : 'Nytt i Notch ' + app.getVersion()), body: NEWS, ms: 14000 }); }, 4000); } catch {} }
 let cornerWins = [];
 function applyCorners() {
