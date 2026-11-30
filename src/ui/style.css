@@ -415,3 +415,8 @@ img{-webkit-user-drag:none}
 button{-webkit-tap-highlight-color:transparent;outline:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 *{-webkit-font-smoothing:antialiased}
+
+/* v0.44 tray drop zone (NotchNook-style) */
+#tritems{border:1.5px dashed rgba(255,255,255,.22);border-radius:16px;padding:8px;transition:border-color .2s,background .2s}
+#tritems.drag,#nook .tray.drag #tritems{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.05)}
+.ti{background:transparent}.ti:hover{background:rgba(255,255,255,.1)}
