@@ -180,7 +180,7 @@ async function startPortal() {
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
 }
-const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Skriv «portal» for å sende fra iPhone.';
+const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: volum-HUD, Bluetooth-pop, Timere og Speil i Nook, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
 let volW = null;
 function startVol() { if (volW || TEST) return; volW = require('./volume').start((r, first) => { if (!first && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'vol', vol: r.vol, mute: r.mute }); }, log); }
 let btSet = null, btOn = false;
@@ -322,6 +322,7 @@ async function handle(text) {
   if (text === '/hjelp' || text === '/help' || /^(hjelp|hva kan du( gjøre)?|hva kan notch( gjøre)?|kommandoer)[?!. ]*$/i.test(text)) return { ok: true, text: HELP };
   const tl = text.toLowerCase().replace(/[.!?]+$/, '');
   lastInputAt = Date.now();
+  if (/^(kom i gang|veiledning|guide|introduksjon|onboarding|vis meg rundt)$/.test(tl)) return { ok: true, text: 'Kom i gang: 1) Venstre Ctrl åpner skrivefeltet. 2) Skriv "spill av", "timer 10 min" eller et spørsmål, så svarer jeg med stemme. 3) Hold musa over øya for musikkontroll, klikk den for Nook (Tray, Apper, Timere, Speil). 4) "fullskjerm" viser musikk og tekst i stor visning. 5) "portal" sender filer fra iPhone. 6) "hjelp" viser alt jeg kan.' };
   { const hc = require('./hello').parseCmd(tl); if (hc) { if (hc === 'på') { if (!(await require('./hello').available())) return { ok: true, text: 'Windows Hello er ikke satt opp på denne PC-en (Innstillinger > Kontoer > Påloggingsalternativer).' }; cfg.hello = true; helloAt = Date.now(); saveCfg(); return { ok: true, text: 'Hello-lås er på. Notch ber om Windows Hello (PIN/ansikt/fingeravtrykk) før kommandoer, og husker det i 10 minutter.' }; } cfg.hello = false; saveCfg(); return { ok: true, text: 'Hello-lås er av.' }; } }
   if (cfg.hello && Date.now() - helloAt > 600000) { if (!(await require('./hello').verify())) return { ok: true, text: 'Låst. Bekreft med Windows Hello for å bruke Notch.' }; helloAt = Date.now(); }
   if (pendingCtl) { const p = pendingCtl; if (/^(ja|jepp|yes|ok|utfør)$/.test(tl) && Date.now() < p.until && cfg.control) { pendingCtl = null; runControl(p.steps); return { ok: true, text: 'Utfører. (Nødstopp: Ctrl+Alt+X)' }; } if (/^(nei|nope|avbryt|stopp)$/.test(tl)) { pendingCtl = null; return { ok: true, text: 'Avbrutt.' }; } if (Date.now() >= p.until) pendingCtl = null; }
