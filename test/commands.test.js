@@ -49,7 +49,20 @@ const cases = [
   ['hva er klokka i new york', { type: 'timein', zone: 'America/New_York' }],
   ['hva spilles', { type: 'nowplaying' }],
   ['hvilken sang er dette', { type: 'nowplaying' }],
+  ['velg mellom pizza og taco', { type: 'pick', options: ['pizza', 'taco'] }],
+  ['velg pizza, taco eller burger', { type: 'pick', options: ['pizza', 'taco', 'burger'] }],
+  ['tilfeldig tall', { type: 'rand', min: 1, max: 100 }],
+  ['tilfeldig tall mellom 5 og 10', { type: 'rand', min: 5, max: 10 }],
 ];
+test('pick chooses one of the options', async () => {
+  const P = mockP(), st = { timers: [] };
+  const r = await execute(parse('velg pizza, taco eller burger'), P, st);
+  assert.ok(['pizza', 'taco', 'burger'].includes(r.card.big));
+});
+test('rand stays in range', async () => {
+  const P = mockP(), st = { timers: [] };
+  for (let i = 0; i < 20; i++) { const r = await execute(parse('tilfeldig tall mellom 5 og 10'), P, st); const v = +r.card.big; assert.ok(v >= 5 && v <= 10); }
+});
 test('coin/dice shapes', async () => {
   const P = mockP(), st = { timers: [] };
   const c = await execute(parse('kast mynt'), P, st); assert.match(c.text, /Krone|Mynt/);

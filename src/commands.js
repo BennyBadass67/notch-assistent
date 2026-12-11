@@ -152,6 +152,13 @@ function parse(input, now) {
 
   { const cd = parseCountdown(t, now); if (cd) return cd; }
 
+  // --- pick for me / random number ---
+  if ((m = t.match(/^velg(?: for meg)?(?: mellom)?\s+(.+)$/))) {
+    const parts = m[1].split(/,|\s+eller\s+|\s+og\s+/).map(s => s.trim()).filter(Boolean);
+    if (parts.length >= 2) return { type: 'pick', options: parts.slice(0, 8) };
+  }
+  if ((m = t.match(/^(?:tilfeldig tall|random tall|gi meg et tall)(?: mellom (\d+) og (\d+))?$/))) { const a = m[1] != null ? +m[1] : 1, b = m[2] != null ? +m[2] : 100; if (a < b && b - a <= 1e9) return { type: 'rand', min: a, max: b }; }
+
   // --- coin / dice ---
   if (/^(?:kast|trill)(?: en)? mynt$/.test(t) || /^mynt eller krone$/.test(t)) return { type: 'coin' };
   if ((m = t.match(/^(?:kast|trill)?\s*(?:en|ett|to|tre|fire|fem|seks)?\s*terning(?:er)?$/)) && /terning/.test(t)) { const nw = { en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6 }; const w = (t.match(/\b(en|ett|to|tre|fire|fem|seks)\b/) || [])[1]; return { type: 'dice', n: w ? nw[w] : 1 }; }
@@ -267,6 +274,8 @@ async function execute(intent, P, state) {
       const r = await P.brightSet(v);
       return r == null ? fail : { ok: true, text: `Lysstyrke satt til ${r}%.`, card: { kind: 'bright', value: r } };
     }
+    case 'pick': { const w = intent.options[Math.floor(Math.random() * intent.options.length)]; return { ok: true, text: `Jeg velger ${w}!`, card: { kind: 'big', big: w, small: 'valgt for deg' } }; }
+    case 'rand': { const v = intent.min + Math.floor(Math.random() * (intent.max - intent.min + 1)); return { ok: true, text: `Tallet er ${v}.`, card: { kind: 'big', big: String(v), small: `tilfeldig tall ${intent.min}–${intent.max}` } }; }
     case 'coin': { const s = Math.random() < .5; return { ok: true, text: s ? 'Krone!' : 'Mynt!', card: { kind: 'big', big: s ? 'Krone' : 'Mynt', small: 'Myntkast' } }; }
     case 'dice': {
       const n = Math.max(1, Math.min(6, intent.n || 1));
