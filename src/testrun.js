@@ -1,6 +1,6 @@
 // Visual/geometry test: run with NOTCH_TEST=1 under xvfb. Not shipped behaviour.
 const fs = require('fs'); const ART = (() => { try { return fs.readFileSync('/tmp/cover.b64', 'utf8'); } catch { return ''; } })();
-exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, getOpen, screen, openSettings }) => {
+exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, handle, getOpen, screen, openSettings }) => {
   const out = process.env.NOTCH_OUT || '/tmp/notch-shots'; fs.mkdirSync(out, { recursive: true });
   const shot = async (n) => { const img = await win.webContents.capturePage(); fs.writeFileSync(`${out}/${n}.png`, img.toPNG()); return win.getBounds(); };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -9,6 +9,18 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'trayids') {
+      await sleep(650);
+      const js = t => win.webContents.executeJavaScript(t);
+      trayPush({kind:'file',name:'notat.txt',v:'/tmp/notat.txt'});
+      await js(`wideSet(true); document.querySelector('[data-t=tray]').click(); window.removeOriginal = document.querySelector('.tx');`);
+      trayPush({kind:'file',name:'plan.pdf',v:'/tmp/plan.pdf'});
+      await sleep(100);
+      await js(`window.removeOriginal.click();`); await sleep(250);
+      if (!await js(`trayList.length === 1 && trayList[0].name === 'plan.pdf' && document.querySelector('.tx').tagName === 'BUTTON'`)) throw new Error('Removal targeted the wrong item');
+      await js("wideSet(true); document.querySelector('[data-t=tray]').click();"); await sleep(350); await shot('tray-button');
+      console.log('TRAY ID QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'seekunknown') {
       await sleep(650);
       const js = t => win.webContents.executeJavaScript(t);

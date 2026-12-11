@@ -644,10 +644,24 @@ setInterval(() => { if (mediaNow.status === 'Playing' && !viz) vizStart(); }, 50
 let trayList = [];
 const extOf = (n) => ((n.split('.').pop() || '').slice(0, 4)).toUpperCase();
 function drawTray() {
-  const b = $('tritems'); if (!b) return;
-  b.innerHTML = trayList.length ? trayList.slice(0, 8).map((it, i) => '<div class="ti" draggable="' + (it.kind === 'file') + '" data-i="' + i + '"><span class="tk">' + (it.kind === 'file' ? esc(extOf(it.name)) : 'Aa') + '</span><span class="tn">' + esc(it.name) + '</span><i class="tx" data-x="' + i + '">×</i></div>').join('') : '<div class="none">Tomt. Legg til en fil, eller send fra iPhone med Portal.</div>';
-  b.querySelectorAll('.ti').forEach((e) => { const i = +e.dataset.i; e.addEventListener('dragstart', (ev) => { ev.preventDefault(); window.notch.trayDrag(i); }); e.addEventListener('click', (ev) => { ev.stopPropagation(); const it = trayList[i]; if (!it) return; if (it.kind === 'file') window.notch.openFile(it.v); else { window.notch.trayCopy(i); e.classList.add('ok'); setTimeout(() => e.classList.remove('ok'), 700); } }); });
-  b.querySelectorAll('.tx').forEach((e) => e.addEventListener('click', (ev) => { ev.stopPropagation(); window.notch.trayRemove(+e.dataset.x); }));
+  const box = $('tritems'); box.replaceChildren();
+  if (!trayList.length) { box.appendChild(el('<div class="none">Tomt. Legg til en fil, eller send fra iPhone med Portal.</div>')); return; }
+  for (const item of trayList.slice(0, 8)) {
+    const tile = el('<div class="ti"><button class="tray-item" type="button"><span class="tk"></span><span class="tn"></span></button><button class="tx" type="button">×</button></div>');
+    const isFile = item.kind === 'file'; tile.draggable = isFile;
+    tile.querySelector('.tk').textContent = isFile ? extOf(item.name) : 'Aa';
+    tile.querySelector('.tn').textContent = item.name;
+    const action = tile.querySelector('.tray-item'); action.setAttribute('aria-label', (isFile ? 'Åpne ' : 'Kopier ') + item.name);
+    action.onclick = (event) => {
+      event.stopPropagation();
+      if (isFile) window.notch.openFile(item.v);
+      else { window.notch.trayCopy(item.id); tile.classList.add('ok'); setTimeout(() => tile.classList.remove('ok'), 700); }
+    };
+    tile.ondragstart = (event) => { event.preventDefault(); if (isFile) window.notch.trayDrag(item.id); };
+    const remove = tile.querySelector('.tx'); remove.setAttribute('aria-label', 'Fjern ' + item.name + ' fra Tray');
+    remove.onclick = (event) => { event.stopPropagation(); window.notch.trayRemove(item.id); };
+    box.appendChild(tile);
+  }
 }
 window.notch.on('tray', (l) => { trayList = l; drawTray(); });
 window.notch.trayList().then((l) => { trayList = l; drawTray(); });

@@ -166,7 +166,8 @@ function describe(s) {
 }
 const { Media } = require('./media'); let media = null, lastMedia = { status: 'none' }, lastArtK = { k: '', art: '' };
 const trayItems = [];
-function trayPush(it) { trayItems.unshift(Object.assign({ ts: Date.now() }, it)); trayItems.splice(30); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); }
+let nextTrayId = 1;
+function trayPush(it) { trayItems.unshift({ ...it, ts: Date.now(), id: nextTrayId++ }); trayItems.splice(30); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); }
 let portalSrv = null, pairWin = null;
 async function showPair() {
   const r = await startPortal(); if (!r) return null;
@@ -506,9 +507,14 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('notes:set', (_e, t) => require('./notes').set(t));
   ipcMain.handle('tray:list', () => trayItems);
   ipcMain.handle('tray:add', async () => { const { dialog } = require('electron'); const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] }); if (!r.canceled) for (const f of r.filePaths) trayPush({ kind: 'file', v: f, name: path.basename(f) }); return trayItems; });
-  ipcMain.on('tray:remove', (_e, i) => { trayItems.splice(+i, 1); if (win && !win.isDestroyed()) win.webContents.send('tray', trayItems); });
-  ipcMain.on('tray:copy', (_e, i) => { const it = trayItems[+i]; if (it && it.kind === 'text') clipboard.writeText(it.v); });
-  ipcMain.on('tray:drag', async (e, i) => { const it = trayItems[+i]; if (!it || it.kind !== 'file' || !fs.existsSync(it.v)) return; try { const icon = await app.getFileIcon(it.v); e.sender.startDrag({ file: it.v, icon }); } catch {} });
+  ipcMain.on('tray:remove', (e, id) => {
+    if (e.sender !== win.webContents || !Number.isSafeInteger(id)) return;
+    const i = trayItems.findIndex(item => item.id === id);
+    if (i < 0) return;
+    trayItems.splice(i, 1); win.webContents.send('tray', trayItems);
+  });
+  ipcMain.on('tray:copy', (e, id) => { if (e.sender !== win.webContents) return; const it = trayItems.find(item => item.id === id); if (it && it.kind === 'text') clipboard.writeText(it.v); });
+  ipcMain.on('tray:drag', async (e, id) => { if (e.sender !== win.webContents) return; const it = trayItems.find(item => item.id === id); if (!it || it.kind !== 'file' || !fs.existsSync(it.v)) return; try { const icon = await app.getFileIcon(it.v); e.sender.startDrag({ file: it.v, icon }); } catch {} });
   ipcMain.on('full:open', () => openFull()); ipcMain.on('full:close', () => { try { fullWin && fullWin.close(); } catch {} });
   ipcMain.on('media:cmd', (_e, c) => media && media.cmd(c));
   startMedia();
@@ -546,7 +552,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png')));
     tray.setToolTip('Notch'); tray.setContextMenu(buildMenu()); tray.on('click', () => setOpen(true));
     if (!ok) log('key hook failed, Ctrl+Space only');
-  } else require('./testrun').run({ showPortal, openFull, getFull: () => fullWin, win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
+  } else require('./testrun').run({ trayPush, showPortal, openFull, getFull: () => fullWin, win, place, setOpen, handle, getOpen: () => open, screen, openSettings: () => { openSettings(); return settingsWin; } });
 });
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
 app.on('before-quit', () => { quitting = true; try { require('./zorder').stop(); } catch {} });

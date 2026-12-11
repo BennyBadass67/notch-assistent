@@ -517,3 +517,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 #island #music .mc button:disabled{opacity:.32;cursor:default;transform:none}
 #island #pbar[aria-disabled=true]{opacity:.4}
+
+#tritems .ti{padding:0}
+#tritems .tray-item{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 4px 7px;border-radius:12px}
+#tritems .tx{border:0;border-radius:6px;background:rgba(255,255,255,.08);width:18px;height:18px;opacity:.85;cursor:pointer;color:rgba(255,255,255,.8)}
+#tritems button:focus-visible{outline:2px solid var(--c1);outline-offset:1px}
