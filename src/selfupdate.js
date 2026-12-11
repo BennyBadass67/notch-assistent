@@ -40,7 +40,10 @@ if (-not (Get-Process -Name Notch -ErrorAction SilentlyContinue)) { L 'Notch not
 `;
 function runHelper(installer, pid, app, logf) {
   const f = path.join(os.tmpdir(), 'notch-update.ps1'); fs.writeFileSync(f, '\ufeff' + HELPER, 'utf8');
-  const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true }); c.unref();
+  return new Promise((res, rej) => {
+    const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
+    c.once('error', rej); c.once('spawn', () => { c.unref(); res(); });
+  });
 }
 function runInstaller(file) { const c = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }); c.unref(); }
 // Visible install: normal installer window (per-user, no admin). Resolves when the process has really started.

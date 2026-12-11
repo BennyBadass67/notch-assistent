@@ -9,6 +9,18 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'upd') {
+      await sleep(600); setOpen(true); await sleep(300);
+      for (const [phase, extra, buttons] of [['ready', {}, true], ['checking', {}, false], ['download', { pct: 62 }, false], ['install', {}, false], ['error', { msg: 'nedlasting' }, true], ['current', { to: null }, false]]) {
+        const payload = { phase, from: '0.61.0', to: '0.62.0', ...extra };
+        win.webContents.send('upd', payload);
+        await sleep(700);
+        const actual = await win.webContents.executeJavaScript("({ text: document.querySelector('.umsg')?.textContent, visible: !!document.querySelector('.ubtn') && getComputedStyle(document.querySelector('.ubtn')).display !== 'none' })");
+        if (!actual.text || actual.visible !== buttons) throw new Error('Unexpected update card: ' + phase + ' ' + JSON.stringify(actual));
+        console.log('UPDATE CARD', phase, actual.text); await shot('upd-' + phase);
+      }
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'mini') { await sleep(800); await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:48,dur:209,shuf:true,rep:0}); miniSet(true);" + (process.env.NOTCH_BG ? "document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';" : '')); await sleep(1400); await shot('t-mini'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'sneak') { await sleep(800); await win.webContents.executeJavaScript("window.__setMedia({title:'Old Song',artist:'X',status:'Playing',pos:1,dur:100}); "); await sleep(4200); await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:1,dur:209});"); await sleep(1000); await shot('v-sneak'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'tray') { await sleep(800); await win.webContents.executeJavaScript("window.__setMedia({title:'Blinding Lights',artist:'The Weeknd',status:'Playing',art:'"+ART+"',pos:48,dur:209}); window.__setTray([{kind:'file',name:'IMG_4021.jpg'},{kind:'file',name:'rapport.pdf'},{kind:'text',name:'https://example.com/lenke'},{kind:'file',name:'video.mov'}]); wideSet(true); document.querySelector('#nook .tab[data-t=tray]').click();"); await sleep(1500); await shot('w-tray'); require('electron').app.exit(0); return; }

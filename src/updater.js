@@ -13,7 +13,7 @@ class Updater extends EventEmitter {
     this.u = autoUpdater; this.version = currentVersion; this.beforeInstall = beforeInstall || (() => {});
     this.log = log || (() => {}); this.isPackaged = isPackaged; this.intervalMs = intervalMs;
     this.state = 'idle'; // idle | checking | downloading | ready | error | uptodate
-    this.info = null; this.progress = 0; this.error = null; this.timer = null; this.installing = false;
+    this.info = null; this.progress = 0; this.error = null; this.timer = null; this.initial = null; this.installing = false;
     const u = this.u;
     u.autoDownload = true; u.autoInstallOnAppQuit = true; u.allowPrerelease = false; u.allowDowngrade = false;
     u.on('checking-for-update', () => this._set('checking'));
@@ -36,10 +36,11 @@ class Updater extends EventEmitter {
   }
   start() { // auto: check shortly after launch and then periodically
     if (this.timer) return;
-    setTimeout(() => this.check(), 15000);
+    this.initial = setTimeout(() => { this.initial = null; this.check(); }, 15000);
+    if (this.initial.unref) this.initial.unref();
     this.timer = setInterval(() => this.check(), this.intervalMs); if (this.timer.unref) this.timer.unref();
   }
-  stop() { clearInterval(this.timer); this.timer = null; }
+  stop() { clearInterval(this.timer); clearTimeout(this.initial); this.timer = this.initial = null; }
 
   installNow() {
     if (this.state !== 'ready') return false;

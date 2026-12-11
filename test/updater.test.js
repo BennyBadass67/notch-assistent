@@ -16,3 +16,18 @@ test('no double check while downloading', async () => { const { f, u } = mk(); a
 test('error is reported and app stays usable', async () => { const { f, u } = mk(); f.checkForUpdates = async () => { throw new Error('net down'); }; await u.check(); assert.strictEqual(u.state, 'error'); assert.match(u.error, /net down/); f.checkForUpdates = async () => f.emit('checking-for-update'); await u.check(); assert.strictEqual(u.state, 'checking'); });
 test('dev mode refuses politely', async () => { const { u } = mk({ isPackaged: false }); const s = await u.check(); assert.strictEqual(s.state, 'error'); });
 test('quitAndInstall failure resets', async () => { const { f, u } = mk(); f.quitAndInstall = () => { throw new Error('boom'); }; await u.check(); f.emit('update-available', { version: '9' }); f.emit('update-downloaded', { version: '9' }); u.installNow(); await new Promise(r => setTimeout(r, 400)); assert.strictEqual(u.state, 'error'); assert.strictEqual(u.installing, false); });
+
+test('stop cancels both scheduled update checks', () => {
+  const { u } = mk();
+  u.start();
+  const { initial, timer } = u;
+  assert.ok(initial && timer);
+  u.stop();
+  assert.strictEqual(u.initial, null);
+  assert.strictEqual(u.timer, null);
+  u.start();
+  try {
+    assert.notStrictEqual(u.initial, initial);
+    assert.notStrictEqual(u.timer, timer);
+  } finally { u.stop(); }
+});

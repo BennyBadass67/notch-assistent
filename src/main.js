@@ -205,7 +205,7 @@ function startBt() { if (btOn || TEST || process.platform !== 'win32') return; b
   const ps = "Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -and $_.InstanceId -like 'BTHENUM*' -or $_.InstanceId -like 'BTHLE*' } | ForEach-Object { $b=$null; try { $p=Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2' -ErrorAction Stop; if($null -ne $p.Data){$b=[int]$p.Data} } catch {}; if($null -ne $b){ \"$($_.FriendlyName)|$b\" } else { $_.FriendlyName } }";
   const poll = () => { try { require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { timeout: 12000, windowsHide: true }, (e, out) => { if (e) return; const cur = new Map(); for (const l of String(out).split(/\r?\n/)) { const t = l.trim(); if (!t || /^(Bluetooth|Generic|Microsoft|Standard|Service|Device|Avrcp|A2DP|Hands)/i.test(t) || /Transport|Enumerator|Protocol|Gatt/i.test(t)) continue; const m = t.match(/^(.*)\|(\d{1,3})$/); if (m) cur.set(m[1].trim(), Math.min(100, +m[2])); else cur.set(t, null); } if (btSet) for (const [n, b] of cur) if (!btSet.has(n) && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'bt', text: n, val: b != null ? b + '%' : 'Tilkoblet', battery: b }); btSet = cur; }); } catch {} };
   poll(); setInterval(poll, 10000); }
-function whatsNew() { try { if (cfg.seenVer === app.getVersion()) return; const first = !cfg.seenVer; cfg.seenVer = app.getVersion(); saveCfg(); if (win && !win.isDestroyed()) setTimeout(() => { setOpen(true); win.webContents.send('toast', { title: (first ? 'Velkommen til Notch' : 'Nytt i Notch ' + app.getVersion()), body: first ? 'Venstre Ctrl åpner skrivefeltet. Hold musa over øya når musikk spiller. Skriv «kom i gang» for en rask guide.' : NEWS, ms: 14000, hello: first }); }, 4000); } catch {} }
+function whatsNew() { try { if (cfg.seenVer === app.getVersion()) return; const first = !cfg.seenVer; cfg.seenVer = app.getVersion(); saveCfg(); if (win && !win.isDestroyed()) setTimeout(() => { if (TEST) return; setOpen(true); win.webContents.send('toast', { title: (first ? 'Velkommen til Notch' : 'Nytt i Notch ' + app.getVersion()), body: first ? 'Venstre Ctrl åpner skrivefeltet. Hold musa over øya når musikk spiller. Skriv «kom i gang» for en rask guide.' : NEWS, ms: 14000, hello: first }); }, 4000); } catch {} }
 let cornerWins = [];
 function applyCorners() {
   cornerWins.forEach((w) => { try { w.destroy(); } catch {} }); cornerWins = [];
@@ -290,9 +290,14 @@ P.control = async (intent) => {
 const selfup = require('./selfupdate'); let fallbackBusy = false;
 let updSteps = [];
 function ustep(s) { const l = new Date().toISOString().slice(11, 19) + ' ' + s; updSteps.push(l); log('update:', s); try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), l + '\n'); } catch {} }
-let updAvail = null;
-function updSend(o) { try { win.webContents.send('upd', Object.assign({ from: app.getVersion() }, o)); } catch {} }
-async function checkAvail() { try { if (!app.isPackaged || TEST) return; const y = await selfup.latest(); if (selfup.newer(y.version, app.getVersion())) { if (updAvail !== y.version) log('update available', y.version); updAvail = y.version; updSend({ phase: 'available', to: y.version }); } else updAvail = null; } catch (e) { log('checkAvail', e.message); } }
+let updAvail = null, updActive = null;
+function updSend(o) {
+  const v = Object.assign({ from: app.getVersion() }, o);
+  if (['checking', 'download', 'install'].includes(v.phase)) updActive = v;
+  else if (['error', 'current', 'none'].includes(v.phase)) updActive = null;
+  try { win.webContents.send('upd', v); } catch {}
+}
+async function checkAvail() { try { if (!app.isPackaged || TEST || fallbackBusy) return; const y = await selfup.latest(); if (fallbackBusy) return; if (selfup.newer(y.version, app.getVersion())) { if (updAvail !== y.version) log('update available', y.version); updAvail = y.version; updSend({ phase: 'available', to: y.version }); } else updAvail = null; } catch (e) { log('checkAvail', e.message); } }
 function utoast(title, body, ms) { try { win.webContents.send('toast', { title, body, ms }); } catch {} }
 function killChildren() {
   try { require('./zorder').stop(); } catch {}
@@ -300,39 +305,44 @@ function killChildren() {
   if (process.platform === 'win32') { try { require('child_process').execSync('taskkill /F /T /FI "IMAGENAME eq Notch.exe" /FI "PID ne ' + process.pid + '"', { stdio: 'ignore', timeout: 5000 }); } catch {} try { require('child_process').execSync('wmic process where "CommandLine like \'%notch-media.ps1%\'" call terminate', { stdio: 'ignore', timeout: 5000 }); } catch {} }
 }
 function copyUpdateLog() { const t = updSteps.join('\n') + '\n--- log.txt/update.log ---\n' + ['log.txt', 'update.log'].map(n => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-30).join('\n'); } catch { return ''; } }).join('\n'); clipboard.writeText(t); return t.length; }
-function ufail(step, e) { updSend({ phase: 'error', to: updAvail, msg: step }); fallbackBusy = false; quitting = false; const msg = `Feilet på steget «${step}»: ${(e && e.message) || e}`; ustep(msg); copyUpdateLog(); utoast('Oppdatering feilet', msg + ' Feillogg er kopiert (lim inn og send til Benjamin/utvikler). Du kan også laste ned Notch-Setup manuelt fra github.com/BennyBadass67/notch-assistent/releases/latest', 20000); return { ok: false, text: msg + ' (feillogg kopiert)' }; }
+function ufail(step, e) {
+  fallbackBusy = false; quitting = false;
+  updater.u.autoInstallOnAppQuit = true;
+  const msg = `Feilet på steget «${step}»: ${(e && e.message) || e}`;
+  ustep(msg);
+  updSend({ phase: 'error', to: updAvail, msg: step });
+  return { ok: false, text: msg + '. Skriv «kopier feillogg» for å hente loggen.' };
+}
 async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
+  if (!app.isPackaged || TEST) return { ok: false, text: 'Oppdatering virker bare i den installerte appen.' };
+  fallbackBusy = true;
+  updater.u.autoInstallOnAppQuit = false; // Avoid racing the silent installer with the background update on quit.
+  clearTimeout(autoTimer); autoTimer = null;
+  updSend({ phase: 'checking', to: updAvail });
   updSteps = []; ustep('start, nåværende v' + app.getVersion());
   let y; try { y = await selfup.latest(); ustep('latest.yml: v' + y.version); } catch (e) { return ufail('sjekk siste versjon', e); }
-  if (!selfup.newer(y.version, app.getVersion())) return { ok: true, text: `Du har siste versjon (v${app.getVersion()}).` };
-  fallbackBusy = true;
+  if (!selfup.newer(y.version, app.getVersion())) {
+    fallbackBusy = false; updater.u.autoInstallOnAppQuit = true; updAvail = null; updSend({ phase: 'current' });
+    return { ok: true, text: `Du har siste versjon (v${app.getVersion()}).` };
+  }
+  updAvail = y.version;
   (async () => {
     let f;
     try { updSend({ phase: 'download', to: y.version, pct: 0 }); let lp = -1; f = await selfup.download(y, selfup.BASE, (p) => { if (p !== lp) { lp = p; updSend({ phase: 'download', to: y.version, pct: p }); } }, fetch, app.getPath('downloads')); ustep('lastet ned: ' + f); } catch (e) { ufail('nedlasting', e); return; }
     try {
       updSend({ phase: 'install', to: y.version, pct: 100 });
       await new Promise(r => setTimeout(r, 1500));
-      quitting = true; killChildren(); ustep('barneprosesser stoppet');
-      selfup.runHelper(f, process.pid, process.execPath, path.join(app.getPath('userData'), 'update.log')); ustep('stille installasjon startet (skjult hjelper, starter Notch på nytt)');
+      await selfup.runHelper(f, process.pid, process.execPath, path.join(app.getPath('userData'), 'update.log'));
+      quitting = true; killChildren(); ustep('barneprosesser stoppet, skjult installasjon startet');
       setTimeout(() => app.exit(0), 2500);
     } catch (e) { ufail('start installer', e); }
   })();
   return { ok: true, text: `Fant v${y.version}. Laster ned og installerer stille, Notch starter på nytt av seg selv…` };
 }
 async function doUpdate() {
-  if (updater.state === 'ready') { updater.installNow(); setTimeout(() => { if (!fallbackBusy) fallbackUpdate(); }, 25000); return { ok: true, text: `Installerer v${updater.info.version} og starter på nytt om et øyeblikk…` }; }
-  const s = await updater.check({ manual: true });
-  if (s.state === 'error') { log('electron-updater feilet, bruker reserve:', s.error); return fallbackUpdate(); }
-  if (s.state === 'downloading' || s.state === 'checking') {
-    await new Promise(r => { const t = setTimeout(r, 8000); const f = () => { if (updater.state !== 'checking') { clearTimeout(t); updater.off('state', f); r(); } }; updater.on('state', f); });
-  }
-  const n = updater.snapshot();
-  if (n.state === 'uptodate') return fallbackUpdate(); // double-check against latest.yml directly
-  if (n.state === 'downloading') return { ok: true, text: `Fant v${n.next}, laster ned (${n.progress}%). Skriv «oppdater» igjen for å installere når den er klar.` };
-  if (n.state === 'ready') { updater.installNow(); setTimeout(() => { if (!fallbackBusy) fallbackUpdate(); }, 25000); return { ok: true, text: `Installerer v${n.next} og starter på nytt…` }; }
-  if (n.state === 'error') return fallbackUpdate();
-  return { ok: n.state !== 'error', text: describe(n) };
+  const result = await fallbackUpdate();
+  return { ...result, updating: Boolean(updActive) };
 }
 
 let helloAt = 0;
@@ -429,7 +439,7 @@ function buildMenu() {
   return Menu.buildFromTemplate([
     { label: 'Åpne', click: () => setOpen(true) },
     { label: 'Innstillinger…', click: openSettings },
-    { label: 'Se etter oppdateringer', click: async () => { setOpen(true); const r = await doUpdate(); win.webContents.send('toast', { title: 'Oppdatering', body: r.text }); } },
+    { label: 'Se etter oppdateringer', click: async () => { setOpen(true); const r = await doUpdate(); if (!r.updating && r.ok) utoast('Oppdatering', r.text); } },
     { label: 'Versjon ' + app.getVersion(), enabled: false },
     { type: 'separator' }, { label: 'Avslutt', click: () => app.quit() }]);
 }
@@ -445,12 +455,12 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media'));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media');
   createWindow();
-  updater = new Updater({ autoUpdater: require('electron-updater').autoUpdater, currentVersion: app.getVersion(), isPackaged: app.isPackaged && !TEST, log,
-    beforeInstall: () => { quitting = true; try { media && media.stop(); } catch {} try { hookRef && hookRef.stop(); } catch {} try { globalShortcut.unregisterAll(); } catch {} try { tray && tray.destroy(); } catch {} try { settingsWin && settingsWin.destroy(); } catch {} try { win && win.destroy(); } catch {} } });
+  updater = new Updater({ autoUpdater: require('electron-updater').autoUpdater, currentVersion: app.getVersion(), isPackaged: app.isPackaged && !TEST, log });
   updater.on('state', (s) => {
     if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('update-state', s);
     if (s.state === 'ready') {
-      if (cfg.autoInstall) { notify('Oppdatering klar', `v${s.next} installeres om 12 sek. Skriv «senere» for å vente.`); clearTimeout(autoTimer); autoTimer = setTimeout(() => fallbackUpdate(), 12000); }
+      if (fallbackBusy) return;
+      if (cfg.autoInstall && cfg.autoUpdate) { notify('Oppdatering klar', `v${s.next} installeres om 12 sek. Skriv «senere» for å vente.`); clearTimeout(autoTimer); autoTimer = setTimeout(() => { autoTimer = null; if (cfg.autoUpdate && cfg.autoInstall) fallbackUpdate(); }, 12000); }
       else notify('Oppdatering klar', `v${s.next}. Skriv «oppdater» for å installere.`);
     }
   });
@@ -458,8 +468,8 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('close', () => setOpen(false));
   ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
   ipcMain.on('open', () => { if (!open) setOpen(true); });
-  ipcMain.handle('update:avail', () => updAvail ? { to: updAvail, from: app.getVersion() } : null);
-  ipcMain.handle('update:run', async () => { const r = await fallbackUpdate(); if (r && r.ok && /siste versjon/.test(r.text || '')) { updAvail = null; updSend({ phase: 'none' }); } return r; });
+  ipcMain.handle('update:avail', () => updActive || (updAvail ? { phase: 'available', to: updAvail, from: app.getVersion() } : null));
+  ipcMain.handle('update:run', () => fallbackUpdate());
   setTimeout(checkAvail, 20000); setInterval(checkAvail, 30 * 60e3);
   ipcMain.handle('settings:eyes-test', () => { if (!win) return; cfg.look = require('./look').sanitizeLook(Object.assign({}, cfg.look, { eyes: 1 })); win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); let n = 0; const iv = setInterval(() => { if (!win || win.isDestroyed() || ++n > 75) return clearInterval(iv); const t = n / 12; win.webContents.send('pointer', { x: 350 + Math.cos(t) * 330, y: 40 + Math.abs(Math.sin(t * .8)) * 300 }); }, 40); log('eyes test, look', JSON.stringify({ eyes: cfg.look.eyes, es: cfg.look.es, ec: cfg.look.ec })); return { text: 'Øynene skal nå se rundt i tre sekunder. Ser du dem ikke i notchen? Slå på «Øyne» og trykk igjen.' }; });
   ipcMain.handle('settings:log', () => { const rd = (n) => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-40).join('\n'); } catch { return ''; } }; return rd('log.txt') + '\n--- update.log ---\n' + rd('update.log'); });

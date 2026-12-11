@@ -467,3 +467,5 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #island.theme-light{filter:invert(0);box-shadow:0 12px 24px -6px rgba(0,0,0,.28)}
 #island{contain:layout style;backface-visibility:hidden}
 #content{will-change:opacity,transform}
+
+.upd [hidden]{display:none}
