@@ -9,6 +9,20 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'nooktabs') {
+      await sleep(700);
+      const js = (script) => win.webContents.executeJavaScript(script);
+      await js(`wideSet(true); nookTabs[0].focus();
+        nookTabs[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+        if (document.activeElement !== nookTabs[1] || $('nook').dataset.tab !== 'nook') throw new Error('Arrow should move focus without selecting');
+        nookTabs[1].click();
+        if ($('nook').dataset.tab !== 'tray' || nookTabs.filter(t => t.getAttribute('aria-pressed') === 'true').length !== 1 || nookTabs[1].getAttribute('aria-pressed') !== 'true') throw new Error('Wrong active tab');
+        document.querySelector('[data-t=tim]').click();`);
+      await sleep(850); await shot('nook-tabs');
+      await js(`applyLook({theme:'light'});`); await sleep(700); await shot('nook-tabs-light');
+      console.log('NOOK QA: keyboard focus and selected view passed');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'timerstop') {
       await sleep(700);
       await handle('minn meg på lekser om 5 min'); await handle('minn meg på lekser om 10 min');

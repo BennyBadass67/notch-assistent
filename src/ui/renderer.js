@@ -63,7 +63,28 @@ function fillNook() {
   document.querySelector('#nook').classList.toggle('nomusic', !hasMusic());
 }
 setInterval(() => { if (isl.classList.contains('wide')) fillNook(); }, 3000);
-document.querySelectorAll('#nook .tab').forEach((t) => t.addEventListener('click', (e) => { e.stopPropagation(); document.querySelectorAll('#nook .tab').forEach((x) => x.classList.toggle('on', x === t)); $('nook').dataset.tab = t.dataset.t; tabHook(t.dataset.t); }));
+const nookTabs = [...document.querySelectorAll('#nook .tab')];
+function selectNookTab(tab) {
+  for (const item of nookTabs) {
+    const active = item === tab;
+    item.classList.toggle('on', active);
+    item.setAttribute('aria-pressed', String(active));
+  }
+  $('nook').dataset.tab = tab.dataset.t;
+  tabHook(tab.dataset.t);
+  layout();
+}
+for (const tab of nookTabs) {
+  tab.addEventListener('click', (e) => { e.stopPropagation(); selectNookTab(tab); });
+  tab.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (!step && !['Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const last = nookTabs.length - 1;
+    const i = e.key === 'Home' ? 0 : e.key === 'End' ? last : (nookTabs.indexOf(tab) + step + nookTabs.length) % nookTabs.length;
+    nookTabs[i].focus();
+  });
+}
 let camS = null, camRequest = null;
 function fmtT(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
 let timerListKey = null;
