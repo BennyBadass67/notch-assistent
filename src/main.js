@@ -37,10 +37,11 @@ function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.sho
 let lastTimersJson = '';
 function timersFile() { return path.join(app.getPath('userData'), 'timers.json'); }
 let timersReady = false;
-function saveTimers() { if (!timersReady || TEST) return; try { const j = JSON.stringify(state.timers.map(t => ({ label: t.label, due: t.due }))); if (j === lastTimersJson) return; lastTimersJson = j; fs.writeFileSync(timersFile() + '.tmp', j); fs.renameSync(timersFile() + '.tmp', timersFile()); } catch (e) { log('saveTimers', e.message); } }
+function saveTimers() { if (!timersReady || TEST) return; try { const j = JSON.stringify({ timers: state.timers.map(t => ({ label: t.label, due: t.due })), sw: state.stopwatch ? state.stopwatch.start : 0 }); if (j === lastTimersJson) return; lastTimersJson = j; fs.writeFileSync(timersFile() + '.tmp', j); fs.renameSync(timersFile() + '.tmp', timersFile()); } catch (e) { log('saveTimers', e.message); } }
 async function restoreTimers() {
   try {
-    const arr = JSON.parse(fs.readFileSync(timersFile(), 'utf8')); const now = Date.now(); let n = 0;
+    const doc = JSON.parse(fs.readFileSync(timersFile(), 'utf8')); const arr = Array.isArray(doc) ? doc : doc && doc.timers; const now = Date.now(); let n = 0;
+    if (doc && !Array.isArray(doc) && typeof doc.sw === 'number' && doc.sw > 0 && doc.sw < now) state.stopwatch = { start: doc.sw };
     for (const t of Array.isArray(arr) ? arr.slice(0, 50) : []) {
       if (!t || typeof t.due !== 'number') continue; const label = String(t.label || '').slice(0, 80);
       if (t.due > now) { await execute({ type: 'timer', ms: t.due - now, label: label === 'Timer' ? '' : label }, P, state); n++; }
@@ -51,7 +52,7 @@ async function restoreTimers() {
   timersReady = true; pushTimers();
 }
 setInterval(() => saveTimers(), 4000);
-function pushTimers() { saveTimers(); if (win) win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); }
+function pushTimers() { saveTimers(); if (win) { win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); win.webContents.send('sw', state.stopwatch ? state.stopwatch.start : 0); } }
 // Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
 // so injecting one harmless key (F24) first makes us "the process that received the last input", which lifts the lock.
 function grabFocus() {

@@ -209,6 +209,8 @@ window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerH
 window.notch.on('focus-input', () => { if (isOpen) { inp.focus({ preventScroll: true }); } });
 window.addEventListener('focus', () => { if (isOpen) inp.focus(); });
 window.notch.on('timers', (t) => { timers = t; refreshLive(); });
+let swStart = 0;
+window.notch.on('sw', (s) => { swStart = s || 0; refreshLive(); });
 
 // --- live activity (timer countdown in the idle notch) ---
 function fmt(ms) { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); }
@@ -282,13 +284,16 @@ setInterval(() => { if ((!isOpen && !isl.classList.contains('mini') && !isl.clas
 function refreshLive() {
   const t = timers.slice().sort((a, b) => a.due - b.due)[0];
   const mus = !t && musHold();
-  isl.classList.toggle('livemode', (!!t || mus) && !isOpen); isl.classList.toggle('musiclive', mus);
-  if (t) { $('liveL').textContent = '⏱'; $('liveR').textContent = fmt(t.due - Date.now()); }
+  const sw = !t && !mus && swStart;
+  isl.classList.toggle('livemode', (!!t || mus || sw) && !isOpen); isl.classList.toggle('musiclive', mus);
+  if (t || sw) { $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
+  if (t) { $('liveR').textContent = fmt(t.due - Date.now()); }
+  else if (sw) { $('liveR').textContent = fmt(Date.now() - swStart); }
   else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = curLine && mediaNow.status === 'Playing' ? short(curLine, 34) : short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
-  if (!mus) { $('liveM').textContent = ''; if (t && $('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
+  if (!mus) { $('liveM').textContent = ''; }
   if (!isOpen) layout(); applyHidden();
 }
-setInterval(() => { if (timers.length && !document.hidden) refreshLive(); }, 1000);
+setInterval(() => { if ((timers.length || swStart) && !document.hidden) refreshLive(); }, 1000);
 
 // --- input ---
 const DEFAULT_CHIPS = $('chips').innerHTML; let sugT = null, sugList = [];

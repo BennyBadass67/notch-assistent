@@ -37,7 +37,20 @@ const cases = [
   ['lysstyrke', { type: 'bright', op: 'get' }],
   ['skjermlys opp', { type: 'bright', op: 'up', value: 10 }],
   ['lysstyrke ned med 20', { type: 'bright', op: 'down', value: 20 }],
+  ['start stoppeklokke', { type: 'sw-start' }],
+  ['start stoppeklokken', { type: 'sw-start' }],
+  ['stopp stoppeklokken', { type: 'sw-stop' }],
+  ['stoppeklokke', { type: 'sw-status' }],
 ];
+test('stopwatch start/status/stop', async () => {
+  const P = mockP(), st = { timers: [] }; let now = 100000; P.now = () => now;
+  let r = await execute(parse('start stoppeklokke'), P, st); assert.match(r.text, /i gang/); assert.ok(st.stopwatch);
+  r = await execute(parse('start stoppeklokke'), P, st); assert.match(r.text, /allerede/);
+  now += 65000;
+  r = await execute(parse('stoppeklokke'), P, st); assert.match(r.text, /1:05/); assert.deepStrictEqual(r.card.big, '1:05');
+  r = await execute(parse('stopp stoppeklokken'), P, st); assert.match(r.text, /1:05/); assert.strictEqual(st.stopwatch, null);
+  r = await execute(parse('stopp stoppeklokken'), P, st); assert.match(r.text, /Ingen stoppeklokke/);
+});
 const NOW_CD = new Date(2025, 11, 11, 12, 0, 0);
 for (const [inp, exp] of [
   ['hvor mange dager til jul', { type: 'countdown', name: 'julaften', at: new Date(2025, 11, 24).getTime() }],

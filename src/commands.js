@@ -84,6 +84,7 @@ function parseCountdown(t, now) {
   if (!d) return null;
   return { type: 'countdown', at: d.getTime(), name };
 }
+function fmtClock(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
 // Absolute-time reminders: "minn meg på å ringe mormor kl 18:30", "i morgen kl 8 minn meg på lekser". Returns a timer intent or null.
 function parseClock(t, now = new Date()) {
   if (!/^(minn meg|påminn meg|påminnelse|vekk meg|i morgen .*minn meg|i dag .*minn meg)/.test(t)) return null;
@@ -137,6 +138,11 @@ function parse(input, now) {
     if (mm) { const d = parseDuration(mm[2]); if (d) return { type: 'timer', ms: d, label: mm[1].replace(/^å /, '') }; }
   }
   if (/^(avbryt|stopp|slett) (alle )?(timere|timeren|timer|påminnelser)$/.test(t)) return { type: 'timer-cancel' };
+  // --- stopwatch ---
+  if (/^(?:start|sett i gang)(?: en)? stoppeklokke[na]?$/.test(t)) return { type: 'sw-start' };
+  if (/^(?:stopp|avslutt|pause)(?: en)? stoppeklokke[na]?$/.test(t)) return { type: 'sw-stop' };
+  if (/^stoppeklokke[na]?$/.test(t) || /^(?:hva står|hvor mye er) stoppeklokke[na]? på$/.test(t)) return { type: 'sw-status' };
+
   // --- focus session: "fokus", "fokus 45 min", "start fokus i 20 minutter" ---
   if ((m = t.match(/^(?:start |sett |ta )?(?:en |et )?fokus(?:økt| ?økt)?(?:\s+(?:i|på|for)\s+|\s+)(.+)$/))) { const d = parseDuration(m[1]); if (d) return { type: 'timer', ms: d, label: 'Fokus' }; }
   if (/^(?:start |sett |ta )?(?:en |et )?fokus(?:økt)?$/.test(t)) return { type: 'timer', ms: 25 * 60000, label: 'Fokus' };
@@ -227,6 +233,21 @@ async function execute(intent, P, state) {
       if (!state.timers.length) return { ok: true, text: 'Ingen aktive timere.' };
       return { ok: true, text: state.timers.map(x => `• ${x.label}: ${fmtDur(Math.max(0, x.due - P.now()))} igjen`).join('\n') };
     }
+    case 'sw-start': {
+      if (state.stopwatch) return { ok: true, text: 'Stoppeklokken kjører allerede: ' + fmtClock(P.now() - state.stopwatch.start) + '.' };
+      state.stopwatch = { start: P.now() };
+      return { ok: true, text: 'Stoppeklokken er i gang.', card: { kind: 'big', big: '0:00', small: 'Stoppeklokken kjører' } };
+    }
+    case 'sw-stop': {
+      if (!state.stopwatch) return { ok: true, text: 'Ingen stoppeklokke kjører.' };
+      const el = fmtClock(P.now() - state.stopwatch.start); state.stopwatch = null;
+      return { ok: true, text: 'Stoppeklokken stoppet på ' + el + '.', card: { kind: 'big', big: el, small: 'Stoppeklokke stoppet' } };
+    }
+    case 'sw-status': {
+      if (!state.stopwatch) return { ok: true, text: 'Ingen stoppeklokke kjører.' };
+      const el = fmtClock(P.now() - state.stopwatch.start);
+      return { ok: true, text: 'Stoppeklokken er på ' + el + '.', card: { kind: 'big', big: el, small: 'Stoppeklokken kjører' } };
+    }
     case 'bright': {
       const fail = { ok: false, text: 'Klarte ikke å endre lysstyrken (virker bare på laptop-skjerm).' };
       if (intent.op === 'get') { const c = await P.brightGet(); return c == null ? fail : { ok: true, text: `Lysstyrken er ${c}%.`, card: { kind: 'bright', value: c } }; }
@@ -273,4 +294,4 @@ async function execute(intent, P, state) {
   return { ok: false, text: 'Forstod ikke det.' };
 }
 
-module.exports = { parseClock, parse, execute, parseDuration, fmtDur, safeMath, parseCountdown, APPS, SITES };
+module.exports = { parseClock, parse, execute, parseDuration, fmtDur, fmtClock, safeMath, parseCountdown, APPS, SITES };
