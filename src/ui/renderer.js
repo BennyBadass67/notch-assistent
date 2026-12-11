@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const isl = $('island'), inp = $('inp'), out = $('out'), content = $('content');
 let isOpen = false, speaking = false, closeT = null, hover = false, audio = null, timers = [], speakOn = true;
 const hist = []; let hi = -1;
-let commandView = 0, suggestionView = 0;
+let commandView = 0, suggestionView = 0, openNookOnClose = false;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
 let look = { eyes: 1, es: 16, ec: '#ffffff', ears: 1, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 };
@@ -45,7 +45,7 @@ function layout() {
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
 let miniT = null;
-function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } else camStop(); layout(); setTimeout(layout, 60); }
+function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } else camStop(); layout(); applyHidden(); setTimeout(layout, 60); }
 const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
 let wx = null, wxAt = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
@@ -313,10 +313,10 @@ window.notch.on('state', ({ open, speak: sp }) => {
   isOpen = open; if (sp !== undefined) speakOn = sp;
   endScrub(false);
   if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
-  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
+  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (openNookOnClose) { openNookOnClose = false; wideSet(true); } }
 });
 let showIdle = true;
-function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('forceshow') && !isl.classList.contains('livemode') && !speaking); }
+function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('forceshow') && !isl.classList.contains('livemode') && !speaking); }
 window.notch.on('look', (l) => applyLook(l));
 window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
@@ -509,6 +509,7 @@ async function submitCommand(run = window.notch.cmd) {
   try { r = await run(t); } catch { r = null; }
   if (!isOpen || view !== commandView) return;
   if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
+  if (r.nook) { openNookOnClose = true; window.notch.close(); return; }
   if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
   const sub = r.speak && r.text && speakOn && !r.card && !r.files;
   if (sub) speakSubtitled(r.text, r);
@@ -518,7 +519,7 @@ async function submitCommand(run = window.notch.cmd) {
     else if (r.ok && !r.files && typeof r.text === 'string' && !r.text.includes('\n') && r.text.length < 90) scheduleClose(1800);
   }
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { if (e.target.tagName === 'SPAN') { inp.value = e.target.textContent; inp.focus(); } });
 layout();
 

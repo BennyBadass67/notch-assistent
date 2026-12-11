@@ -9,6 +9,17 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'nookcommand') {
+      await sleep(650); setOpen(true); await sleep(350);
+      await win.webContents.executeJavaScript("showIdle=false; window.__setWx({kind:'partly',temp:3});");
+      await type('åpne nook'); await sleep(950);
+      const opened = await win.webContents.executeJavaScript("isl.classList.contains('wide') && !isl.classList.contains('hidden') && !isOpen && !hasMusic()");
+      if (!opened) throw new Error('Nook did not open without music while idle is hidden');
+      await shot('nook-no-music');
+      await win.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+      if (await win.webContents.executeJavaScript("isl.classList.contains('wide') || !isl.classList.contains('hidden')")) throw new Error('Escape did not restore hidden idle state');
+      console.log('NOOK COMMAND QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nooktabs') {
       await sleep(700);
       const js = (script) => win.webContents.executeJavaScript(script);
