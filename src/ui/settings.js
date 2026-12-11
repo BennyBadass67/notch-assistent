@@ -14,7 +14,7 @@ window.notch.on('update-state', ustate);
 
 $('ttstest').onclick = () => window.notch.settings.ttsTest();
 
-const LK = ['c1', 'c2', 'c3', 'glow', 'radius', 'width', 'fs', 'bg', 'speed', 'op', 'tc', 'font', 'iw', 'ih', 'ir', 'ig', 'breathe', 'ishow', 'snd', 'eyes', 'es', 'ec'];
+const LK = ['c1', 'c2', 'c3', 'glow', 'radius', 'width', 'fs', 'bg', 'speed', 'op', 'tc', 'font', 'iw', 'ih', 'ir', 'ig', 'breathe', 'ishow', 'snd', 'eyes', 'es', 'ec', 'ears'];
 const isChk = (k) => $(k).type === 'checkbox';
 const PRESETS = { 'Standard': {}, 'Glass': { theme: 'glass' }, 'Lys': { theme: 'light' }, 'Mørk': { theme: 'dark' }, 'macOS': { iw: 190, ih: 32, ir: 11, ig: 0, breathe: 0, bg: 'black', radius: 30, glow: 90, c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0' }, 'Neon': { c1: '#00ffd5', c2: '#7a5cff', c3: '#ff3df2', glow: 130, bg: 'black', radius: 36, speed: 130 }, 'Solnedgang': { c1: '#ff7a3c', c2: '#ff3d77', c3: '#ffc23c', glow: 110, bg: 'plum' }, 'Hav': { c1: '#3cc8ff', c2: '#3c7aff', c3: '#3cffd0', glow: 90, bg: 'navy', speed: 90 }, 'Skog': { c1: '#6bff8f', c2: '#2fd0a0', c3: '#d9ff6b', bg: 'forest' }, 'Minimal': { c1: '#cccccc', c2: '#888888', c3: '#ffffff', glow: 25, bg: 'graphite', radius: 22, width: 560, font: 'system' } };
 for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.textContent = n; b.onclick = async () => fillLook((await window.notch.settings.set({ look: Object.assign({}, window.__ld, p) })).look); document.getElementById('presets').appendChild(b); }
