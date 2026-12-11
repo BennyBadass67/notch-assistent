@@ -276,6 +276,16 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #nook .nm{min-width:0}#nktt{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nkta{font-size:11.5px;color:rgba(255,255,255,.55);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nook .nc{display:flex;gap:14px;margin-top:9px}#nook .nc button{background:none;border:0;padding:2px;cursor:pointer;transition:transform .2s var(--spring)}#nook .nc button:hover{transform:scale(1.18)}#nook .nc button:active{transform:scale(.86)}
 #nook.nomusic .nc{display:none}
+#nook .pills{display:flex;gap:8px;margin-top:12px}
+#nook:not([data-tab=nook]) .pills{display:none}
+#nook .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.09);color:rgba(255,255,255,.85);font-family:inherit;font-size:11.5px;font-weight:650;cursor:pointer;transition:background .18s,transform .18s var(--spring),color .18s}
+#nook .pill:hover{background:rgba(255,255,255,.18);transform:translateY(-1px)}
+#nook .pill:active{transform:scale(.94)}
+#nook .pill.go{background:var(--c1,#2f8cff);color:#fff}
+#nook .pill.muted{background:rgba(255,90,90,.25);color:#ff9a9a}
+#nook .pill svg{width:13px;height:13px;flex:none}
+body.theme-light #nook .pill, #island.theme-light #nook .pill{background:rgba(0,0,0,.08);color:rgba(0,0,0,.75)}
+#island.theme-light #nook .pill:hover{background:rgba(0,0,0,.15)}
 #cal{flex:1;min-width:0;border-left:1px solid rgba(255,255,255,.1);padding-left:20px;display:flex;flex-direction:column;justify-content:center;gap:6px}
 #cal .mon{font-size:17px;font-weight:750;letter-spacing:-.01em;display:inline-block;margin-right:12px;text-transform:capitalize}
 #cal .days{display:flex;gap:4px}#cal .days span{display:flex;flex-direction:column;align-items:center;width:26px;padding:4px 0;border-radius:9px;font-size:12px;font-weight:650;color:rgba(255,255,255,.75)}

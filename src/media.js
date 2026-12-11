@@ -11,10 +11,13 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + "`1" + String.raw`'})[0]
 function Await($op,$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$t.Wait(5000)|Out-Null;$t.Result}
 $mgr=Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$pref='auto'
 $cf=Join-Path $env:TEMP 'notch-media.cmd'
 $last=''; $lastKey=''; $lastArt=''; $emitKey=''
 while($true){
-  $s=$mgr.GetCurrentSession()
+  $s=$null
+  if($pref -ne 'auto'){ foreach($x in $mgr.GetSessions()){ if(([string]$x.SourceAppUserModelId) -match $pref){ $s=$x; break } } }
+  if(-not $s){ $s=$mgr.GetCurrentSession() }
   if((Test-Path $cf) -and $s){ $c=(Get-Content $cf -Raw).Trim(); Remove-Item $cf -Force; if($c -eq 'toggle'){$s.TryTogglePlayPauseAsync()|Out-Null} elseif($c -eq 'next'){$s.TrySkipNextAsync()|Out-Null} elseif($c -eq 'prev'){$s.TrySkipPreviousAsync()|Out-Null} elseif($c -eq 'shuffle'){ try{$s.TryChangeShuffleActiveAsync(-not [bool]$s.GetPlaybackInfo().IsShuffleActive)|Out-Null}catch{} } elseif($c -eq 'repeat'){ try{$r=[int]$s.GetPlaybackInfo().AutoRepeatMode; $n=if($r -eq 0){2}elseif($r -eq 2){1}else{0}; $s.TryChangeAutoRepeatModeAsync([Windows.Media.MediaPlaybackAutoRepeatMode]$n)|Out-Null}catch{} } elseif($c -like 'seek *'){ $s.TryChangePlaybackPositionAsync([int64]([double]($c.Substring(5))*10000000))|Out-Null } }
   if($s){
     $p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
@@ -33,13 +36,15 @@ while($true){
   if($cmp -ne $last){Write-Output $o;$last=$cmp}
   Start-Sleep -Milliseconds 400
 }`;
+const PREFS = { auto: 'auto', spotify: 'spotify', windows: 'zunemusic|wmplayer|media\\.player' };
 class Media {
-  constructor({ onChange, log }) { this.onChange = onChange; this.log = log || (() => {}); this.p = null; this.stopped = false; this.fails = 0; }
+  constructor({ onChange, log, source }) { this.onChange = onChange; this.log = log || (() => {}); this.p = null; this.stopped = false; this.fails = 0; this.source = PREFS[source] ? source : 'auto'; }
+  setSource(s) { if (!PREFS[s]) s = 'auto'; if (s === this.source) return; this.source = s; if (this.p) { try { this.p.kill(); } catch {} this.p = null; if (!this.stopped) this.start(); } }
   start() {
     if (process.platform !== 'win32' || this.p) return;
     this.stopped = false;
     try {
-      const f = path.join(os.tmpdir(), 'notch-media.ps1'); fs.writeFileSync(f, '\ufeff' + PS, 'utf8');
+      const f = path.join(os.tmpdir(), 'notch-media.ps1'); fs.writeFileSync(f, '\ufeff' + PS.replace("$pref='auto'", "$pref='" + PREFS[this.source] + "'"), 'utf8');
       const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
       this.p = p; let buf = '';
       p.stdout.on('data', (d) => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue; try { this.fails = 0; this.onChange(JSON.parse(line)); } catch {} } });

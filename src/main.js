@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, portalKey: '', corners: false, music: true, localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, portalKey: '', corners: false, music: true, mediaSource: 'auto', localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -138,7 +138,7 @@ function applyCfg(prev) {
   if (!win) return;
   if (!TEST) { try { app.setLoginItemSettings({ openAtLogin: !!cfg.startup }); } catch {} }
   pushCfg(); top();
-  if (typeof startMedia === 'function' && media) startMedia();
+  if (typeof startMedia === 'function' && media) { if (prev.mediaSource !== cfg.mediaSource) media.setSource(cfg.mediaSource); startMedia(); }
   if (updater) { cfg.autoUpdate ? updater.start() : updater.stop(); }
   if (tray) tray.setContextMenu(buildMenu());
 }
@@ -196,7 +196,7 @@ async function startPortal() {
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
 }
-const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: volum-HUD, Bluetooth-pop, Timere og Speil i Nook, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
+const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: snarvei-knapper i Nook (demp, timer 5/10 min, stopp timere), valg av medie-kilde i Innstillinger (Auto/Spotify/Windows Media), volum-HUD, Bluetooth-pop, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
 let volW = null;
 function startVol() { if (volW || TEST) return; volW = require('./volume').start((r, first) => { if (!first && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'vol', vol: r.vol, mute: r.mute }); }, log); }
 let btSet = null, btOn = false;
@@ -229,7 +229,7 @@ function openFull() {
 let lastLogK = '';
 let coverT = null, coverFor = '', coverPend = '';
 function coverFallback(k, m) { if (!m.title || coverFor === k || coverPend === k) return; coverPend = k; coverT = setTimeout(async () => { try { if (lastArtK.k === k) return; coverFor = k; const b = await require('./cover').get({ title: m.title, artist: m.artist }, log); if (!b || (lastMedia.title || '') + '|' + (lastMedia.artist || '') !== k) return; lastArtK = { k, art: b }; lastMedia = Object.assign({}, lastMedia, { art: b }); const mm = Object.assign({}, lastMedia); if (win && !win.isDestroyed()) win.webContents.send('media', mm); if (fullWin && !fullWin.isDestroyed()) fullWin.webContents.send('media', mm); } catch (e) { log('cover fb', e.message); } }, 3500); }
-function startMedia() { if (!media) media = new Media({ log, onChange: (m) => { const k = (m.title || '') + '|' + (m.artist || ''); if (m.title && (k !== lastLogK)) { lastLogK = k; log('media', JSON.stringify({ title: m.title, artist: m.artist, app: m.app, status: m.status, pos: m.pos, dur: m.dur, art: m.art ? m.art.length + 'b64' : 'none' })); } if (m.status !== 'none' && m.title && !m.art) coverFallback(k, m); if (m.art) lastArtK = { k, art: m.art }; else if (m.status !== 'none' && lastArtK.k === k) m = Object.assign({}, m, { _noart: 1 }); lastMedia = Object.assign({}, m, m.art ? {} : (lastArtK.k === k ? { art: lastArtK.art } : {})); if (!m.art) { /* renderer keeps art for same key */ } if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); if (fullWin && !fullWin.isDestroyed()) fullWin.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
+function startMedia() { if (!media) media = new Media({ log, source: cfg.mediaSource, onChange: (m) => { const k = (m.title || '') + '|' + (m.artist || ''); if (m.title && (k !== lastLogK)) { lastLogK = k; log('media', JSON.stringify({ title: m.title, artist: m.artist, app: m.app, status: m.status, pos: m.pos, dur: m.dur, art: m.art ? m.art.length + 'b64' : 'none' })); } if (m.status !== 'none' && m.title && !m.art) coverFallback(k, m); if (m.art) lastArtK = { k, art: m.art }; else if (m.status !== 'none' && lastArtK.k === k) m = Object.assign({}, m, { _noart: 1 }); lastMedia = Object.assign({}, m, m.art ? {} : (lastArtK.k === k ? { art: lastArtK.art } : {})); if (!m.art) { /* renderer keeps art for same key */ } if (win && !win.isDestroyed()) win.webContents.send('media', cfg.music ? m : { status: 'none' }); if (fullWin && !fullWin.isDestroyed()) fullWin.webContents.send('media', cfg.music ? m : { status: 'none' }); } }); cfg.music ? media.start() : media.stop(); }
 const { Memory, parseMemory } = require('./memory'); const proactive = require('./proactive'); let memory = null, proTimer = null;
 // Windows: is something fullscreen/game/presentation/DND running? Anything other than "accepts notifications" counts as busy; failure counts as busy.
 function checkBusy() { return new Promise((res) => {
@@ -504,7 +504,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('settings:set', (_e, patch) => {
     const prev = Object.assign({}, cfg);
     for (const k of Object.keys(DEFAULTS).concat(['startup'])) if (k !== 'look' && k in patch) cfg[k] = patch[k];
-    cfg.quietFrom = Math.min(23, Math.max(0, parseInt(cfg.quietFrom, 10) || 0)); cfg.quietTo = Math.min(23, Math.max(0, parseInt(cfg.quietTo, 10) || 0)); if (!['calm', 'normal', 'often'].includes(cfg.proactiveLevel)) cfg.proactiveLevel = 'normal';
+    cfg.quietFrom = Math.min(23, Math.max(0, parseInt(cfg.quietFrom, 10) || 0)); cfg.quietTo = Math.min(23, Math.max(0, parseInt(cfg.quietTo, 10) || 0)); if (!['calm', 'normal', 'often'].includes(cfg.proactiveLevel)) cfg.proactiveLevel = 'normal'; if (!['auto', 'spotify', 'windows'].includes(cfg.mediaSource)) cfg.mediaSource = 'auto';
     if (patch.look && typeof patch.look === 'object') { const L = Object.assign({}, DEFAULTS.look, cfg.look, patch.look); const num = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d)); const col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
       cfg.look = require('./look').sanitizeLook(L);
       const idleOnly = Object.keys(patch.look).length && Object.keys(patch.look).every(k => ['iw', 'ih', 'ir', 'ig', 'breathe', 'ishow', 'eyes', 'es', 'ec'].includes(k));

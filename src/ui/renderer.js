@@ -59,6 +59,15 @@ setInterval(() => { if ($('nook').dataset.tab === 'tim' && !document.hidden) dra
 function camStop() { if (camS) { camS.getTracks().forEach((x) => x.stop()); camS = null; } const c = document.querySelector('#nook .cam'); if (c) c.classList.remove('on'); }
 function tabHook(t) { if (t === 'tim') drawTims(); if (t !== 'cam') camStop(); else navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 270 } }).then((st) => { if ($('nook').dataset.tab !== 'cam') { st.getTracks().forEach((x) => x.stop()); return; } camS = st; $('camv').srcObject = st; document.querySelector('#nook .cam').classList.add('on'); }).catch(() => { $('camh').textContent = 'Fant ikke kamera (eller ingen tilgang)'; }); }
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
+let pillMuted = false;
+document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('click', (e) => {
+  e.stopPropagation(); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); setTimeout(() => b.classList.remove('go'), 700);
+  const p = b.dataset.p;
+  if (p === 'mute') { pillMuted = !pillMuted; b.classList.toggle('muted', pillMuted); b.querySelector('span').textContent = pillMuted ? 'Lyd på' : 'Demp'; window.notch.cmd(pillMuted ? 'demp' : 'slå på lyden'); }
+  else if (p === 't5') window.notch.cmd('timer 5 min');
+  else if (p === 't10') window.notch.cmd('timer 10 min');
+  else if (p === 'tstop') window.notch.cmd('stopp timere');
+}));
 let sneakT = null;
 function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
 function miniSet(v) { if (v === isl.classList.contains('mini')) return; isl.classList.toggle('mini', v); layout(); setTimeout(layout, 60); }
