@@ -45,7 +45,7 @@ function layout() {
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
 let miniT = null;
-function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } else camStop(); layout(); applyHidden(); setTimeout(layout, 60); }
+function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
 const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
 let wx = null, wxAt = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
@@ -144,10 +144,40 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) camSt
 window.addEventListener('pagehide', camStop);
 $('camstart').addEventListener('click', (e) => { e.stopPropagation(); camStart(); });
 
-let noteSaveT = null, noteLoaded = false;
-function noteLoad() { if (noteLoaded || !window.notch.notesGet) return; noteLoaded = true; window.notch.notesGet().then((t) => { const ta = $('noteta'); if (ta && !ta.value) ta.value = t || ''; }).catch(() => {}); }
-(function () { const ta = $('noteta'); if (!ta) return; ta.addEventListener('input', () => { clearTimeout(noteSaveT); noteSaveT = setTimeout(() => { if (window.notch.notesSet) window.notch.notesSet(ta.value).catch(() => {}); }, 450); }); ta.addEventListener('mousedown', (e) => e.stopPropagation()); })();
-function tabHook(t) { if (t === 'tim') { $('timstatus').textContent = ''; drawTims(); } if (t === 'note') { noteLoad(); setTimeout(() => { const ta = $('noteta'); if (ta) ta.focus({ preventScroll: true }); }, 80); } if (t !== 'cam') camStop(); }
+let noteSaveT = null, noteLoaded = false, noteLoading = false, noteSaved = '', noteSaving = false;
+const noteArea = $('noteta'), noteRetry = $('noteretry');
+function noteStatus(text, retry = false) { $('notestatus').textContent = text; noteRetry.hidden = !retry; }
+async function noteLoad() {
+  if (noteLoaded || noteLoading) return;
+  noteLoading = true; noteStatus('Henter notater…');
+  try {
+    noteSaved = await window.notch.notesGet(); noteArea.value = noteSaved; noteLoaded = true;
+    noteArea.readOnly = false; noteStatus('Lagres på denne PC-en');
+  } catch { noteStatus('Klarte ikke å hente notatene.', true); }
+  finally { noteLoading = false; }
+}
+async function flushNote() {
+  clearTimeout(noteSaveT); noteSaveT = null;
+  if (!noteLoaded || noteSaving) return;
+  const text = noteArea.value;
+  if (text === noteSaved) { noteStatus('Lagret på denne PC-en'); return; }
+  noteSaving = true; noteStatus('Lagrer…');
+  try {
+    if (!(await window.notch.notesSet(text))) throw new Error('save failed');
+    noteSaved = text;
+  } catch { noteStatus('Ikke lagret.', true); return; }
+  finally { noteSaving = false; }
+  if (noteArea.value === noteSaved) noteStatus('Lagret på denne PC-en');
+  else flushNote();
+}
+noteArea.addEventListener('input', () => {
+  if (!noteLoaded) return;
+  clearTimeout(noteSaveT); noteStatus('Venter på å lagre…'); noteSaveT = setTimeout(flushNote, 450);
+});
+noteArea.addEventListener('blur', flushNote);
+noteArea.addEventListener('mousedown', (e) => e.stopPropagation());
+noteRetry.addEventListener('click', () => noteLoaded ? flushNote() : noteLoad());
+function tabHook(t) { if (t === 'tim') { $('timstatus').textContent = ''; drawTims(); } if (t === 'note') noteLoad(); else flushNote(); if (t !== 'cam') camStop(); }
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
 let pillMuted = false;
 document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('click', (e) => {

@@ -35,3 +35,12 @@ test('notes: null becomes empty string', () => {
   notes.set(null);
   assert.strictEqual(notes.get(), '');
 });
+
+test('notes does not turn a file read failure into an empty note', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notch-notes-'));
+  fs.mkdirSync(path.join(dir, 'notes.txt'));
+  notes.init(dir);
+  assert.throws(() => notes.get());
+  assert.equal(notes.set('not saved'), false);
+  assert.deepEqual(fs.readdirSync(dir), ['notes.txt']);
+});

@@ -9,6 +9,20 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'notesave') {
+      await sleep(650);
+      const ns = require('./notes'), dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'nook-note-qa-'));
+      ns.init(dir); ns.set('Tidligere notat');
+      const js = t => win.webContents.executeJavaScript(t);
+      await js("wideSet(true); document.querySelector('[data-t=note]').click()"); await sleep(350);
+      await js(`if ($('noteta').value !== 'Tidligere notat' || $('noteta').readOnly) throw new Error('note load failed');
+        $('noteta').value = 'Handleliste: melk og brød'; $('noteta').dispatchEvent(new Event('input'));
+        document.querySelector('[data-t=nook]').click();`);
+      await sleep(180);
+      if (ns.get() !== 'Handleliste: melk og brød') throw new Error('tab switch did not flush note');
+      await js("document.querySelector('[data-t=note]').click()"); await sleep(900); await shot('note-saved');
+      console.log('NOTE QA: loaded, flush on tab switch, saved status'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nookcommand') {
       await sleep(650); setOpen(true); await sleep(350);
       await win.webContents.executeJavaScript("showIdle=false; window.__setWx({kind:'partly',temp:3});");
