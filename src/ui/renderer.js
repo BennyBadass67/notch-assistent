@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const isl = $('island'), inp = $('inp'), out = $('out'), content = $('content');
 let isOpen = false, speaking = false, closeT = null, hover = false, audio = null, timers = [], speakOn = true;
 const hist = []; let hi = -1;
+let commandView = 0, suggestionView = 0;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
 let look = { eyes: 1, es: 16, ec: '#ffffff', ears: 1, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 };
@@ -262,9 +263,10 @@ async function speakSubtitled(text, r, tts = window.notch) {
 
 // --- open/close ---
 window.notch.on('state', ({ open, speak: sp }) => {
+  if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; if (sp !== undefined) speakOn = sp;
   endScrub(false);
-  if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
+  if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
 });
 let showIdle = true;
@@ -437,26 +439,40 @@ setInterval(() => { if ((timers.length || swStart) && !document.hidden) refreshL
 // --- input ---
 const DEFAULT_CHIPS = $('chips').innerHTML; let sugT = null, sugList = [];
 function renderChips(list) { if (!list.length) { $('chips').innerHTML = DEFAULT_CHIPS; sugList = []; return; } sugList = list; $('chips').innerHTML = ''; list.forEach((s, i) => { const sp = document.createElement('span'); sp.textContent = s; if (i === 0) sp.className = 'first'; $('chips').appendChild(sp); }); }
-inp.addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(async () => { const q = inp.value; renderChips(q.trim() ? await window.notch.suggest(q) : []); }, 70); });
+async function refreshSuggestions(suggest = window.notch.suggest) {
+  const q = inp.value, view = ++suggestionView;
+  if (!q.trim()) { renderChips([]); return; }
+  let list;
+  try { list = await suggest(q); } catch { list = []; }
+  if (isOpen && view === suggestionView && inp.value === q) renderChips(list || []);
+}
+inp.addEventListener('input', () => { clearTimeout(sugT); suggestionView++; renderChips([]); sugT = setTimeout(() => refreshSuggestions(), 70); });
 inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.random() * 120, .05, .02); });
 inp.addEventListener('keydown', async (e) => {
   if (e.key === 'Tab' && sugList.length && inp.value.trim()) { e.preventDefault(); inp.value = sugList[0]; renderChips([]); return; }
-  if (e.key === 'ArrowUp') { if (hist.length) { hi = Math.min(hist.length - 1, hi + 1); inp.value = hist[hist.length - 1 - hi]; } e.preventDefault(); return; }
-  if (e.key === 'ArrowDown') { hi = Math.max(-1, hi - 1); inp.value = hi < 0 ? '' : hist[hist.length - 1 - hi]; e.preventDefault(); return; }
-  if (e.key === 'Enter') {
-    const t = inp.value.trim(); if (!t) return;
-    clearTimeout(closeT); stopSpeech(); renderChips([]); hist.push(t); hi = -1; inp.value = '';
-    out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
-    const r = await window.notch.cmd(t);
-    if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
-    const sub = r.speak && r.text && speakOn && !r.card && !r.files;
-    if (sub) speakSubtitled(r.text, r); else { show(r); if (r.speak && r.text) speak(r.text); }
-    if (sub) { /* closing is handled when speech ends */ }
-    else if (r.card && r.card.kind === 'timer') scheduleClose(3200);
-    else if (r.ok && !r.files && !/\n/.test(r.text) && r.text.length < 90) scheduleClose(1800);
-  }
+  if (e.key === 'ArrowUp') { suggestionView++; renderChips([]); if (hist.length) { hi = Math.min(hist.length - 1, hi + 1); inp.value = hist[hist.length - 1 - hi]; } e.preventDefault(); return; }
+  if (e.key === 'ArrowDown') { suggestionView++; renderChips([]); hi = Math.max(-1, hi - 1); inp.value = hi < 0 ? '' : hist[hist.length - 1 - hi]; e.preventDefault(); return; }
+  if (e.key === 'Enter' && !e.isComposing && !e.repeat) { e.preventDefault(); submitCommand(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } stopSpeech(); window.notch.close(); } });
+async function submitCommand(run = window.notch.cmd) {
+  const t = inp.value.trim(); if (!t) return;
+  const view = ++commandView; suggestionView++;
+  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([]); hist.push(t); hi = -1; inp.value = '';
+  out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
+  let r;
+  try { r = await run(t); } catch { r = null; }
+  if (!isOpen || view !== commandView) return;
+  if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
+  if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
+  const sub = r.speak && r.text && speakOn && !r.card && !r.files;
+  if (sub) speakSubtitled(r.text, r);
+  else {
+    show(r); if (r.speak && r.text) speak(r.text);
+    if (r.card && r.card.kind === 'timer') scheduleClose(3200);
+    else if (r.ok && !r.files && typeof r.text === 'string' && !r.text.includes('\n') && r.text.length < 90) scheduleClose(1800);
+  }
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { if (e.target.tagName === 'SPAN') { inp.value = e.target.textContent; inp.focus(); } });
 layout();
 

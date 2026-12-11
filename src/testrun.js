@@ -9,6 +9,32 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'commandrace') {
+      await sleep(650); setOpen(true); await sleep(300);
+      await win.webContents.executeJavaScript(`(async () => {
+        const pending = {};
+        const run = (text) => new Promise(resolve => { pending[text] = resolve; });
+        inp.value = 'første'; const first = submitCommand(run);
+        inp.value = 'andre'; const second = submitCommand(run);
+        pending.andre({ok:true,text:'Nyeste svar'}); await second;
+        pending.første({ok:true,text:'Gammelt svar',speak:true}); await first;
+        if (out.textContent !== 'Nyeste svar' || speaking) throw new Error('Stale command result');
+        inp.value = 'feil'; await submitCommand(async () => { throw new Error('test'); });
+        if (isl.classList.contains('thinking') || !out.textContent.includes('Prøv igjen')) throw new Error('Command error was not shown');
+        inp.value = 's'; const old = refreshSuggestions(run);
+        inp.value = 'sn'; const newer = refreshSuggestions(run);
+        pending.sn(['snarveier']); await newer;
+        pending.s(['stopp']); await old;
+        if (sugList[0] !== 'snarveier') throw new Error('Stale suggestion');
+      })()`);
+      await sleep(850); await shot('command-error');
+      const keep = win.webContents.executeJavaScript(`inp.value='sent'; submitCommand(() => new Promise(r => { window.returnLate = r; }));`);
+      await sleep(150); setOpen(false); await sleep(200);
+      await win.webContents.executeJavaScript(`window.returnLate({ok:true,text:'Sent svar',speak:true});`); await keep;
+      if (await win.webContents.executeJavaScript(`speaking || out.textContent.includes('Sent svar')`)) throw new Error('Closed island showed late reply');
+      console.log('COMMAND QA: ignores stale commands and suggestions, exposes command failure');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'speech') {
       await sleep(700); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`(async () => {
