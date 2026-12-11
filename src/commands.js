@@ -70,6 +70,20 @@ function fmtDur(ms) {
 /**
  * parse(text) -> intent object or null. Pure function.
  */
+// Countdown to a date: "hvor mange dager til jul", "nedtelling til 17. mai".
+const MONS = { jan: 0, januar: 0, feb: 1, februar: 1, mar: 2, mars: 2, apr: 3, april: 3, mai: 4, jun: 5, juni: 5, jul: 6, juli: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, okt: 9, oktober: 9, nov: 10, november: 10, des: 11, desember: 11 };
+const NAMED_DAYS = { jul: [11, 24, 'julaften'], julaften: [11, 24, 'julaften'], nyttår: [0, 1, 'nyttår'], nyttårsaften: [11, 31, 'nyttårsaften'], halloween: [9, 31, 'halloween'] };
+function dateTarget(day, mon, yr, now) { let d = yr ? new Date(yr, mon, day) : new Date(now.getFullYear(), mon, day); if (!yr && d <= now) d = new Date(now.getFullYear() + 1, mon, day); return d; }
+function parseCountdown(t, now) {
+  const m = /^(?:hvor mange dager (?:er det |gjenstår det |er igjen )?til|hvor lenge (?:er det )?(?:igjen )?til|nedtelling til|dager til)\s+(.+?)$/.exec(t);
+  if (!m) return null;
+  const w = m[1].trim(); now = now || new Date();
+  let d = null, name = w;
+  if (NAMED_DAYS[w]) { const n = NAMED_DAYS[w]; d = dateTarget(n[1], n[0], 0, now); name = n[2]; }
+  else { const g = /^(\d{1,2})\.?\s*([a-zæøå]+)\.?\s*(\d{4})?$/.exec(w); if (g && MONS[g[2]] != null) { d = dateTarget(+g[1], MONS[g[2]], g[3] ? +g[3] : 0, now); name = g[1] + '. ' + g[2] + (g[3] ? ' ' + g[3] : ''); } }
+  if (!d) return null;
+  return { type: 'countdown', at: d.getTime(), name };
+}
 // Absolute-time reminders: "minn meg på å ringe mormor kl 18:30", "i morgen kl 8 minn meg på lekser". Returns a timer intent or null.
 function parseClock(t, now = new Date()) {
   if (!/^(minn meg|påminn meg|påminnelse|vekk meg|i morgen .*minn meg|i dag .*minn meg)/.test(t)) return null;
@@ -126,6 +140,8 @@ function parse(input, now) {
   if (/^(?:start |sett |ta )?(?:en |et )?fokus(?:økt)?$/.test(t)) return { type: 'timer', ms: 25 * 60000, label: 'Fokus' };
   if (/^(?:avbryt|stopp|slutt) fokus(?:økt)?$/.test(t)) return { type: 'timer-cancel', label: 'Fokus' };
   if (/^(vis|hvilke|list) .*(timere|timer|påminnelser)/.test(t) || /^timere$/.test(t)) return { type: 'timer-list' };
+
+  { const cd = parseCountdown(t, now); if (cd) return cd; }
 
   // --- time/date ---
   if (/^(hva er )?(klokka|klokken|tiden)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
@@ -200,7 +216,7 @@ async function execute(intent, P, state) {
       return { ok: true, text: txt, card: { kind: 'timer', ms: intent.ms, label: intent.label || '' } };
     }
     case 'timer-cancel': {
-      const hit = intent.label ? state.timers.filter(x => x.label === intent.label) : state.timers;
+      const hit = intent.label ? state.timers.filter(x => String(x.label).toLowerCase() === intent.label.toLowerCase()) : state.timers;
       if (!hit.length) return { ok: true, text: intent.label ? 'Ingen aktiv fokusøkt.' : 'Ingen aktive timere.' };
       hit.forEach(x => P.clearTimer(x.handle)); state.timers = state.timers.filter(x => !hit.includes(x));
       return { ok: true, text: intent.label ? 'Fokusøkten er avbrutt.' : `Avbrøt ${hit.length} timer${hit.length === 1 ? '' : 'e'}.` };
@@ -208,6 +224,11 @@ async function execute(intent, P, state) {
     case 'timer-list': {
       if (!state.timers.length) return { ok: true, text: 'Ingen aktive timere.' };
       return { ok: true, text: state.timers.map(x => `• ${x.label}: ${fmtDur(Math.max(0, x.due - P.now()))} igjen`).join('\n') };
+    }
+    case 'countdown': {
+      const days = Math.ceil((intent.at - P.now()) / 86400000);
+      const text = days <= 0 ? `Det er ${intent.name} nå!` : days === 1 ? `Én dag igjen til ${intent.name}.` : `${days} dager igjen til ${intent.name}.`;
+      return { ok: true, text, card: { kind: 'big', big: days <= 0 ? '🎉' : String(days), small: days <= 0 ? intent.name : 'dager til ' + intent.name } };
     }
     case 'time': {
       const d = new Date(P.now());
@@ -242,4 +263,4 @@ async function execute(intent, P, state) {
   return { ok: false, text: 'Forstod ikke det.' };
 }
 
-module.exports = { parseClock, parse, execute, parseDuration, fmtDur, safeMath, APPS, SITES };
+module.exports = { parseClock, parse, execute, parseDuration, fmtDur, safeMath, parseCountdown, APPS, SITES };

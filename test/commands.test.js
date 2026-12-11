@@ -34,6 +34,21 @@ const cases = [
   ['start fokusøkt i 20 minutter', { type: 'timer', ms: 1200000, label: 'Fokus' }],
   ['stopp fokus', { type: 'timer-cancel', label: 'Fokus' }],
 ];
+const NOW_CD = new Date(2025, 11, 11, 12, 0, 0);
+for (const [inp, exp] of [
+  ['hvor mange dager til jul', { type: 'countdown', name: 'julaften', at: new Date(2025, 11, 24).getTime() }],
+  ['nedtelling til 17. mai', { type: 'countdown', name: '17. mai', at: new Date(2026, 4, 17).getTime() }],
+  ['hvor lenge igjen til nyttår', { type: 'countdown', name: 'nyttår', at: new Date(2026, 0, 1).getTime() }],
+  ['hvor mange dager til 24. desember 2026', { type: 'countdown', at: new Date(2026, 11, 24).getTime() }],
+]) test('parse: ' + inp, () => {
+  const r = parse(inp, NOW_CD); assert.ok(r, 'null');
+  for (const k of Object.keys(exp)) assert.deepStrictEqual(r[k], exp[k], `${k} of ${JSON.stringify(r)}`);
+});
+test('countdown execute says days left', async () => {
+  const P = mockP(); P.now = () => NOW_CD.getTime();
+  const r = await execute(parse('hvor mange dager til jul', NOW_CD), P, { timers: [] });
+  assert.match(r.text, /13 dager igjen til julaften/); assert.deepStrictEqual(r.card.big, '13');
+});
 test('focus timer cancel only hits Fokus timers', async () => {
   const P = mockP(), st = { timers: [] };
   await execute(parse('fokus'), P, st);
