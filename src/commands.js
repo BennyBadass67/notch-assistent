@@ -121,6 +121,10 @@ function parse(input, now) {
     if (mm) { const d = parseDuration(mm[2]); if (d) return { type: 'timer', ms: d, label: mm[1].replace(/^å /, '') }; }
   }
   if (/^(avbryt|stopp|slett) (alle )?(timere|timeren|timer|påminnelser)$/.test(t)) return { type: 'timer-cancel' };
+  // --- focus session: "fokus", "fokus 45 min", "start fokus i 20 minutter" ---
+  if ((m = t.match(/^(?:start |sett |ta )?(?:en |et )?fokus(?:økt| ?økt)?(?:\s+(?:i|på|for)\s+|\s+)(.+)$/))) { const d = parseDuration(m[1]); if (d) return { type: 'timer', ms: d, label: 'Fokus' }; }
+  if (/^(?:start |sett |ta )?(?:en |et )?fokus(?:økt)?$/.test(t)) return { type: 'timer', ms: 25 * 60000, label: 'Fokus' };
+  if (/^(?:avbryt|stopp|slutt) fokus(?:økt)?$/.test(t)) return { type: 'timer-cancel', label: 'Fokus' };
   if (/^(vis|hvilke|list) .*(timere|timer|påminnelser)/.test(t) || /^timere$/.test(t)) return { type: 'timer-list' };
 
   // --- time/date ---
@@ -189,14 +193,17 @@ async function execute(intent, P, state) {
       const due = P.now() + intent.ms;
       const handle = P.setTimer(() => {
         state.timers = state.timers.filter(x => x.id !== id);
-        P.notify(label === 'Timer' ? 'Timeren er ferdig' : 'Påminnelse', label === 'Timer' ? fmtDur(intent.ms) + ' er gått.' : label);
+        P.notify(label === 'Timer' ? 'Timeren er ferdig' : label === 'Fokus' ? 'Fokusøkten er over' : 'Påminnelse', label === 'Fokus' ? 'Bra jobba! Ta en pause.' : label === 'Timer' ? fmtDur(intent.ms) + ' er gått.' : label);
       }, intent.ms);
       state.timers.push({ id, label, due, handle });
-      return { ok: true, text: intent.label ? `Greit, jeg minner deg på «${intent.label}» om ${fmtDur(intent.ms)}.` : `Timer satt: ${fmtDur(intent.ms)}.`, card: { kind: 'timer', ms: intent.ms, label: intent.label || '' } };
+      const txt = intent.label === 'Fokus' ? `Fokusøkt i gang: ${fmtDur(intent.ms)}. Jeg sier ifra når tiden er ute.` : intent.label ? `Greit, jeg minner deg på «${intent.label}» om ${fmtDur(intent.ms)}.` : `Timer satt: ${fmtDur(intent.ms)}.`;
+      return { ok: true, text: txt, card: { kind: 'timer', ms: intent.ms, label: intent.label || '' } };
     }
     case 'timer-cancel': {
-      const n = state.timers.length; state.timers.forEach(x => P.clearTimer(x.handle)); state.timers = [];
-      return { ok: true, text: n ? `Avbrøt ${n} timer${n === 1 ? '' : 'e'}.` : 'Ingen aktive timere.' };
+      const hit = intent.label ? state.timers.filter(x => x.label === intent.label) : state.timers;
+      if (!hit.length) return { ok: true, text: intent.label ? 'Ingen aktiv fokusøkt.' : 'Ingen aktive timere.' };
+      hit.forEach(x => P.clearTimer(x.handle)); state.timers = state.timers.filter(x => !hit.includes(x));
+      return { ok: true, text: intent.label ? 'Fokusøkten er avbrutt.' : `Avbrøt ${hit.length} timer${hit.length === 1 ? '' : 'e'}.` };
     }
     case 'timer-list': {
       if (!state.timers.length) return { ok: true, text: 'Ingen aktive timere.' };

@@ -29,7 +29,24 @@ const cases = [
   ['5+3*2', { type: 'math', expr: '5+3*2' }],
   ['hvorfor er himmelen blå', { type: 'ask' }],
   ['avbryt alle timere', { type: 'timer-cancel' }],
+  ['fokus', { type: 'timer', ms: 1500000, label: 'Fokus' }],
+  ['fokus 45 min', { type: 'timer', ms: 2700000, label: 'Fokus' }],
+  ['start fokusøkt i 20 minutter', { type: 'timer', ms: 1200000, label: 'Fokus' }],
+  ['stopp fokus', { type: 'timer-cancel', label: 'Fokus' }],
 ];
+test('focus timer cancel only hits Fokus timers', async () => {
+  const P = mockP(), st = { timers: [] };
+  await execute(parse('fokus'), P, st);
+  await execute(parse('timer 5 min'), P, st);
+  assert.strictEqual(st.timers.length, 2);
+  const r = await execute(parse('stopp fokus'), P, st);
+  assert.match(r.text, /Fokusøkten er avbrutt/); assert.strictEqual(st.timers.length, 1); assert.strictEqual(st.timers[0].label, 'Timer');
+});
+test('focus timer completion says Bra jobba', async () => {
+  const P = mockP(), st = { timers: [] };
+  await execute(parse('fokus'), P, st);
+  P.fire(); assert.deepStrictEqual(P.calls[0], ['notify', 'Fokusøkten er over', 'Bra jobba! Ta en pause.']);
+});
 for (const [inp, exp] of cases) test('parse: ' + inp, () => {
   const r = parse(inp); assert.ok(r, 'null');
   for (const k of Object.keys(exp)) assert.deepStrictEqual(r[k], exp[k], `${k} of ${JSON.stringify(r)}`);

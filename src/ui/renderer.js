@@ -15,6 +15,7 @@ function idleInfo() {
   if (look.ishow === 'clock') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
   else if (look.ishow === 'date') t = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
   else if (look.ishow === 'battery' && navigator.getBattery) { navigator.getBattery().then(b => { if (isl.classList.contains('idleinfo')) $('liveR').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : ''); }); return; }
+  else if (look.ishow === 'weather') { loadWx(); t = wx ? wx.temp + '°' : ''; if (!t) { setTimeout(idleInfo, 1500); return; } }
   $('liveL').textContent = ''; $('liveR').textContent = t;
 }
 setInterval(() => { if (!document.hidden) idleInfo(); }, 5000);
@@ -38,7 +39,7 @@ const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt'
 let wx = null, wxAt = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
 function wxHtml() { return wx ? '<span class="wx"><svg viewBox="0 0 24 24" width="18" height="18">' + (WXI[wx.kind] || WXI.cloud) + '</svg>' + wx.temp + '°</span>' : ''; }
-function loadWx() { if (Date.now() - wxAt < 600000) return; wxAt = Date.now(); window.notch.weather().then((w) => { if (w) { wx = w; if (isl.classList.contains('wide')) fillNook(); } }).catch(() => {}); }
+function loadWx() { if (Date.now() - wxAt < 600000) return; wxAt = Date.now(); window.notch.weather().then((w) => { if (w) { wx = w; if (isl.classList.contains('wide')) fillNook(); if (isl.classList.contains('idleinfo')) idleInfo(); } }).catch(() => {}); }
 window.__setWx = (w) => { wx = w; wxAt = Date.now(); };
 function fillNook() {
   loadWx();
