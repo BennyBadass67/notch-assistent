@@ -91,12 +91,13 @@ function words(el, text, cls) {
   const d = document.createElement('div'); if (cls) d.className = cls; d.appendChild(frag); el.appendChild(d);
 }
 const ICON_VOL = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z" fill="#fff"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>';
+const ICON_SUN = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffd060" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd060" stroke="none"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>';
 function fmtT(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0') : m + ':' + String(x).padStart(2, '0'); }
 function el(html) { const t = document.createElement('div'); t.innerHTML = html.trim(); return t.firstChild; }
 function card(c, text) {
-  if (c.kind === 'volume') {
-    const v = c.op === 'mute' ? 0 : c.op === 'set' ? c.value : null;
-    const n = el('<div class="card"><div class="vol">' + ICON_VOL + '<div class="track"><i></i></div><span class="pct"></span></div></div>');
+  if (c.kind === 'volume' || c.kind === 'bright') {
+    const v = c.kind === 'bright' ? c.value : c.op === 'mute' ? 0 : c.op === 'set' ? c.value : null;
+    const n = el('<div class="card"><div class="vol">' + (c.kind === 'bright' ? ICON_SUN : ICON_VOL) + '<div class="track"><i></i></div><span class="pct"></span></div></div>');
     const bar = n.querySelector('i'), pct = n.querySelector('.pct');
     if (v == null) { bar.style.transform = 'scaleX(' + (c.op === 'up' ? .75 : .35) + ')'; pct.textContent = c.op === 'up' ? '↑' : '↓'; }
     else { requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transform = 'scaleX(' + v / 100 + ')'; })); pct.textContent = v + '%'; }

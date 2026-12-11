@@ -116,6 +116,8 @@ function parse(input, now) {
   if ((m = t.match(/^skru (?:det |den )?(opp|ned)$/))) return { type: 'volume', op: m[1] === 'opp' ? 'up' : 'down', value: 10 };
   if (/^(høyere|mer lyd)$/.test(t)) return { type: 'volume', op: 'up', value: 10 };
   if (/^(lavere|mindre lyd)$/.test(t)) return { type: 'volume', op: 'down', value: 10 };
+  if ((m = t.match(/^(?:lysstyrke|skjermlys|brightness)(?: (?:til )?(\d{1,3}))?$/))) return m[1] != null ? { type: 'bright', op: 'set', value: Math.min(100, +m[1]) } : { type: 'bright', op: 'get' };
+  if ((m = t.match(/^(?:lysstyrke|skjermlys) (opp|ned)(?: med)?(?: (\d{1,2}))?$/))) return { type: 'bright', op: m[1] === 'opp' ? 'up' : 'down', value: m[2] ? +m[2] : 10 };
 
   // --- timer / reminder ---
   { const cl = parseClock(t, now); if (cl) return cl; }
@@ -224,6 +226,14 @@ async function execute(intent, P, state) {
     case 'timer-list': {
       if (!state.timers.length) return { ok: true, text: 'Ingen aktive timere.' };
       return { ok: true, text: state.timers.map(x => `• ${x.label}: ${fmtDur(Math.max(0, x.due - P.now()))} igjen`).join('\n') };
+    }
+    case 'bright': {
+      const fail = { ok: false, text: 'Klarte ikke å endre lysstyrken (virker bare på laptop-skjerm).' };
+      if (intent.op === 'get') { const c = await P.brightGet(); return c == null ? fail : { ok: true, text: `Lysstyrken er ${c}%.`, card: { kind: 'bright', value: c } }; }
+      let v = intent.value;
+      if (intent.op !== 'set') { const c = await P.brightGet(); if (c == null) return fail; v = c + (intent.op === 'up' ? 1 : -1) * (intent.value || 10); }
+      const r = await P.brightSet(v);
+      return r == null ? fail : { ok: true, text: `Lysstyrke satt til ${r}%.`, card: { kind: 'bright', value: r } };
     }
     case 'countdown': {
       const days = Math.ceil((intent.at - P.now()) / 86400000);

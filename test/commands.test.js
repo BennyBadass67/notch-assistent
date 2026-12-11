@@ -33,6 +33,10 @@ const cases = [
   ['fokus 45 min', { type: 'timer', ms: 2700000, label: 'Fokus' }],
   ['start fokusøkt i 20 minutter', { type: 'timer', ms: 1200000, label: 'Fokus' }],
   ['stopp fokus', { type: 'timer-cancel', label: 'Fokus' }],
+  ['lysstyrke 50', { type: 'bright', op: 'set', value: 50 }],
+  ['lysstyrke', { type: 'bright', op: 'get' }],
+  ['skjermlys opp', { type: 'bright', op: 'up', value: 10 }],
+  ['lysstyrke ned med 20', { type: 'bright', op: 'down', value: 20 }],
 ];
 const NOW_CD = new Date(2025, 11, 11, 12, 0, 0);
 for (const [inp, exp] of [
@@ -73,6 +77,7 @@ function mockP() {
   return { calls,
     openApp: async n => calls.push(['app', n]), openUrl: async u => calls.push(['url', u]), volume: async (o, v) => calls.push(['vol', o, v]),
     find: async q => ['C:\\a\\' + q], lock: async () => calls.push(['lock']), notify: (t, b) => calls.push(['notify', t, b]),
+    brightGet: async () => 60, brightSet: async v => { calls.push(['bright', v]); return Math.max(0, Math.min(100, Math.round(v))); },
     now: () => 0, setTimer: (fn, ms) => { timers.push([fn, ms]); return timers.length; }, clearTimer: () => {},
     ask: async t => ({ ok: true, text: 'svar:' + t }), guessApp: async n => n === 'ok', fire: () => timers.forEach(t => t[0]()) };
 }
@@ -81,6 +86,13 @@ test('execute timer fires notify', async () => {
   const r = await execute(parse('minn meg på å drikke vann om 10 min'), P, st);
   assert.match(r.text, /drikke vann/); assert.strictEqual(st.timers.length, 1);
   P.fire(); assert.deepStrictEqual(P.calls[0], ['notify', 'Påminnelse', 'drikke vann']); assert.strictEqual(st.timers.length, 0);
+});
+test('execute bright set/up/down', async () => {
+  const P = mockP(), st = { timers: [] };
+  let r = await execute(parse('lysstyrke 50'), P, st); assert.deepStrictEqual(P.calls.pop(), ['bright', 50]); assert.match(r.text, /50%/); assert.deepStrictEqual(r.card, { kind: 'bright', value: 50 });
+  r = await execute(parse('lysstyrke opp'), P, st); assert.deepStrictEqual(P.calls.pop(), ['bright', 70]);
+  r = await execute(parse('lysstyrke ned med 20'), P, st); assert.deepStrictEqual(P.calls.pop(), ['bright', 40]);
+  r = await execute(parse('lysstyrke'), P, st); assert.match(r.text, /60%/);
 });
 test('execute volume/app/url/math/find', async () => {
   const P = mockP(), st = { timers: [] };

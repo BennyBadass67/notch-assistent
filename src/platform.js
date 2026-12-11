@@ -52,6 +52,15 @@ $roots | ? { Test-Path $_ } | % { Get-ChildItem $_ -Recurse -Depth 6 -Filter "*$
     const r = await ps(script, { NOTCH_ARG: q }, 25000);
     return r.out ? r.out.split(/\r?\n/).filter(Boolean) : [];
   },
+  async brightGet() {
+    const r = await ps('(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop).CurrentBrightness', {}, 8000);
+    const n = parseInt(r.out, 10); return r.ok && Number.isFinite(n) ? n : null;
+  },
+  async brightSet(v) {
+    v = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    const r = await ps('(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop).WmiSetBrightness(1,$env:NOTCH_V) | Out-Null; "OK"', { NOTCH_V: String(v) }, 8000);
+    return r.ok ? v : null;
+  },
   lock: () => new Promise(r => execFile('rundll32.exe', ['user32.dll,LockWorkStation'], () => r())),
   now: () => Date.now(),
   setTimer: (fn, ms) => setTimeout(fn, ms),
