@@ -506,3 +506,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
   #island #out .w{opacity:1;transform:none;filter:none}
   #island #aura{opacity:0}
 }
+
+#nook .apps{max-height:215px;overflow:auto;scrollbar-width:thin;padding:3px}
+#nook button.at{border:0;font-family:var(--ff);min-width:0}
+#nook button.at:focus-visible{outline:2px solid var(--c1);outline-offset:1px}
+#nook .at[hidden]{display:none}
+#nook .atform{gap:6px}
+#nook .atform input{min-width:0}
+#nook .atform button{border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:600 11.5px var(--ff);padding:5px 10px;cursor:pointer}

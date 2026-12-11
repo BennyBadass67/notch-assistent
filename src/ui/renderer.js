@@ -666,7 +666,7 @@ let customApps = [];
 function renderApps() {
   const g = $('appgrid'); if (!g) return;
   const tiles = APPT.map((a) => ({ n: a[0], c: a[1], cmd: a[2] })).concat(customApps.map((a) => ({ n: a.name, c: acolor(a.name), cmd: 'åpne ' + a.name, custom: 1 })));
-  g.innerHTML = tiles.map((t, i) => '<div class="at' + (t.custom ? ' custom' : '') + '" data-i="' + i + '"' + (t.custom ? ' title="Høyreklikk for å fjerne"' : '') + '><span style="background:' + t.c + '">' + esc(t.n[0].toUpperCase()) + '</span><b>' + esc(t.n) + '</b></div>').join('') + '<div class="at add" title="Legg til egen app"><span>+</span><b>Legg til</b></div>';
+  g.innerHTML = tiles.map((t, i) => '<button type="button" class="at' + (t.custom ? ' custom' : '') + '" data-i="' + i + '"' + (t.custom ? ' title="Høyreklikk for å fjerne"' : '') + '><span style="background:' + t.c + '">' + esc(t.n[0].toUpperCase()) + '</span><b>' + esc(t.n) + '</b></button>').join('') + '<button type="button" class="at add" title="Legg til egen app"><span>+</span><b>Legg til</b></button>';
   g.querySelectorAll('.at').forEach((e) => {
     if (e.classList.contains('add')) { e.addEventListener('click', (ev) => { ev.stopPropagation(); appAddForm(g); }); return; }
     const t = tiles[+e.dataset.i];
@@ -676,14 +676,21 @@ function renderApps() {
 }
 function appAddForm(g) {
   const add = g.querySelector('.at.add'); if (!add || g.querySelector('.atform')) return;
-  add.style.display = 'none';
-  const f = document.createElement('div'); f.className = 'atform';
-  const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Appnavn, f.eks. Roblox'; inp.maxLength = 20; inp.spellcheck = false;
-  f.appendChild(inp); g.appendChild(f); inp.focus();
-  const done = (save) => { const v = inp.value.trim(); f.remove(); add.style.display = ''; if (save && v && window.notch.appsAdd) window.notch.appsAdd(v).then((l) => { customApps = l || []; renderApps(); }).catch(() => {}); };
-  inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(true); if (ev.key === 'Escape') done(false); });
-  inp.addEventListener('mousedown', (ev) => ev.stopPropagation());
-  inp.addEventListener('blur', () => done(true));
+  add.hidden = true;
+  const f = el('<form class="atform"><input type="text" aria-label="Appnavn" placeholder="Appnavn, f.eks. Roblox" maxlength="20" spellcheck="false" required><button type="submit">Legg til</button><button type="button">Avbryt</button></form>');
+  const [save, cancel] = f.querySelectorAll('button');
+  const input = f.querySelector('input');
+  const close = () => { f.remove(); add.hidden = false; add.focus(); layout(); };
+  cancel.onclick = close;
+  f.onsubmit = async (event) => {
+    event.preventDefault();
+    const name = input.value.trim(); if (!name || save.disabled) return;
+    save.disabled = true;
+    try { customApps = await window.notch.appsAdd(name); renderApps(); g.querySelector('.at.add')?.focus(); layout(); }
+    catch { save.disabled = false; save.textContent = 'Prøv igjen'; }
+  };
+  f.onkeydown = (event) => { if (event.key === 'Escape') { event.stopPropagation(); close(); } };
+  g.prepend(f); g.scrollTop = 0; input.focus(); layout();
 }
 renderApps();
 

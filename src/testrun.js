@@ -9,6 +9,18 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'appform') {
+      await sleep(700);
+      const js = t => win.webContents.executeJavaScript(t);
+      await js(`wideSet(true); document.querySelector('[data-t=apps]').click();
+        document.querySelector('.at.add').click();
+        const input = document.querySelector('.atform input'); input.value = 'Ikke lagre'; input.blur();
+        if (!document.querySelector('.atform') || document.querySelector('.at.add').tagName !== 'BUTTON') throw new Error('Blur saved the app');`);
+      await sleep(800); await shot('app-form');
+      await js(`document.querySelector('.atform [type=button]').click();
+        if (document.querySelector('.atform') || document.querySelector('.at.add').hidden) throw new Error('Cancel did not restore add button');`);
+      console.log('APP FORM QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'reducedmotion') {
       await sleep(700); setOpen(true); await sleep(300);
       win.webContents.debugger.attach('1.3');
