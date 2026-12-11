@@ -14,6 +14,7 @@ function idleInfo() {
   const d = new Date(); let t = '';
   if (look.ishow === 'clock') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
   else if (look.ishow === 'date') t = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
+  else if (look.ishow === 'clockdate') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
   else if (look.ishow === 'battery' && navigator.getBattery) { navigator.getBattery().then(b => { if (isl.classList.contains('idleinfo')) $('liveR').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : ''); }); return; }
   else if (look.ishow === 'weather') { loadWx(); t = wx ? wx.temp + '°' : ''; if (!t) { setTimeout(idleInfo, 1500); return; } }
   $('liveL').textContent = ''; $('liveR').textContent = t;
