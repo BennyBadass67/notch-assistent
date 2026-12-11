@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const isl = $('island'), inp = $('inp'), out = $('out'), content = $('content');
 let isOpen = false, speaking = false, closeT = null, hover = false, audio = null, timers = [], speakOn = true;
 const hist = []; let hi = -1;
-let commandView = 0, suggestionView = 0, openNookOnClose = false;
+let commandView = 0, suggestionView = 0, keyboardNook = false;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
 let look = { eyes: 1, es: 16, ec: '#ffffff', ears: 1, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620 };
@@ -166,9 +166,9 @@ document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
-document.addEventListener('mousemove', (e) => { if (scrub) return; const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); { const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6; if (isl.classList.contains('wide')) { if (!ins) { clearTimeout(miniT); miniT = setTimeout(() => wideSet(false), 450); } else clearTimeout(miniT); } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) { clearTimeout(miniT); if (!isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(true), 160); } else { clearTimeout(miniT); if (isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(false), 380); } } const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
+document.addEventListener('mousemove', (e) => { if (scrub) return; const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); { const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6; if (isl.classList.contains('wide')) { if (!ins && !keyboardNook) { clearTimeout(miniT); miniT = setTimeout(() => wideSet(false), 450); } else clearTimeout(miniT); } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) { clearTimeout(miniT); if (!isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(true), 160); } else { clearTimeout(miniT); if (isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(false), 380); } } const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
 isl.addEventListener('click', (e) => { if (e.target.closest('#music button, #pbar')) return; if (isl.classList.contains('mini')) { wideSet(true); return; } if (isl.classList.contains('wide')) return; if (!isOpen) { miniSet(false); window.notch.open(); } });
-document.addEventListener('mouseleave', () => { if (scrub) return; hover = false; setInteractive(false); clearTimeout(miniT); miniSet(false); wideSet(false); });
+document.addEventListener('mouseleave', () => { if (scrub) return; hover = false; setInteractive(false); clearTimeout(miniT); miniSet(false); if (!keyboardNook) wideSet(false); });
 
 function words(el, text, cls) {
   const frag = document.createDocumentFragment(); const ws = text.split(/(\s+)/); let i = 0;
@@ -308,12 +308,13 @@ async function speakSubtitled(text, r, tts = window.notch) {
 }
 
 // --- open/close ---
-window.notch.on('state', ({ open, speak: sp }) => {
+window.notch.on('state', ({ open, speak: sp, nook }) => {
+  const wasKeyboardNook = keyboardNook; keyboardNook = Boolean(nook);
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; if (sp !== undefined) speakOn = sp;
   endScrub(false);
   if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
-  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (openNookOnClose) { openNookOnClose = false; wideSet(true); } }
+  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;
 function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('forceshow') && !isl.classList.contains('livemode') && !speaking); }
@@ -509,7 +510,7 @@ async function submitCommand(run = window.notch.cmd) {
   try { r = await run(t); } catch { r = null; }
   if (!isOpen || view !== commandView) return;
   if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
-  if (r.nook) { openNookOnClose = true; window.notch.close(); return; }
+  if (r.nook) { window.notch.openNook(); return; }
   if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
   const sub = r.speak && r.text && speakOn && !r.card && !r.files;
   if (sub) speakSubtitled(r.text, r);
@@ -519,7 +520,7 @@ async function submitCommand(run = window.notch.cmd) {
     else if (r.ok && !r.files && typeof r.text === 'string' && !r.text.includes('\n') && r.text.length < 90) scheduleClose(1800);
   }
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { if (e.target.tagName === 'SPAN') { inp.value = e.target.textContent; inp.focus(); } });
 layout();
 

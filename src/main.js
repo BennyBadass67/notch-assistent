@@ -65,12 +65,15 @@ function grabFocus() {
     win.webContents.focus(); win.webContents.send('focus-input');
   }, ms);
 }
-function setOpen(v) {
+let nookFocused = false;
+function setOpen(v, keepNook = false) {
+  nookFocused = !v && keepNook;
   open = v; passiveOpen = false;
   if (v) {
     place(); win.webContents.send('state', { open: true, speak: cfg.speak }); grabFocus();
   } else {
-    win.webContents.send('state', { open: false });
+    win.webContents.send('state', { open: false, nook: nookFocused });
+    if (nookFocused) { win.setIgnoreMouseEvents(false); return; }
     win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); // give focus back to the app underneath
   }
 }
@@ -96,7 +99,7 @@ function createWindow() {
   win.webContents.once('did-finish-load', () => pushCfg());
   win.once('ready-to-show', () => { place(); win.setIgnoreMouseEvents(!TEST, { forward: true }); win.showInactive(); try { applyCorners(); } catch {} whatsNew(); startBt(); startVol(); if (cfg.portalKey && !TEST) startPortal().catch(() => {}); top(); pushCfg(); });
   // never hide on focus loss unless the user asks for it
-  win.on('blur', () => { if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
+  win.on('blur', () => { if (nookFocused) setOpen(false); else if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
   win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
   try { powerMonitor.on('resume', () => { log('resume from sleep'); setTimeout(() => { try { place(); top(true); if (!TEST) require('./zorder').start(win, log); } catch {} }, 1500); }); powerMonitor.on('unlock-screen', () => setTimeout(() => { try { place(); top(true); } catch {} }, 800)); } catch {}
@@ -467,6 +470,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   });
   ipcMain.handle('cmd', async (_e, text) => { const t0 = Date.now(); const r = await handle(text); log('cmd total', (Date.now() - t0) + 'ms', 'len', String(text || '').length); return r; });
   ipcMain.on('close', () => setOpen(false));
+  ipcMain.on('nook:open', (e) => { if (e.sender === win.webContents && open) setOpen(false, true); });
   ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
   ipcMain.on('open', () => { if (!open) setOpen(true); });
   ipcMain.handle('update:avail', () => updActive || (updAvail ? { phase: 'available', to: updAvail, from: app.getVersion() } : null));

@@ -14,10 +14,11 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
       await win.webContents.executeJavaScript("showIdle=false; window.__setWx({kind:'partly',temp:3});");
       await type('åpne nook'); await sleep(950);
       const opened = await win.webContents.executeJavaScript("isl.classList.contains('wide') && !isl.classList.contains('hidden') && !isOpen && !hasMusic()");
-      if (!opened) throw new Error('Nook did not open without music while idle is hidden');
+      if (!opened || !win.isFocusable()) throw new Error('Nook opened without keyboard focus');
+      if (!await win.webContents.executeJavaScript("document.activeElement.matches('#nook .tab.on')")) throw new Error('Selected tab did not receive focus');
       await shot('nook-no-music');
-      await win.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
-      if (await win.webContents.executeJavaScript("isl.classList.contains('wide') || !isl.classList.contains('hidden')")) throw new Error('Escape did not restore hidden idle state');
+      await win.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); await sleep(120);
+      if (win.isFocusable() || await win.webContents.executeJavaScript("isl.classList.contains('wide') || !isl.classList.contains('hidden')")) throw new Error('Escape did not restore hidden idle state');
       console.log('NOOK COMMAND QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'nooktabs') {
