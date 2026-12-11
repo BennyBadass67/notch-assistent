@@ -514,3 +514,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #nook .atform{gap:6px}
 #nook .atform input{min-width:0}
 #nook .atform button{border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:600 11.5px var(--ff);padding:5px 10px;cursor:pointer}
+
+#island #music .mc button:disabled{opacity:.32;cursor:default;transform:none}
+#island #pbar[aria-disabled=true]{opacity:.4}

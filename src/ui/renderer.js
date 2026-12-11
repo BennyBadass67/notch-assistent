@@ -384,6 +384,7 @@ const onMedia = (m) => {
   m = { ...m, posAt: Date.now() };
   if (m.status !== 'none' && hasMusic() && m.status === mediaNow.status && m.title === mediaNow.title && m.artist === mediaNow.artist && !m.art) {
     Object.assign(mediaNow, m);
+    syncSeekControls();
     return;
   }
   applyMedia(m);
@@ -446,21 +447,34 @@ function applyMedia(m) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
   }
   if (changed) { document.querySelectorAll('#music .art, .mini-art, #nook .nart').forEach((e) => { e.classList.remove('artin'); void e.offsetWidth; e.classList.add('artin'); }); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
-  refreshLive(); applyArt(m); updateNookMedia(); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
+  syncSeekControls(); refreshLive(); applyArt(m); updateNookMedia(); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
 }
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;
 const curPos = () => (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Date.now() - (mediaNow.posAt || Date.now())) / 1000 : 0);
 const mm = (x) => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
-function seekTo(x) { mediaNow.pos = Math.max(0, Math.min(mediaNow.dur || 0, x)); mediaNow.posAt = Date.now(); window.notch.media('seek ' + mediaNow.pos.toFixed(1)); }
+function seekDuration() { const d = Number(mediaNow.dur); return hasMusic() && Number.isFinite(d) && d > 0 ? d : 0; }
+function seekTo(x, send = window.notch.media) {
+  const duration = seekDuration(); if (!duration || !Number.isFinite(x)) return;
+  mediaNow.pos = Math.max(0, Math.min(duration, x)); mediaNow.posAt = Date.now(); send('seek ' + mediaNow.pos.toFixed(1));
+}
 document.querySelectorAll('#music button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
 function mixState() { document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf); document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0); }
 setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
 const pbar = $('pbar');
 let scrub = null;
+const seekButtons = [...document.querySelectorAll('#music [data-c=back],#music [data-c=fwd]')];
+function syncSeekControls() {
+  const enabled = Boolean(seekDuration());
+  if (!enabled) endScrub(false);
+  for (const btn of seekButtons) { btn.disabled = !enabled; btn.title = enabled ? '' : 'Kan ikke spole: ukjent lengde'; }
+  pbar.tabIndex = enabled ? 0 : -1;
+  pbar.title = enabled ? '' : 'Kan ikke spole: ukjent lengde';
+  renderProgress();
+}
 function renderProgress() {
-  const d = Math.max(0, Number(mediaNow.dur) || 0);
+  const d = seekDuration();
   const p = Math.max(0, Math.min(scrub?.position ?? curPos(), d || 1e9));
   pbar.setAttribute('aria-disabled', String(!d));
   pbar.setAttribute('aria-valuemax', String(Math.round(d)));
@@ -481,11 +495,11 @@ function endScrub(commit) {
   const s = scrub; scrub = null;
   pbar.classList.remove('scrubbing');
   if (pbar.hasPointerCapture(s.id)) pbar.releasePointerCapture(s.id);
-  if (commit && mediaNow.dur > 0) seekTo(s.position);
+  if (commit && seekDuration()) seekTo(s.position);
   renderProgress();
 }
 pbar.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || scrub || !(mediaNow.dur > 0)) return;
+  if (e.button !== 0 || scrub || !seekDuration()) return;
   e.preventDefault(); clearTimeout(miniT);
   scrub = { id: e.pointerId, position: 0 }; pbar.setPointerCapture(e.pointerId);
   pbar.classList.add('scrubbing'); scrubAt(e.clientX);
@@ -497,7 +511,7 @@ pbar.addEventListener('lostpointercapture', () => endScrub(false));
 pbar.addEventListener('click', (e) => e.stopPropagation());
 pbar.addEventListener('keydown', (e) => {
   const movement = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
-  if (!(mediaNow.dur > 0) || !(e.key in movement || e.key === 'Home' || e.key === 'End')) return;
+  if (!seekDuration() || !(e.key in movement || e.key === 'Home' || e.key === 'End')) return;
   e.preventDefault();
   seekTo(e.key === 'Home' ? 0 : e.key === 'End' ? mediaNow.dur : curPos() + movement[e.key]);
   renderProgress();

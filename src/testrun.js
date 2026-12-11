@@ -9,6 +9,17 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'seekunknown') {
+      await sleep(650);
+      const js = t => win.webContents.executeJavaScript(t);
+      await js(`onMedia({title:'Testspor',artist:'Notch',status:'Paused',pos:12,dur:0}); miniSet(true);
+        let sent = false; seekTo(30, () => { sent = true; });
+        if (sent || mediaNow.pos !== 12 || !seekButtons.every(b=>b.disabled) || pbar.tabIndex !== -1) throw new Error('Unknown duration submitted seek');`);
+      await sleep(850); await shot('seek-unavailable');
+      await js(`onMedia({title:'Testspor',artist:'Notch',status:'Paused',pos:12,dur:120});
+        if (seekButtons.some(b=>b.disabled) || pbar.tabIndex !== 0) throw new Error('Known duration did not restore seek');`);
+      console.log('SEEK QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'appform') {
       await sleep(700);
       const js = t => win.webContents.executeJavaScript(t);
