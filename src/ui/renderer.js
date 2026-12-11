@@ -27,7 +27,7 @@ function layout() {
   if (isl.classList.contains('pop') && !isOpen) setSize(250, Math.max(40, look.ih + 8), 22);
   else if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
   else if (isl.classList.contains('sneak')) setSize(290, Math.min(120, content.offsetHeight + 6), 22);
-  else if (isl.classList.contains('wide')) setSize(520, Math.min(230, content.offsetHeight + 4), 28);
+  else if (isl.classList.contains('wide')) setSize(520, Math.min(280, content.offsetHeight + 4), 28);
   else if (isl.classList.contains('mini')) setSize(378, 190, 38);
   else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(250, look.iw + 90) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
@@ -203,7 +203,7 @@ function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && 
 window.notch.on('look', (l) => applyLook(l));
 window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
-window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
+window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); if (c.customApps) { customApps = c.customApps; renderApps(); } showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
 window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
 window.notch.on('focus-input', () => { if (isOpen) { inp.focus({ preventScroll: true }); } });
 window.addEventListener('focus', () => { if (isOpen) inp.focus(); });
@@ -398,7 +398,32 @@ if (navigator.getBattery) navigator.getBattery().then((b) => { let first = true,
 
 // --- Apper: launcher tiles in the Nook ---
 const APPT = [['Chrome', '#4285f4', 'åpne chrome'], ['YouTube', '#ff0033', 'åpne youtube'], ['Spotify', '#1db954', 'åpne spotify'], ['Discord', '#5865f2', 'åpne discord'], ['WhatsApp', '#25d366', 'åpne whatsapp'], ['Filer', '#f5b942', 'åpne filutforsker'], ['Kalkulator', '#8e8e93', 'åpne kalkulator'], ['Innstillinger', '#636366', 'åpne innstillinger']];
-(() => { const g = $('appgrid'); if (!g) return; g.innerHTML = APPT.map((a, i) => '<div class="at" data-i="' + i + '"><span style="background:' + a[1] + '">' + esc(a[0][0]) + '</span><b>' + esc(a[0]) + '</b></div>').join(''); g.querySelectorAll('.at').forEach((e) => e.addEventListener('click', (ev) => { ev.stopPropagation(); e.classList.add('go'); setTimeout(() => e.classList.remove('go'), 500); window.notch.cmd(APPT[+e.dataset.i][2]).catch(() => {}); })); })();
+const APAL = ['#5aa0ff', '#b36bff', '#ff6ab0', '#4ade80', '#f5b942', '#ff7a59', '#38bdf8', '#a3e635'];
+function acolor(n) { let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return APAL[h % APAL.length]; }
+let customApps = [];
+function renderApps() {
+  const g = $('appgrid'); if (!g) return;
+  const tiles = APPT.map((a) => ({ n: a[0], c: a[1], cmd: a[2] })).concat(customApps.map((a) => ({ n: a.name, c: acolor(a.name), cmd: 'åpne ' + a.name, custom: 1 })));
+  g.innerHTML = tiles.map((t, i) => '<div class="at' + (t.custom ? ' custom' : '') + '" data-i="' + i + '"' + (t.custom ? ' title="Høyreklikk for å fjerne"' : '') + '><span style="background:' + t.c + '">' + esc(t.n[0].toUpperCase()) + '</span><b>' + esc(t.n) + '</b></div>').join('') + '<div class="at add" title="Legg til egen app"><span>+</span><b>Legg til</b></div>';
+  g.querySelectorAll('.at').forEach((e) => {
+    if (e.classList.contains('add')) { e.addEventListener('click', (ev) => { ev.stopPropagation(); appAddForm(g); }); return; }
+    const t = tiles[+e.dataset.i];
+    e.addEventListener('click', (ev) => { ev.stopPropagation(); e.classList.add('go'); setTimeout(() => e.classList.remove('go'), 500); window.notch.cmd(t.cmd).catch(() => {}); });
+    if (t.custom) e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (window.notch.appsDel) window.notch.appsDel(t.n).then((l) => { customApps = l || []; renderApps(); }).catch(() => {}); });
+  });
+}
+function appAddForm(g) {
+  const add = g.querySelector('.at.add'); if (!add || g.querySelector('.atform')) return;
+  add.style.display = 'none';
+  const f = document.createElement('div'); f.className = 'atform';
+  const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Appnavn, f.eks. Roblox'; inp.maxLength = 20; inp.spellcheck = false;
+  f.appendChild(inp); g.appendChild(f); inp.focus();
+  const done = (save) => { const v = inp.value.trim(); f.remove(); add.style.display = ''; if (save && v && window.notch.appsAdd) window.notch.appsAdd(v).then((l) => { customApps = l || []; renderApps(); }).catch(() => {}); };
+  inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(true); if (ev.key === 'Escape') done(false); });
+  inp.addEventListener('mousedown', (ev) => ev.stopPropagation());
+  inp.addEventListener('blur', () => done(true));
+}
+renderApps();
 
 // --- perf log: frame times during island animations (copied with «kopier feillogg») ---
 (function () {

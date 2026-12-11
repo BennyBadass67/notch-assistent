@@ -14,7 +14,7 @@ let win, settingsWin, tray, open = false, hookRef, updater, autoTimer = null, qu
 const state = { timers: [] };
 const history = [];
 let cfgPath;
-const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, portalKey: '', corners: false, music: true, mediaSource: 'auto', localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', ears: 1, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
+const DEFAULTS = { showIdle: true, textKey: 'left-ctrl', alwaysOnTop: true, speak: true, voice: 'finn', aiEnabled: true, macApplied: 0, aiMode: 'always', autoUpdate: true, autoInstall: true, closeOnBlur: false, seenVer: '', hello: false, portalKey: '', corners: false, music: true, mediaSource: 'auto', localModel: '', screenAI: false, clipboardHistory: false, control: false, proactive: false, customApps: [], proactiveLevel: 'normal', quietFrom: 22, quietTo: 8, look: { c1: '#5aa0ff', c2: '#b36bff', c3: '#ff6ab0', glow: 100, radius: 32, fs: 20, bg: 'black', width: 620, eyes: 1, es: 16, ec: '#ffffff', ears: 1, iw: 170, ih: 30, ir: 15, ig: 0, breathe: 1, ishow: 'none', snd: 0, speed: 100, op: 100, tc: '#ffffff', font: 'system' } };
 let cfg = Object.assign({}, DEFAULTS);
 
 function log(...a) { try { const f = path.join(app.getPath('userData'), 'log.txt'); try { if (fs.statSync(f).size > 512 * 1024) { fs.copyFileSync(f, f + '.old'); fs.writeFileSync(f, ''); } } catch {} fs.appendFileSync(f, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {} }
@@ -33,7 +33,7 @@ function place() {
 // MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
 function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
 function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
-function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' } }); }
+function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' }, customApps: cfg.customApps || [] }); }
 let lastTimersJson = '';
 function timersFile() { return path.join(app.getPath('userData'), 'timers.json'); }
 let timersReady = false;
@@ -480,6 +480,8 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.on('raise', () => top());
   ipcMain.handle('lyrics', (_e, a) => require('./lyrics').get(a, log));
   ipcMain.handle('weather', () => require('./weather').get().catch(() => null));
+  ipcMain.handle('apps:add', (_e, name) => { cfg.customApps = require('./apps').addApp(cfg.customApps, name); saveCfg(); pushCfg(); return cfg.customApps; });
+  ipcMain.handle('apps:del', (_e, name) => { cfg.customApps = require('./apps').delApp(cfg.customApps, name); saveCfg(); pushCfg(); return cfg.customApps; });
   ipcMain.handle('notes:get', () => require('./notes').get());
   ipcMain.handle('notes:set', (_e, t) => require('./notes').set(t));
   ipcMain.handle('tray:list', () => trayItems);
