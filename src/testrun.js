@@ -9,6 +9,16 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'longtimer') {
+      await sleep(650);
+      await win.webContents.executeJavaScript(`if (fmtT(-1000) !== '0:00' || fmtT(3661000) !== '1:01:01') throw new Error('Wrong timer format');
+        timers = [{label:'Lang timer',due:Date.now()+4500000}]; refreshLive();
+        if ($('liveR').textContent !== '1:15:00') throw new Error('Long timer hours missing');`);
+      await sleep(650); await shot('long-timer');
+      await win.webContents.executeJavaScript(`timers = []; swStart = Date.now()-7263000; refreshLive();
+        if ($('liveR').textContent !== '2:01:03') throw new Error('Long stopwatch hours missing');`);
+      console.log('LONG TIMER QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'vizlifecycle') {
       await sleep(650);
       await win.webContents.executeJavaScript(`(async () => {

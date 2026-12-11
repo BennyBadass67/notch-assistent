@@ -94,7 +94,7 @@ for (const tab of nookTabs) {
   });
 }
 let camS = null, camRequest = null;
-function fmtT(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
+function fmtT(ms) { const s = Number.isFinite(ms) ? Math.max(0, Math.round(ms / 1000)) : 0, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
 let timerListKey = null;
 function drawTims() {
   const list = $('timlist');
@@ -216,7 +216,6 @@ function words(el, text, cls) {
 }
 const ICON_VOL = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z" fill="#fff"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>';
 const ICON_SUN = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffd060" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd060" stroke="none"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>';
-function fmtT(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0') : m + ':' + String(x).padStart(2, '0'); }
 function el(html) { const t = document.createElement('div'); t.innerHTML = html.trim(); return t.firstChild; }
 function card(c, text) {
   if (c.kind === 'volume' || c.kind === 'bright') {
@@ -368,7 +367,6 @@ let swStart = 0;
 window.notch.on('sw', (s) => { swStart = s || 0; refreshLive(); });
 
 // --- live activity (timer countdown in the idle notch) ---
-function fmt(ms) { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); }
 window.__media = (m) => window.dispatchEvent(new CustomEvent('media-in', { detail: m }));
 let mediaNow = { status: 'none' };
 const hasMusic = () => mediaNow.status !== 'none' && (mediaNow.title || mediaNow.artist);
@@ -528,8 +526,8 @@ function refreshLive() {
   if (live) { isl.classList.remove('idleinfo'); delete $('liveR').dataset.mode; }
   else if (leaveLive || !isOpen) idleInfo();
   if (t || sw) { $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
-  if (t) { $('liveR').textContent = fmt(t.due - Date.now()); }
-  else if (sw) { $('liveR').textContent = fmt(Date.now() - swStart); }
+  if (t) { $('liveR').textContent = fmtT(t.due - Date.now()); }
+  else if (sw) { $('liveR').textContent = fmtT(Date.now() - swStart); }
   else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = curLine && mediaNow.status === 'Playing' ? short(curLine, 34) : short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
   if (!mus) { $('liveM').textContent = ''; }
   if (!isOpen) layout(); applyHidden();
