@@ -9,6 +9,19 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'reducedmotion') {
+      await sleep(700); setOpen(true); await sleep(300);
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{name:'prefers-reduced-motion',value:'reduce'}] });
+      const js = t => win.webContents.executeJavaScript(t);
+      await js(`window.__show({ok:true,text:'Svaret vises uten animasjon.'});
+        if (getComputedStyle(isl).transitionDuration !== '0s' || getComputedStyle(out.querySelector('.w')).opacity !== '1') throw new Error('Reduced motion did not settle answer');`);
+      await sleep(450); await shot('reduced-motion');
+      await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{name:'prefers-reduced-motion',value:'no-preference'}] });
+      if (!await js(`parseFloat(getComputedStyle(isl).transitionDuration) > 0`)) throw new Error('Default animation changed');
+      win.webContents.debugger.detach();
+      console.log('MOTION QA: reduced and default transitions passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nookmedia') {
       await sleep(650);
       const js = t => win.webContents.executeJavaScript(t);
