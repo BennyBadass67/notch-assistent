@@ -270,26 +270,46 @@ const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 let lastPlayAt = 0, noneT = null;
 const onMedia = (m) => {
   m = m || { status: 'none' };
-  if (m.status !== 'none' && hasMusic() && m.status === mediaNow.status && m.title === mediaNow.title && m.artist === mediaNow.artist && !m.art) { mediaNow.pos = m.pos; mediaNow.dur = m.dur; mediaNow.posAt = Date.now(); return; }
-  m.posAt = Date.now();
-  if (m.status === 'none' && hasMusic()) { clearTimeout(noneT); noneT = setTimeout(() => applyMedia({ status: 'none' }), 4000); return; }   // ignore short 'none' blips (track change) so the pill does not flip size
-  clearTimeout(noneT); applyMedia(m);
+  if (m.status === 'none' && hasMusic()) {
+    if (!noneT) noneT = setTimeout(() => { noneT = null; applyMedia({ status: 'none' }); }, 4000);
+    return;
+  }
+  clearTimeout(noneT); noneT = null;
+  m = { ...m, posAt: Date.now() };
+  if (m.status !== 'none' && hasMusic() && m.status === mediaNow.status && m.title === mediaNow.title && m.artist === mediaNow.artist && !m.art) {
+    Object.assign(mediaNow, m);
+    return;
+  }
+  applyMedia(m);
 };
 let artKey = '', artData = '';
 function avgColor(src, cb) { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let R = 0, G = 0, B = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); const w = 1 + (mx - mn) / 40; R += d[i] * w; G += d[i + 1] * w; B += d[i + 2] * w; n += w; } R /= n; G /= n; B /= n; const k = 190 / Math.max(R, G, B, 1); cb('rgb(' + Math.min(255, R * k | 0) + ',' + Math.min(255, G * k | 0) + ',' + Math.min(255, B * k | 0) + ')'); } catch { cb(''); } }; im.onerror = () => cb(''); im.src = src; }
 function applyArt(m) {
   const key = (m.title || '') + '|' + (m.artist || '');
-  if (m.art) { artData = 'data:image/jpeg;base64,' + m.art; artKey = key; } else if (key !== artKey) { artData = ''; artKey = key; }
+  const previous = artData;
+  if (m.art) artData = 'data:image/jpeg;base64,' + m.art;
+  else if (key !== artKey) artData = '';
+  artKey = key;
   const url = artData ? 'url("' + artData + '")' : '';
-  for (const el of [document.querySelector('#music .art'), document.querySelector('.mini-art')]) if (el) { el.classList.toggle('hasart', !!url); el.style.backgroundImage = url; }
-  if (artData) avgColor(artData, (c) => document.documentElement.style.setProperty('--mc', c || ''));
-  else document.documentElement.style.removeProperty('--mc');
+  for (const el of document.querySelectorAll('#music .art, .mini-art, #nkart')) {
+    el.classList.toggle('hasart', !!url);
+    if ((previous !== artData || el.dataset.hasCover !== String(!!url))) el.style.backgroundImage = url;
+    el.dataset.hasCover = String(!!url);
+  }
+  if (artData === previous) return;
+  const root = document.documentElement.style;
+  root.removeProperty('--mc');
+  if (artData) {
+    const src = artData;
+    avgColor(src, (c) => { if (src === artData && c) root.setProperty('--mc', c); });
+  }
 }
 // --- synced lyrics (LRCLIB via main), word by word ---
 let ly = { k: '', lines: null }, curLine = '', lyIdx = -2, lyWords = [];
 function loadLyrics(m) {
-  const k = (m.title || '') + '|' + (m.artist || ''); if (!m.title || k === ly.k) return;
-  ly = { k, lines: null }; setLy(-1); window.notch.lyrics({ title: m.title, artist: m.artist, dur: m.dur }).then((l) => { if (ly.k === k) { ly.lines = l; lyIdx = -2; } }).catch(() => {});
+  const k = m.title ? (m.title || '') + '|' + (m.artist || '') : ''; if (k === ly.k) return;
+  const pending = ly = { k, lines: null }; setLy(-1);
+  if (k) window.notch.lyrics({ title: m.title, artist: m.artist, dur: m.dur }).then((l) => { if (ly === pending) { ly.lines = l; lyIdx = -2; } }).catch(() => {});
 }
 window.__setLyrics = (lines, pos) => { ly = { k: (mediaNow.title || '') + '|' + (mediaNow.artist || ''), lines }; lyIdx = -2; if (pos != null) { mediaNow.pos = pos; mediaNow.posAt = Date.now(); } };
 function setLy(i) {
@@ -314,8 +334,10 @@ function applyMedia(m) {
   const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
   mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
   isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
-  const t = document.querySelector('#music .mtt'), a = document.querySelector('#music .mta'); if (t.textContent !== (m.title || '')) { t.textContent = m.title || ''; a.textContent = m.artist || ''; }
-  if (!m.art && mediaNow !== m) {}
+  if (!on) { miniSet(false); clearTimeout(sneakT); isl.classList.remove('sneak'); }
+  for (const [selector, text] of [['#music .mtt', m.title], ['#music .mta', m.artist]]) {
+    const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
+  }
   if (changed) { document.querySelectorAll('#music .art, .mini-art, #nook .nart').forEach((e) => { e.classList.remove('artin'); void e.offsetWidth; e.classList.add('artin'); }); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
   refreshLive(); applyArt(m); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
 }

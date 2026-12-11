@@ -9,6 +9,24 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'musicgap') {
+      await sleep(650);
+      const art = fs.readFileSync(require('path').join(__dirname, '../assets/icon.png')).toString('base64');
+      const js = (t) => win.webContents.executeJavaScript(t);
+      await js(`miniSet(true); onMedia({title:'Hjem',artist:'Testartist A',status:'Playing',pos:12,dur:120,art:${JSON.stringify(art)}});
+        onMedia({title:'Hjem',artist:'Testartist B',status:'Playing',pos:13,dur:120});
+        if (document.querySelector('#music .mta').textContent !== 'Testartist B') throw new Error('Stale artist');
+        onMedia({status:'none'}); onMedia({title:'Hjem',artist:'Testartist B',status:'Playing',pos:14,dur:120});`);
+      await sleep(4200);
+      await js(`if (!hasMusic() || noneT) throw new Error('Brief playback gap dismissed the mini player');`);
+      await shot('music-gap-recovered');
+      await js(`onMedia({status:'none'}); onMedia({status:'none'});`);
+      await sleep(4200);
+      await js(`if (hasMusic() || noneT || artData || ly.k || isl.classList.contains('mini')) throw new Error('Sustained playback loss did not clear old track');`);
+      await sleep(700); await shot('music-ended');
+      console.log('MUSIC QA: same-title artist changes, transient gap survives, sustained gap clears');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'idlelive') {
       await sleep(700);
       const js = (t) => win.webContents.executeJavaScript(t);
