@@ -9,6 +9,32 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'cam') {
+      await sleep(600);
+      const camQA = (js) => win.webContents.executeJavaScript(js);
+      await camQA(`window.camTest = { shots: [], ended: [], tracks: [] };
+        navigator.mediaDevices.getUserMedia = (opts) => new Promise(resolve => camTest.shots.push(() => {
+          if (opts.audio !== false) throw new Error('No audio expected');
+          const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 270;
+          const ctx = canvas.getContext('2d'); ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 480, 270);
+          const stream = canvas.captureStream(); const track = stream.getVideoTracks()[0];
+          const i = camTest.tracks.push(track) - 1; const orig = track.stop.bind(track);
+          track.stop = () => { camTest.ended.push(i); orig(); }; resolve(stream);
+        }));
+        wideSet(true); document.querySelector('[data-t=cam]').click();
+        if (camTest.shots.length) throw new Error('Selecting a tab must not start camera');`);
+      await sleep(1200); await shot('cam-off');
+      await camQA(`$('camstart').click(); camTest.shots[0]();`); await sleep(100);
+      await camQA(`if (!$('camv').srcObject) throw new Error('Expected camera to be active');
+        wideSet(false); if ($('camv').srcObject || camTest.tracks[0].readyState !== 'ended') throw new Error('Close left camera active');
+        wideSet(true); $('camstart').click(); document.querySelector('[data-t=nook]').click(); camTest.shots[1]();`); await sleep(100);
+      await camQA(`if ($('camv').srcObject || camTest.tracks[1].readyState !== 'ended') throw new Error('Late camera response was not stopped');
+        document.querySelector('[data-t=cam]').click(); $('camstart').click(); camTest.shots[2]();`); await sleep(100);
+      setOpen(true); await sleep(500);
+      await camQA(`if ($('camv').srcObject || camTest.tracks[2].readyState !== 'ended') throw new Error('Command mode left camera active');`);
+      console.log('CAMERA QA: stopped on close, pending tab change, and command mode');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'upd') {
       await sleep(600); setOpen(true); await sleep(300);
       for (const [phase, extra, buttons] of [['ready', {}, true], ['checking', {}, false], ['download', { pct: 62 }, false], ['install', {}, false], ['error', { msg: 'nedlasting' }, true], ['current', { to: null }, false]]) {

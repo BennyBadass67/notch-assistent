@@ -35,7 +35,7 @@ function layout() {
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
 let miniT = null;
-function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } layout(); setTimeout(layout, 60); }
+function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } else camStop(); layout(); setTimeout(layout, 60); }
 const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
 let wx = null, wxAt = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
@@ -54,15 +54,44 @@ function fillNook() {
 }
 setInterval(() => { if (isl.classList.contains('wide')) fillNook(); }, 3000);
 document.querySelectorAll('#nook .tab').forEach((t) => t.addEventListener('click', (e) => { e.stopPropagation(); document.querySelectorAll('#nook .tab').forEach((x) => x.classList.toggle('on', x === t)); $('nook').dataset.tab = t.dataset.t; tabHook(t.dataset.t); }));
-let camS = null;
+let camS = null, camRequest = null;
 function fmtT(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
 function drawTims() { const el = $('timlist'); if (!el) return; const l = (timers || []).slice().sort((a, b) => a.due - b.due); el.innerHTML = l.length ? l.map((t) => '<div class="tm"><span>' + String(t.label || 'Timer').replace(/[<>&]/g, '') + '</span><b>' + fmtT(t.due - Date.now()) + '</b></div>').join('') : '<div class="tmn">Ingen timere. Skriv f.eks. «timer 10 min».</div>'; }
 setInterval(() => { if ($('nook').dataset.tab === 'tim' && !document.hidden) drawTims(); }, 500);
-function camStop() { if (camS) { camS.getTracks().forEach((x) => x.stop()); camS = null; } const c = document.querySelector('#nook .cam'); if (c) c.classList.remove('on'); }
+function camVisible() { return !isOpen && !document.hidden && isl.classList.contains('wide') && $('nook').dataset.tab === 'cam'; }
+function camStop() {
+  camRequest = null;
+  if (camS) { camS.getTracks().forEach((track) => track.stop()); camS = null; }
+  $('camv').srcObject = null;
+  document.querySelector('#nook .cam').classList.remove('on');
+  $('camh').textContent = 'Kamera er av';
+  $('camstart').disabled = false;
+}
+async function camStart() {
+  if (camS || camRequest || !camVisible()) return;
+  const request = camRequest = {};
+  $('camh').textContent = 'Starter kamera…';
+  $('camstart').disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 270 }, audio: false });
+    if (camRequest !== request || !camVisible()) { stream.getTracks().forEach((track) => track.stop()); return; }
+    camS = stream;
+    $('camv').srcObject = stream;
+    document.querySelector('#nook .cam').classList.add('on');
+  } catch {
+    if (camRequest === request) { camStop(); $('camh').textContent = 'Fant ikke kamera (eller ingen tilgang)'; }
+  } finally {
+    if (camRequest === request) camRequest = null;
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) camStop(); });
+window.addEventListener('pagehide', camStop);
+$('camstart').addEventListener('click', (e) => { e.stopPropagation(); camStart(); });
+
 let noteSaveT = null, noteLoaded = false;
 function noteLoad() { if (noteLoaded || !window.notch.notesGet) return; noteLoaded = true; window.notch.notesGet().then((t) => { const ta = $('noteta'); if (ta && !ta.value) ta.value = t || ''; }).catch(() => {}); }
 (function () { const ta = $('noteta'); if (!ta) return; ta.addEventListener('input', () => { clearTimeout(noteSaveT); noteSaveT = setTimeout(() => { if (window.notch.notesSet) window.notch.notesSet(ta.value).catch(() => {}); }, 450); }); ta.addEventListener('mousedown', (e) => e.stopPropagation()); })();
-function tabHook(t) { if (t === 'tim') drawTims(); if (t === 'note') { noteLoad(); setTimeout(() => { const ta = $('noteta'); if (ta) ta.focus({ preventScroll: true }); }, 80); } if (t !== 'cam') camStop(); else navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 270 } }).then((st) => { if ($('nook').dataset.tab !== 'cam') { st.getTracks().forEach((x) => x.stop()); return; } camS = st; $('camv').srcObject = st; document.querySelector('#nook .cam').classList.add('on'); }).catch(() => { $('camh').textContent = 'Fant ikke kamera (eller ingen tilgang)'; }); }
+function tabHook(t) { if (t === 'tim') drawTims(); if (t === 'note') { noteLoad(); setTimeout(() => { const ta = $('noteta'); if (ta) ta.focus({ preventScroll: true }); }, 80); } if (t !== 'cam') camStop(); }
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
 let pillMuted = false;
 document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('click', (e) => {
@@ -207,7 +236,7 @@ async function speakSubtitled(text, r) {
 // --- open/close ---
 window.notch.on('state', ({ open, speak: sp }) => {
   isOpen = open; if (sp !== undefined) speakOn = sp;
-  if (open) { blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
+  if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
 });
 let showIdle = true;
