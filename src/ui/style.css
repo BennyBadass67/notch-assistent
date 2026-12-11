@@ -471,3 +471,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #content{will-change:opacity,transform}
 
 .upd [hidden]{display:none}
+
+/* Seek: extend the hit area without changing mini player geometry. */
+#pbar{touch-action:none}
+#pbar::before{content:"";position:absolute;inset:-7px 0}
+#pbar.scrubbing i{transition:none}
+#pbar:focus-visible{outline:2px solid var(--c1);outline-offset:4px}
+#pbar[aria-disabled=true]{cursor:default}

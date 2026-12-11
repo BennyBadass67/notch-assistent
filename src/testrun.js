@@ -9,6 +9,27 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'scrub') {
+      await sleep(700);
+      const js = (t) => win.webContents.executeJavaScript(t);
+      await js(`onMedia({title:'Testspor',artist:'Notch',status:'Paused',pos:15,dur:200}); miniSet(true);`);
+      await sleep(900);
+      const { left, top, width, height } = await js("pbar.getBoundingClientRect().toJSON()");
+      const pointer = (type, fraction) => win.webContents.sendInputEvent({ type, x: Math.round(left + width * fraction), y: Math.round(top + height / 2), button: 'left', clickCount: 1 });
+      pointer('mouseDown', .25); await sleep(100); pointer('mouseMove', .75); await sleep(400);
+      await js(`if (Math.abs(scrub?.position-150) > 2 || !scrub || mediaNow.pos !== 15 || !$('pbar').classList.contains('scrubbing')) throw new Error('Expected seek preview without committing');`);
+      await shot('scrub-preview');
+      pointer('mouseUp', .75); await sleep(150);
+      await js(`if (scrub || Math.abs(mediaNow.pos-150) > 2) throw new Error('Mouse release did not commit seek');
+        pbar.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}));
+        if (mediaNow.pos !== 0 || pbar.getAttribute('aria-valuenow') !== '0') throw new Error('Keyboard seek failed');`);
+      pointer('mouseDown', .25); await sleep(100);
+      await js(`pbar.dispatchEvent(new PointerEvent('pointercancel'));
+        if (scrub || mediaNow.pos !== 0) throw new Error('Canceled drag changed playback');`);
+      pointer('mouseUp', .25);
+      console.log('SCRUB QA: preview, release, cancel and keyboard passed');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'musicgap') {
       await sleep(650);
       const art = fs.readFileSync(require('path').join(__dirname, '../assets/icon.png')).toString('base64');

@@ -119,9 +119,9 @@ document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
-document.addEventListener('mousemove', (e) => { const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); { const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6; if (isl.classList.contains('wide')) { if (!ins) { clearTimeout(miniT); miniT = setTimeout(() => wideSet(false), 450); } else clearTimeout(miniT); } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) { clearTimeout(miniT); if (!isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(true), 160); } else { clearTimeout(miniT); if (isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(false), 380); } } const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
+document.addEventListener('mousemove', (e) => { if (scrub) return; const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); { const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6; if (isl.classList.contains('wide')) { if (!ins) { clearTimeout(miniT); miniT = setTimeout(() => wideSet(false), 450); } else clearTimeout(miniT); } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) { clearTimeout(miniT); if (!isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(true), 160); } else { clearTimeout(miniT); if (isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(false), 380); } } const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
 isl.addEventListener('click', (e) => { if (e.target.closest('#music button, #pbar')) return; if (isl.classList.contains('mini')) { wideSet(true); return; } if (isl.classList.contains('wide')) return; if (!isOpen) { miniSet(false); window.notch.open(); } });
-document.addEventListener('mouseleave', () => { hover = false; setInteractive(false); clearTimeout(miniT); miniSet(false); wideSet(false); });
+document.addEventListener('mouseleave', () => { if (scrub) return; hover = false; setInteractive(false); clearTimeout(miniT); miniSet(false); wideSet(false); });
 
 function words(el, text, cls) {
   const frag = document.createDocumentFragment(); const ws = text.split(/(\s+)/); let i = 0;
@@ -245,6 +245,7 @@ async function speakSubtitled(text, r) {
 // --- open/close ---
 window.notch.on('state', ({ open, speak: sp }) => {
   isOpen = open; if (sp !== undefined) speakOn = sp;
+  endScrub(false);
   if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); }
 });
@@ -334,6 +335,7 @@ function applyMedia(m) {
   const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
   mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
   isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
+  if (!on || prevKey !== newKey) endScrub(false);
   if (!on) { miniSet(false); clearTimeout(sneakT); isl.classList.remove('sneak'); }
   for (const [selector, text] of [['#music .mtt', m.title], ['#music .mta', m.artist]]) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
@@ -350,8 +352,52 @@ document.querySelectorAll('#music button').forEach(b => b.addEventListener('clic
 function mixState() { document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf); document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0); }
 setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
-$('pbar').addEventListener('click', (e) => { const r = $('pbar').getBoundingClientRect(); if (mediaNow.dur > 0) seekTo((e.clientX - r.left) / r.width * mediaNow.dur); });
-setInterval(() => { if ((!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide')) || !hasMusic()) return; const d = mediaNow.dur || 0, p = Math.min(curPos(), d || 1e9); $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%'; document.querySelector('#music .t1').textContent = mm(p); document.querySelector('#music .t2').textContent = d > 0 ? '-' + mm(d - p) : ''; }, 250);
+const pbar = $('pbar');
+let scrub = null;
+function renderProgress() {
+  const d = Math.max(0, Number(mediaNow.dur) || 0);
+  const p = Math.max(0, Math.min(scrub?.position ?? curPos(), d || 1e9));
+  pbar.setAttribute('aria-disabled', String(!d));
+  pbar.setAttribute('aria-valuemax', String(Math.round(d)));
+  pbar.setAttribute('aria-valuenow', String(d ? Math.round(p) : 0));
+  pbar.setAttribute('aria-valuetext', d ? mm(p) + ' av ' + mm(d) : 'Ukjent lengde');
+  $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%';
+  document.querySelector('#music .t1').textContent = mm(p);
+  document.querySelector('#music .t2').textContent = d > 0 ? '-' + mm(d - p) : '';
+}
+function scrubAt(clientX) {
+  const r = pbar.getBoundingClientRect();
+  if (!r.width) return;
+  scrub.position = Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * mediaNow.dur;
+  renderProgress();
+}
+function endScrub(commit) {
+  if (!scrub) return;
+  const s = scrub; scrub = null;
+  pbar.classList.remove('scrubbing');
+  if (pbar.hasPointerCapture(s.id)) pbar.releasePointerCapture(s.id);
+  if (commit && mediaNow.dur > 0) seekTo(s.position);
+  renderProgress();
+}
+pbar.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || scrub || !(mediaNow.dur > 0)) return;
+  e.preventDefault(); clearTimeout(miniT);
+  scrub = { id: e.pointerId, position: 0 }; pbar.setPointerCapture(e.pointerId);
+  pbar.classList.add('scrubbing'); scrubAt(e.clientX);
+});
+pbar.addEventListener('pointermove', (e) => { if (scrub?.id === e.pointerId) scrubAt(e.clientX); });
+pbar.addEventListener('pointerup', (e) => { if (scrub?.id === e.pointerId) { scrubAt(e.clientX); endScrub(true); } });
+pbar.addEventListener('pointercancel', () => endScrub(false));
+pbar.addEventListener('lostpointercapture', () => endScrub(false));
+pbar.addEventListener('click', (e) => e.stopPropagation());
+pbar.addEventListener('keydown', (e) => {
+  const movement = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
+  if (!(mediaNow.dur > 0) || !(e.key in movement || e.key === 'Home' || e.key === 'End')) return;
+  e.preventDefault();
+  seekTo(e.key === 'Home' ? 0 : e.key === 'End' ? mediaNow.dur : curPos() + movement[e.key]);
+  renderProgress();
+});
+setInterval(() => { if ((isOpen || isl.classList.contains('mini') || isl.classList.contains('wide')) && hasMusic()) renderProgress(); }, 250);
 function refreshLive() {
   const t = timers.slice().sort((a, b) => a.due - b.due)[0];
   const mus = !t && musHold();
@@ -392,7 +438,7 @@ inp.addEventListener('keydown', async (e) => {
     else if (r.ok && !r.files && !/\n/.test(r.text) && r.text.length < 90) scheduleClose(1800);
   }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { stopSpeech(); window.notch.close(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { if (e.target.tagName === 'SPAN') { inp.value = e.target.textContent; inp.focus(); } });
 layout();
 
