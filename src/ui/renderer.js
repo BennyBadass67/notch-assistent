@@ -177,55 +177,73 @@ window.__show = show;
 function scheduleClose(ms) { clearTimeout(closeT); closeT = setTimeout(() => { if (!inp.value && !hover && !speaking) window.notch.close(); else if (speaking || hover) scheduleClose(1500); }, ms); }
 
 // --- speech out ---
-function stopSpeech() { subToken++; if (audio) { audio.pause(); audio = null; } try { speechSynthesis.cancel(); } catch {} setSpeaking(false); }
+let audioUrl = null, settleAudio = null;
+function releaseAudio() {
+  const settle = settleAudio; settleAudio = null; if (settle) settle();
+  if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null; }
+  if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
+}
+function newSpeechAudio(bytes) {
+  releaseAudio(); audioUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+  audio = new Audio(audioUrl); return audio;
+}
+function stopSpeech() { subToken++; releaseAudio(); try { speechSynthesis.cancel(); } catch {} setSpeaking(false); }
 function setSpeaking(v) { speaking = v; isl.classList.toggle('speaking', v); }
-async function speak(text) {
+async function speak(text, tts = window.notch.tts) {
   stopSpeech(); if (!speakOn || !text) return;
+  const my = subToken;
+  const alive = () => my === subToken;
+  const finish = (close = true) => { if (!alive()) return; releaseAudio(); setSpeaking(false); if (close && isOpen) scheduleClose(2500); };
   setSpeaking(true);
-  const res = await window.notch.tts(text);
-  if (res && res.ok && res.parts.length) {
+  let res;
+  try { res = await tts(text); } catch {}
+  if (!alive()) return;
+  if (res?.ok && res.parts?.length) {
     let i = 0;
     const next = () => {
-      if (i >= res.parts.length) { audio = null; setSpeaking(false); if (isOpen) scheduleClose(2500); return; }
-      const a = new Audio(URL.createObjectURL(new Blob([res.parts[i++]], { type: 'audio/mpeg' }))); audio = a; a.onended = next; a.onerror = () => { audio = null; setSpeaking(false); };
-      a.play().catch(() => { audio = null; setSpeaking(false); });
+      if (!alive()) return;
+      if (i >= res.parts.length) { finish(); return; }
+      const a = newSpeechAudio(res.parts[i++]); a.onended = next; a.onerror = () => finish(false);
+      a.play().catch(() => { if (audio === a) finish(false); });
     };
     next(); return;
   }
-  // last resort: Windows' own voices
+  // Last resort: Windows' own Norwegian voices.
   try {
-    const voices = speechSynthesis.getVoices(); const v = voices.find(x => /^(nb|no|nn)/i.test(x.lang));
-    if (v) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.onend = () => { setSpeaking(false); if (isOpen) scheduleClose(2500); }; speechSynthesis.speak(u); return; }
+    const v = speechSynthesis.getVoices().find(x => /^(nb|no|nn)/i.test(x.lang));
+    if (v) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.onend = () => finish(); u.onerror = () => finish(false); speechSynthesis.speak(u); return; }
   } catch {}
-  setSpeaking(false);
+  finish(false);
 }
 
 // --- subtitles: speech and text start together, words appear as they are spoken (Edge word-boundary timings) ---
 let subToken = 0;
-async function speakSubtitled(text, r) {
+async function speakSubtitled(text, r, tts = window.notch) {
   stopSpeech(); const my = ++subToken; const alive = () => my === subToken;
   // keep the thinking dots until the first audio chunk is ready; if it takes longer than ~1.1 s, show the text right away (no sync) so the first words never wait on TTS
   const box = document.createElement('div'); box.className = 'sub';
-  const parts = await window.notch.ttsPieces(text);
+  const parts = await tts.ttsPieces(text).catch(() => null);
   if (!alive()) return;
   if (!parts || !parts.length) { show(r); return; }
-  const jobs = parts.map((p, i) => i === 0 ? window.notch.ttsChunk(p) : null);
+  const fetchChunk = (p) => tts.ttsChunk(p).catch(() => null);
+  const jobs = [fetchChunk(parts[0])];
   let late = false; const t0 = performance.now();
   const first = await Promise.race([jobs[0], new Promise((res) => setTimeout(() => res('late'), 1100))]);
   if (!alive()) return;
   out.innerHTML = ''; isl.classList.remove('thinking'); out.appendChild(box); isl.classList.add('hasout');
   if (first === 'late') { late = true; box.textContent = text; console.log('tts late, text shown without sync'); }
   else console.log('tts first chunk ms', Math.round(performance.now() - t0));
-  const get = (i) => (jobs[i] || (jobs[i] = window.notch.ttsChunk(parts[i])));
+  const get = (i) => (jobs[i] || (jobs[i] = fetchChunk(parts[i])));
   setSpeaking(true);
   const add = (w) => { if (late) return; const s = document.createElement('span'); s.className = 'w fast'; s.textContent = w; if (box.firstChild) box.appendChild(document.createTextNode(' ')); box.appendChild(s); };
   for (let i = 0; i < parts.length; i++) {
     const res = await get(i); if (!alive()) return;
     if (i + 1 < parts.length) get(i + 1); // prefetch next while this one plays
     if (!res || !res.ok) { parts.slice(i).join(' ').split(/\s+/).forEach(add); break; }
-    const a = new Audio(URL.createObjectURL(new Blob([res.audio], { type: 'audio/mpeg' }))); audio = a;
+    const a = newSpeechAudio(res.audio);
     const toks = res.words || null; let k = 0; const plain = parts[i].split(/\s+/).filter(Boolean);
     await new Promise((done) => {
+      settleAudio = done;
       const tick = () => {
         if (!alive() || audio !== a) return done();
         const ms = a.currentTime * 1000;
@@ -233,13 +251,13 @@ async function speakSubtitled(text, r) {
         else if (a.duration) { const n = Math.floor(plain.length * Math.min(1, a.currentTime / a.duration) + 0.999); while (k < n) add(plain[k++]); }
         if (!a.ended) requestAnimationFrame(tick);
       };
-      a.onended = () => { if (toks) while (k < toks.length) add(toks[k++].text); else while (k < plain.length) add(plain[k++]); done(); };
-      a.onerror = () => { plain.slice(k).forEach(add); done(); };
-      a.play().then(() => requestAnimationFrame(tick)).catch(() => { plain.forEach(add); done(); });
+      a.onended = () => { if (!alive() || audio !== a) return done(); if (toks) while (k < toks.length) add(toks[k++].text); else while (k < plain.length) add(plain[k++]); done(); };
+      a.onerror = () => { if (alive() && audio === a) plain.slice(k).forEach(add); done(); };
+      a.play().then(() => requestAnimationFrame(tick)).catch(() => { if (alive() && audio === a) plain.slice(k).forEach(add); done(); });
     });
   }
   if (!alive()) return;
-  audio = null; setSpeaking(false); if (isOpen) scheduleClose(2500);
+  releaseAudio(); setSpeaking(false); if (isOpen) scheduleClose(2500);
 }
 
 // --- open/close ---

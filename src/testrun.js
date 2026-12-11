@@ -9,6 +9,36 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'speech') {
+      await sleep(700); setOpen(true); await sleep(300);
+      await win.webContents.executeJavaScript(`(async () => {
+        const assert = (ok, message) => { if (!ok) throw new Error(message); };
+        const original = window.Audio;
+        const played = [];
+        window.Audio = class { constructor(url) { this.url = url; } pause() {} async play() { played.push(this); } };
+        try {
+          speakOn = true;
+          let deliver;
+          const pending = speak('første svar', () => new Promise(resolve => { deliver = resolve; }));
+          stopSpeech(); deliver({ok:true,parts:[new Uint8Array([1])]}); await pending;
+          assert(!played.length && !speaking, 'Stopped answer still started late audio');
+          await speak('andre svar', async () => ({ok:true,parts:[new Uint8Array([1]),new Uint8Array([2])]}));
+          assert(played.length === 1 && speaking, 'Second speech did not start');
+          const first = played[0].url; played[0].onended();
+          assert(played.length === 2 && speaking, 'Second chunk did not start');
+          assert(await fetch(first).then(() => false, () => true), 'Old audio URL was not released');
+          const lateCallback = played[1].onended; stopSpeech(); lateCallback();
+          assert(played.length === 2 && !speaking && !audioUrl, 'Stop did not release audio');
+        } finally { window.Audio = original; stopSpeech(); }
+        const text = 'Her er svaret selv om stemmen ikke kunne starte.';
+        await speakSubtitled(text, {ok:true,text}, {ttsPieces:async () => [text], ttsChunk:async () => { throw new Error('Simulert lydfeil'); }});
+        assert(out.textContent === text && !speaking && !isl.classList.contains('thinking'), 'Failed subtitle request hid the answer');
+        clearTimeout(closeT);
+      })()`);
+      await sleep(900); await shot('speech-fallback');
+      console.log('SPEECH QA: delayed reply stays canceled; chunk URLs reclaimed');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'scrub') {
       await sleep(700);
       const js = (t) => win.webContents.executeJavaScript(t);
