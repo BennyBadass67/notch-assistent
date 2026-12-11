@@ -9,6 +9,21 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'timerstop') {
+      await sleep(700);
+      await handle('minn meg på lekser om 5 min'); await handle('minn meg på lekser om 10 min');
+      const js = t => win.webContents.executeJavaScript(t);
+      await js(`wideSet(true); document.querySelector('[data-t=tim]').click();
+        if ($('timlist').querySelectorAll('.tm').length !== 2) throw new Error('Expected two timers');
+        window.originalTimerButton = $('timlist').querySelector('button');`);
+      await sleep(1000); await shot('timers-before');
+      await js(`if (window.originalTimerButton !== $('timlist').querySelector('button')) throw new Error('Timer tick replaced its button');
+        window.secondTimerId = timers.slice().sort((a,b)=>a.due-b.due)[1].id; window.originalTimerButton.click();`);
+      await sleep(850);
+      await js(`if (timers.length !== 1 || timers[0].id !== window.secondTimerId || $('timlist').querySelectorAll('.tm').length !== 1 || $('timstatus').textContent !== 'Timer stoppet.') throw new Error('Stopped the wrong timer');`);
+      await shot('timers-after'); console.log('TIMER QA: stopping one of two matching timers via IPC passed');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'commandrace') {
       await sleep(650); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`(async () => {

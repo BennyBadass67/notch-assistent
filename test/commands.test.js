@@ -168,3 +168,15 @@ test('calendar card shape', async () => {
   const r = await execute(parse('kalender'), P, st);
   assert.equal(r.card.kind, 'cal'); assert.equal(r.card.month, 11); assert.equal(r.card.today, 11);
 });
+
+test('canceling a timer by id leaves any timer with the same label running', async () => {
+  const P = mockP(), state = { timers: [] }, cleared = [];
+  P.clearTimer = id => cleared.push(id);
+  await execute({type:'timer', ms:300000, label:'Lekser'}, P, state);
+  await execute({type:'timer', ms:600000, label:'Lekser'}, P, state);
+  const [a,b] = state.timers;
+  assert.ok((await execute({type:'timer-cancel', id:a.id}, P, state)).ok);
+  assert.deepEqual(state.timers, [b]);
+  assert.deepEqual(cleared, [a.handle]);
+  assert.equal((await execute({type:'timer-cancel', id:a.id}, P, state)).ok, false);
+});

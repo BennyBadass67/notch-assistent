@@ -246,7 +246,8 @@ async function execute(intent, P, state) {
       return { ok: true, text: txt, card: { kind: 'timer', ms: intent.ms, label: intent.label || '' } };
     }
     case 'timer-cancel': {
-      const hit = intent.label ? state.timers.filter(x => String(x.label).toLowerCase() === intent.label.toLowerCase()) : state.timers;
+      const hit = intent.id !== undefined ? state.timers.filter(x => x.id === intent.id) : intent.label ? state.timers.filter(x => String(x.label).toLowerCase() === intent.label.toLowerCase()) : state.timers;
+      if (!hit.length && intent.id !== undefined) return { ok: false, text: 'Timeren er ikke lenger aktiv.' };
       if (!hit.length) return { ok: true, text: intent.label ? 'Ingen aktiv fokusøkt.' : 'Ingen aktive timere.' };
       hit.forEach(x => P.clearTimer(x.handle)); state.timers = state.timers.filter(x => !hit.includes(x));
       return { ok: true, text: intent.label ? 'Fokusøkten er avbrutt.' : `Avbrøt ${hit.length} timer${hit.length === 1 ? '' : 'e'}.` };

@@ -66,8 +66,33 @@ setInterval(() => { if (isl.classList.contains('wide')) fillNook(); }, 3000);
 document.querySelectorAll('#nook .tab').forEach((t) => t.addEventListener('click', (e) => { e.stopPropagation(); document.querySelectorAll('#nook .tab').forEach((x) => x.classList.toggle('on', x === t)); $('nook').dataset.tab = t.dataset.t; tabHook(t.dataset.t); }));
 let camS = null, camRequest = null;
 function fmtT(ms) { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
-function drawTims() { const el = $('timlist'); if (!el) return; const l = (timers || []).slice().sort((a, b) => a.due - b.due); el.innerHTML = l.length ? l.map((t) => '<div class="tm"><span>' + String(t.label || 'Timer').replace(/[<>&]/g, '') + '</span><b>' + fmtT(t.due - Date.now()) + '</b></div>').join('') : '<div class="tmn">Ingen timere. Skriv f.eks. «timer 10 min».</div>'; }
-setInterval(() => { if ($('nook').dataset.tab === 'tim' && !document.hidden) drawTims(); }, 500);
+let timerListKey = null;
+function drawTims() {
+  const list = $('timlist');
+  const active = timers.slice().sort((a, b) => a.due - b.due);
+  const key = JSON.stringify(active.map(t => [t.id, t.due, t.label]));
+  if (key !== timerListKey) {
+    timerListKey = key; list.replaceChildren();
+    if (!active.length) list.appendChild(el('<div class="tmn">Ingen timere. Skriv f.eks. «timer 10 min».</div>'));
+    for (const timer of active) {
+      const row = el('<div class="tm"><span></span><b></b><button type="button">Stopp</button></div>');
+      row.querySelector('span').textContent = timer.label || 'Timer';
+      const stop = row.querySelector('button');
+      stop.setAttribute('aria-label', 'Stopp ' + (timer.label || 'timer'));
+      stop.hidden = !Number.isFinite(timer.id);
+      stop.onclick = async () => {
+        stop.disabled = true;
+        try { const result = await window.notch.timerCancel(timer.id); $('timstatus').textContent = result.ok ? 'Timer stoppet.' : result.text; }
+        catch { $('timstatus').textContent = 'Kunne ikke stoppe timeren. Prøv igjen.'; }
+        finally { stop.disabled = false; }
+      };
+      list.appendChild(row);
+    }
+  }
+  const now = Date.now();
+  list.querySelectorAll('.tm b').forEach((node, i) => { const text = fmtT(active[i].due - now); if (node.textContent !== text) node.textContent = text; });
+}
+setInterval(() => { if (isl.classList.contains('wide') && $('nook').dataset.tab === 'tim' && !document.hidden) drawTims(); }, 500);
 function camVisible() { return !isOpen && !document.hidden && isl.classList.contains('wide') && $('nook').dataset.tab === 'cam'; }
 function camStop() {
   camRequest = null;
@@ -101,7 +126,7 @@ $('camstart').addEventListener('click', (e) => { e.stopPropagation(); camStart()
 let noteSaveT = null, noteLoaded = false;
 function noteLoad() { if (noteLoaded || !window.notch.notesGet) return; noteLoaded = true; window.notch.notesGet().then((t) => { const ta = $('noteta'); if (ta && !ta.value) ta.value = t || ''; }).catch(() => {}); }
 (function () { const ta = $('noteta'); if (!ta) return; ta.addEventListener('input', () => { clearTimeout(noteSaveT); noteSaveT = setTimeout(() => { if (window.notch.notesSet) window.notch.notesSet(ta.value).catch(() => {}); }, 450); }); ta.addEventListener('mousedown', (e) => e.stopPropagation()); })();
-function tabHook(t) { if (t === 'tim') drawTims(); if (t === 'note') { noteLoad(); setTimeout(() => { const ta = $('noteta'); if (ta) ta.focus({ preventScroll: true }); }, 80); } if (t !== 'cam') camStop(); }
+function tabHook(t) { if (t === 'tim') { $('timstatus').textContent = ''; drawTims(); } if (t === 'note') { noteLoad(); setTimeout(() => { const ta = $('noteta'); if (ta) ta.focus({ preventScroll: true }); }, 80); } if (t !== 'cam') camStop(); }
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
 let pillMuted = false;
 document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('click', (e) => {
@@ -278,7 +303,7 @@ window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) w
 window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
 window.notch.on('focus-input', () => { if (isOpen) { inp.focus({ preventScroll: true }); } });
 window.addEventListener('focus', () => { if (isOpen) inp.focus(); });
-window.notch.on('timers', (t) => { timers = t; refreshLive(); });
+window.notch.on('timers', (t) => { timers = t; refreshLive(); if (isl.classList.contains('wide') && $('nook').dataset.tab === 'tim') drawTims(); });
 let swStart = 0;
 window.notch.on('sw', (s) => { swStart = s || 0; refreshLive(); });
 

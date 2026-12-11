@@ -52,7 +52,7 @@ async function restoreTimers() {
   timersReady = true; pushTimers();
 }
 setInterval(() => saveTimers(), 4000);
-function pushTimers() { saveTimers(); if (win) { win.webContents.send('timers', state.timers.map(t => ({ label: t.label, due: t.due }))); win.webContents.send('sw', state.stopwatch ? state.stopwatch.start : 0); } }
+function pushTimers() { saveTimers(); if (win) { win.webContents.send('timers', state.timers.map(t => ({ id: t.id, label: t.label, due: t.due }))); win.webContents.send('sw', state.stopwatch ? state.stopwatch.start : 0); } }
 // Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
 // so injecting one harmless key (F24) first makes us "the process that received the last input", which lifts the lock.
 function grabFocus() {
@@ -493,6 +493,10 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('weather', () => require('./weather').get().catch(() => null));
   ipcMain.handle('apps:add', (_e, name) => { cfg.customApps = require('./apps').addApp(cfg.customApps, name); saveCfg(); pushCfg(); return cfg.customApps; });
   ipcMain.handle('apps:del', (_e, name) => { cfg.customApps = require('./apps').delApp(cfg.customApps, name); saveCfg(); pushCfg(); return cfg.customApps; });
+  ipcMain.handle('timers:cancel', async (_e, id) => {
+    if (!Number.isFinite(id)) return { ok: false, text: 'Ugyldig timer.' };
+    const r = await execute({ type: 'timer-cancel', id }, P, state); pushTimers(); return r;
+  });
   ipcMain.handle('notes:get', () => require('./notes').get());
   ipcMain.handle('notes:set', (_e, t) => require('./notes').set(t));
   ipcMain.handle('tray:list', () => trayItems);
