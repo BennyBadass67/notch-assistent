@@ -568,7 +568,7 @@ async function submitCommand(run = window.notch.cmd) {
   else {
     show(r); if (r.speak && r.text) speak(r.text);
     if (r.card && r.card.kind === 'timer') scheduleClose(3200);
-    else if (r.ok && !r.files && typeof r.text === 'string' && !r.text.includes('\n') && r.text.length < 90) scheduleClose(1800);
+    else if (r.ok && !r.files && r.card?.kind !== 'cal' && typeof r.text === 'string' && !r.text.includes('\n') && r.text.length < 90) scheduleClose(1800);
   }
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });

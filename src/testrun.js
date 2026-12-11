@@ -9,6 +9,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'calendarread') {
+      await sleep(700); setOpen(true); await sleep(280);
+      await type('kalender'); await sleep(2200);
+      if (!await win.webContents.executeJavaScript("isOpen && !!out.querySelector('.cal .today')")) throw new Error('Calendar closed before it could be read');
+      await shot('calendar-read');
+      await win.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); await sleep(120);
+      if (getOpen()) throw new Error('Escape did not close calendar');
+      console.log('CALENDAR QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'longtimer') {
       await sleep(650);
       await win.webContents.executeJavaScript(`if (fmtT(-1000) !== '0:00' || fmtT(3661000) !== '1:01:01') throw new Error('Wrong timer format');
