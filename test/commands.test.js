@@ -27,6 +27,8 @@ const cases = [
   ['finn mappen godot', { type: 'find-file', query: 'godot' }],
   ['hva er 12 ganger 7', { type: 'math', expr: '12*7' }],
   ['5+3*2', { type: 'math', expr: '5+3*2' }],
+  ['hva er 20% av 350', { type: 'math', expr: '20/100*350' }],
+  ['kvadratrota av 144', { type: 'math', expr: '(144)**0.5' }],
   ['hvorfor er himmelen blå', { type: 'ask' }],
   ['avbryt alle timere', { type: 'timer-cancel' }],
   ['fokus', { type: 'timer', ms: 1500000, label: 'Fokus' }],
@@ -152,4 +154,10 @@ test('execute volume/app/url/math/find', async () => {
   assert.match((await execute(parse('12 ganger 7'), P, st)).text, /84/);
   assert.strictEqual((await execute(parse('finn filen x.txt'), P, st)).files.length, 1);
   assert.strictEqual((await execute(parse('åpne ukjent'), P, st)).ok, false);
+});
+test('math percent-of, sqrt and nb formatting', async () => {
+  const P = mockP(), st = { timers: [] };
+  const pc = await execute(parse('hva er 20% av 350'), P, st); assert.equal(pc.card.big, '70');
+  const sq = await execute(parse('kvadratrota av 144'), P, st); assert.equal(sq.card.big, '12');
+  const dc = await execute(parse('regn ut 1/4'), P, st); assert.equal(dc.card.big, '0,25');
 });

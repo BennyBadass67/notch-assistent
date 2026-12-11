@@ -199,6 +199,8 @@ function parse(input, now) {
 
   // --- math ---
   const mathExpr = t.replace(/,/g, '.').replace(/\bganger\b|×/g, '*').replace(/\bdelt på\b|÷/g, '/').replace(/\bpluss\b/g, '+').replace(/\bminus\b/g, '-').replace(/^hva er |^regn ut |^= ?/g, '').replace(/\s+/g, '');
+  { const pc = mathExpr.match(/^([\d.]+)%av([\d.]+)$/); if (pc) return { type: 'math', expr: pc[1] + '/100*' + pc[2] }; }
+  { const sq = mathExpr.match(/^kvadratrotaav([\d.]+)$/); if (sq) return { type: 'math', expr: '(' + sq[1] + ')**0.5' }; }
   if (/^[\d+\-*/().%^]+$/.test(mathExpr) && /\d\s*[+\-*/%^]\s*[\d(]/.test(mathExpr)) return { type: 'math', expr: mathExpr.replace(/\^/g, '**') };
 
   return { type: 'ask', text: raw };
@@ -322,7 +324,10 @@ async function execute(intent, P, state) {
     case 'lock': await P.lock(); return { ok: true, text: 'Låser PC-en.' };
     case 'math': {
       const v = safeMath(intent.expr);
-      return v == null ? { ok: false, text: 'Fikk ikke regnet ut det.' } : { ok: true, text: `${intent.expr.replace(/\*\*/g, '^')} = ${+v.toFixed(10)}`, card: { kind: 'big', big: String(+v.toFixed(10)), small: intent.expr.replace(/\*\*/g, '^') } };
+      if (v == null) return { ok: false, text: 'Fikk ikke regnet ut det.' };
+      const disp = intent.expr.replace(/\*\*/g, '^');
+      const s = (+v.toFixed(10)).toLocaleString('nb-NO', { maximumFractionDigits: 10 });
+      return { ok: true, text: disp + ' = ' + s, card: { kind: 'big', big: s, small: disp } };
     }
     case 'control': return P.control ? await P.control(intent) : { ok: false, text: 'Skjermstyring er ikke tilgjengelig.' };
     case 'say': return { ok: true, text: intent.text, speak: true };
