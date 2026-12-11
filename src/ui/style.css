@@ -289,7 +289,12 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #nook .nart{flex:none;width:68px;height:68px;border-radius:12px;background:linear-gradient(135deg,var(--c1),var(--c2) 55%,var(--c3)) center/cover;box-shadow:0 10px 24px -8px var(--mc,var(--c2)),inset 0 0 0 1px rgba(255,255,255,.12)}
 #nook .nm{min-width:0}#nktt{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nkta{font-size:11.5px;color:rgba(255,255,255,.55);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nook .nc{display:flex;gap:14px;margin-top:9px}#nook .nc button{background:none;border:0;padding:2px;cursor:pointer;transition:transform .2s var(--spring)}#nook .nc button:hover{transform:scale(1.18)}#nook .nc button:active{transform:scale(.86)}
-#nook.nomusic .nc{display:none}
+#nook.nomusic .np{display:none}
+#nook.nomusic #cal{padding-left:0;border-left:0}
+#nook.nomusic #cal .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#nook.nomusic #cal .days span{width:auto}
+#nook .nk-pause,#nook.nk-playing .nk-play{display:none}
+#nook.nk-playing .nk-pause{display:inline}
 #nook .pills{display:flex;gap:8px;margin-top:12px}
 #nook:not([data-tab=nook]) .pills{display:none}
 #nook .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.09);color:rgba(255,255,255,.85);font-family:inherit;font-size:11.5px;font-weight:650;cursor:pointer;transition:background .18s,transform .18s var(--spring),color .18s}

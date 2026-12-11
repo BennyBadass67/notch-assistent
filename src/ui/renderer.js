@@ -59,8 +59,16 @@ function fillNook() {
   const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime(); const ev = (timers || []).filter((t) => t.due < end).sort((a, b) => a.due - b.due);
   h += '</div><div class="ev">' + (ev.length ? ev.slice(0, 3).map((t) => '<div><b>' + new Date(t.due).toTimeString().slice(0, 5) + '</b> ' + esc(t.label || t.text || 'Påminnelse') + '</div>').join('') : '<div class="none">Ingenting i dag</div>') + '</div>';
   box.innerHTML = h;
-  $('nkart').style.backgroundImage = artData ? 'url("' + artData + '")' : ''; $('nkart').classList.toggle('hasart', !!artData); $('nktt').textContent = mediaNow.title || 'Ingen musikk'; $('nkta').textContent = mediaNow.artist || '';
-  document.querySelector('#nook').classList.toggle('nomusic', !hasMusic());
+  updateNookMedia();
+}
+function updateNookMedia() {
+  const nook = $('nook'), has = Boolean(hasMusic()), playing = has && mediaNow.status === 'Playing';
+  nook.classList.toggle('nomusic', !has);
+  nook.classList.toggle('nk-playing', playing);
+  const toggle = nook.querySelector('.nc [data-c=toggle]');
+  toggle.setAttribute('aria-label', playing ? 'Sett på pause' : 'Spill av');
+  if ($('nktt').textContent !== (mediaNow.title || '')) $('nktt').textContent = mediaNow.title || '';
+  if ($('nkta').textContent !== (mediaNow.artist || '')) $('nkta').textContent = mediaNow.artist || '';
 }
 setInterval(() => { if (isl.classList.contains('wide')) fillNook(); }, 3000);
 const nookTabs = [...document.querySelectorAll('#nook .tab')];
@@ -438,7 +446,7 @@ function applyMedia(m) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
   }
   if (changed) { document.querySelectorAll('#music .art, .mini-art, #nook .nart').forEach((e) => { e.classList.remove('artin'); void e.offsetWidth; e.classList.add('artin'); }); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
-  refreshLive(); applyArt(m); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
+  refreshLive(); applyArt(m); updateNookMedia(); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
 }
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;

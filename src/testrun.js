@@ -9,6 +9,20 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'nookmedia') {
+      await sleep(650);
+      const js = t => win.webContents.executeJavaScript(t);
+      await js(`window.__setWx({kind:'partly',temp:3}); wideSet(true);
+        if (getComputedStyle(document.querySelector('.np')).display !== 'none') throw new Error('Empty media panel');`);
+      await sleep(850); await shot('nook-calendar-wide');
+      await js(`onMedia({title:'Prøvelåt',artist:'Notch',status:'Paused',pos:3,dur:120});
+        const button = document.querySelector('.nc [data-c=toggle]');
+        if (button.getAttribute('aria-label') !== 'Spill av' || $('nktt').textContent !== 'Prøvelåt') throw new Error('Paused layout incorrect');
+        onMedia({title:'Prøvelåt',artist:'Notch',status:'Playing',pos:4,dur:120});
+        if (button.getAttribute('aria-label') !== 'Sett på pause' || !$('nook').classList.contains('nk-playing')) throw new Error('Play state did not update');`);
+      await sleep(650); await shot('nook-playing'); console.log('NOOK MEDIA QA passed');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'notesave') {
       await sleep(650);
       const ns = require('./notes'), dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'nook-note-qa-'));
