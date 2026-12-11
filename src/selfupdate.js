@@ -2,6 +2,8 @@
 // Independent fallback updater: reads latest.yml from the GitHub release, downloads the installer, verifies sha512, runs it silently.
 // Used when electron-updater fails or when its install does not happen. No dependency on electron-updater internals.
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
+const { Transform } = require('stream');
+const { pipeline } = require('stream/promises');
 const BASE = 'https://github.com/BennyBadass67/notch-assistent/releases/latest/download/';
 
 function parseYml(t) {
@@ -16,14 +18,29 @@ async function latest(base = BASE, fetchFn = fetch) {
 }
 async function download(y, base = BASE, onProgress, fetchFn = fetch, dir) {
   let d0 = dir || os.tmpdir(); try { fs.mkdirSync(d0, { recursive: true }); } catch { d0 = os.tmpdir(); }
+  if (!/^\d+\.\d+\.\d+$/.test(y.version) || !/^[A-Za-z0-9._-]+\.exe$/i.test(y.path)) throw new Error('Ugyldig oppdateringsfil');
   const dest = path.join(d0, 'NotchUpdate-' + y.version + '.exe');
   const r = await fetchFn(base + encodeURIComponent(y.path), { headers: { 'user-agent': 'Notch-updater' }, signal: AbortSignal.timeout(10 * 60e3) });
-  if (!r.ok) throw new Error('nedlasting: HTTP ' + r.status);
-  const total = Number(r.headers.get('content-length')) || y.size; const h = crypto.createHash('sha512'); let got = 0;
-  const out = fs.createWriteStream(dest);
-  for await (const chunk of r.body) { h.update(chunk); got += chunk.length; if (!out.write(chunk)) await new Promise(res => out.once('drain', res)); if (onProgress && total) onProgress(Math.round(got / total * 100)); }
-  await new Promise((res, rej) => { out.end(); out.on('finish', res); out.on('error', rej); });
-  if (h.digest('base64') !== y.sha512) { try { fs.unlinkSync(dest); } catch {} throw new Error('sjekksum stemmer ikke'); }
+  if (!r.ok || !r.body) throw new Error('nedlasting: HTTP ' + r.status);
+  const total = y.size || Number(r.headers.get('content-length'));
+  const h = crypto.createHash('sha512'); let got = 0;
+  const partialDir = await fs.promises.mkdtemp(path.join(d0, '.notch-update-'));
+  const partial = path.join(partialDir, 'installer.partial');
+  try {
+    const meter = new Transform({ transform(chunk, _encoding, done) {
+      try {
+        h.update(chunk); got += chunk.length;
+        if (total && got > total) throw new Error('filstørrelsen stemmer ikke');
+        if (onProgress && total) onProgress(Math.min(99, Math.round(got / total * 100)));
+        done(null, chunk);
+      } catch (e) { done(e); }
+    } });
+    await pipeline(r.body, meter, fs.createWriteStream(partial, { mode: 0o600 }));
+    if (total && got !== total) throw new Error('filstørrelsen stemmer ikke');
+    if (h.digest('base64') !== y.sha512) throw new Error('sjekksum stemmer ikke');
+    await fs.promises.rename(partial, dest);
+    if (onProgress) onProgress(100);
+  } finally { await fs.promises.rm(partialDir, { recursive: true, force: true }).catch(() => {}); }
   return dest;
 }
 const HELPER = String.raw`param($procId,$installer,$app,$logf)

@@ -17,3 +17,17 @@ test('runVisible starts the installer and rejects when it cannot start', { skip:
   await su.runVisible(f);
   await assert.rejects(su.runVisible(path.join(os.tmpdir(), 'does-not-exist-xyz.exe')));
 });
+
+
+test('interrupted update removes partial data and preserves the existing installer', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notch-update-test-'));
+  const old = path.join(dir, 'NotchUpdate-9.0.0.exe');
+  fs.writeFileSync(old, 'existing');
+  try {
+    const fetchFn = async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.error(new Error('connection dropped')); } }));
+    await assert.rejects(su.download({version:'9.0.0',path:'Notch-9.0.0.exe',sha512:'unused',size:3}, 'https://example.test/', null, fetchFn, dir), /connection dropped/);
+    assert.equal(fs.readFileSync(old, 'utf8'), 'existing');
+    assert.deepEqual(fs.readdirSync(dir), ['NotchUpdate-9.0.0.exe']);
+  } finally { fs.rmSync(dir, { recursive:true, force:true }); }
+});
