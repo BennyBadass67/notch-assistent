@@ -9,6 +9,22 @@ exports.run = ({ showPortal, openFull, getFull, win, place, setOpen, handle, get
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'idlelive') {
+      await sleep(700);
+      const js = (t) => win.webContents.executeJavaScript(t);
+      await js(`applyLook({ishow:'clockdate'}); timers = [{due:Date.now()+300000}]; refreshLive();
+        if (isl.classList.contains('idleinfo') || !isl.classList.contains('livemode')) throw new Error('Idle clock competed with live timer');`);
+      await sleep(850); await shot('live-timer');
+      await js(`timers = []; refreshLive();
+        if (!isl.classList.contains('idleinfo') || !$('liveR').textContent.includes(' · ')) throw new Error('Clock did not return when timer cleared');`);
+      await sleep(850); await shot('idle-restored');
+      await js(`Object.defineProperty(navigator,'getBattery',{ configurable:true, value: () => new Promise(r => window.lateBattery = r) });
+        applyLook({ishow:'battery'}); applyLook({ishow:'clockdate'}); window.lateBattery({level:0.13,charging:false});`);
+      await sleep(100);
+      await js(`if (!$('liveR').textContent.includes(' · ')) throw new Error('Late battery result replaced the clock');`);
+      console.log('IDLE/LIVE QA: timer takes priority, idle clock returns immediately, stale battery result ignored');
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'cam') {
       await sleep(600);
       const camQA = (js) => win.webContents.executeJavaScript(js);

@@ -8,16 +8,25 @@ let look = { eyes: 1, es: 16, ec: '#ffffff', ears: 1, iw: 170, ih: 30, ir: 15, i
 const FONTS = { system: '"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif', rounded: '"Segoe UI Variable Display","Nirmala UI","Trebuchet MS","Segoe UI",sans-serif', mono: 'Consolas,"Cascadia Mono",monospace', serif: 'Georgia,"Times New Roman",serif' };
 const BGS = { black: ['#000', '#08080b'], graphite: ['#0b0b0d', '#1a1a1f'], navy: ['#000', '#0a1226'], plum: ['#000', '#190a22'], forest: ['#000', '#0a1c14'] };
 function applyLook(l) { look = Object.assign(look, l); ['dark', 'glass', 'light'].forEach((t) => isl.classList.toggle('theme-' + t, (look.theme || 'dark') === t)); const s = document.documentElement.style; s.setProperty('--c1', look.c1); s.setProperty('--c2', look.c2); s.setProperty('--c3', look.c3); s.setProperty('--c4', look.c3); s.setProperty('--sparkc', look.c2 + '99'); s.setProperty('--glow', look.glow / 100); s.setProperty('--fs', look.fs + 'px'); s.setProperty('--ig', (look.ig || 0) / 100); isl.classList.toggle('breathe', !!look.breathe); isl.classList.toggle('eyeson', !!look.eyes); isl.classList.toggle('noears', !look.ears); s.setProperty('--es', look.es || 16); s.setProperty('--ih', look.ih + 'px'); s.setProperty('--ec', look.ec || '#ffffff'); idleInfo(); s.setProperty('--sp', (look.speed || 100) / 100); s.setProperty('--tc', look.tc || '#fff'); s.setProperty('--op', (look.op || 100) / 100); s.setProperty('--ff', FONTS[look.font] || FONTS.system); s.setProperty('--cw', look.width + 'px'); const b = BGS[look.bg] || BGS.black; s.setProperty('--bg1', b[0]); s.setProperty('--bg2', b[1]); if (typeof layout === 'function') layout(); }
+let idleInfoRequest = 0;
 function idleInfo() {
-  const on = !isOpen && !isl.classList.contains('livemode') && look.ishow && look.ishow !== 'none';
+  const request = ++idleInfoRequest;
+  const mode = look.ishow;
+  const on = !isOpen && !isl.classList.contains('livemode') && mode && mode !== 'none';
   isl.classList.toggle('idleinfo', !!on); if (!on) return;
   const d = new Date(); let t = '';
-  if (look.ishow === 'clock') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
-  else if (look.ishow === 'date') t = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
-  else if (look.ishow === 'clockdate') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
-  else if (look.ishow === 'battery' && navigator.getBattery) { navigator.getBattery().then(b => { if (isl.classList.contains('idleinfo')) $('liveR').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : ''); }); return; }
-  else if (look.ishow === 'weather') { loadWx(); t = wx ? wx.temp + '°' : ''; if (!t) { setTimeout(idleInfo, 1500); return; } }
-  $('liveL').textContent = ''; $('liveR').textContent = t;
+  if (mode === 'clock') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+  else if (mode === 'date') t = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
+  else if (mode === 'clockdate') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
+  else if (mode === 'battery') {
+    // Do not show the previous timer or clock while the battery API responds.
+    t = 'Batteri';
+    navigator.getBattery?.().then(b => {
+      if (request === idleInfoRequest && isl.classList.contains('idleinfo')) $('liveR').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : '');
+    }).catch(() => {});
+    if ($('liveR').dataset.mode === 'battery') return;
+  } else if (mode === 'weather') { loadWx(); t = wx ? wx.temp + '°' : 'Vær'; }
+  $('liveL').textContent = ''; $('liveR').textContent = t; $('liveR').dataset.mode = mode;
 }
 setInterval(() => { if (!document.hidden) idleInfo(); }, 5000);
 let actx = null;
@@ -325,7 +334,11 @@ function refreshLive() {
   const t = timers.slice().sort((a, b) => a.due - b.due)[0];
   const mus = !t && musHold();
   const sw = !t && !mus && swStart;
-  isl.classList.toggle('livemode', (!!t || mus || sw) && !isOpen); isl.classList.toggle('musiclive', mus);
+  const live = !!(t || mus || sw);
+  const leaveLive = !live && isl.classList.contains('livemode');
+  isl.classList.toggle('livemode', live && !isOpen); isl.classList.toggle('musiclive', mus);
+  if (live) { isl.classList.remove('idleinfo'); delete $('liveR').dataset.mode; }
+  else if (leaveLive || !isOpen) idleInfo();
   if (t || sw) { $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (t) { $('liveR').textContent = fmt(t.due - Date.now()); }
   else if (sw) { $('liveR').textContent = fmt(Date.now() - swStart); }
