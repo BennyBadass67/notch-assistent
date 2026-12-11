@@ -70,6 +70,7 @@ function fmtDur(ms) {
 /**
  * parse(text) -> intent object or null. Pure function.
  */
+const ZONES = { oslo: 'Europe/Oslo', bergen: 'Europe/Oslo', trondheim: 'Europe/Oslo', stavanger: 'Europe/Oslo', london: 'Europe/London', paris: 'Europe/Paris', berlin: 'Europe/Berlin', madrid: 'Europe/Madrid', roma: 'Europe/Rome', stockholm: 'Europe/Stockholm', københavn: 'Europe/Copenhagen', helsinki: 'Europe/Helsinki', amsterdam: 'Europe/Amsterdam', wien: 'Europe/Vienna', zürich: 'Europe/Zurich', 'new york': 'America/New_York', 'los angeles': 'America/Los_Angeles', chicago: 'America/Chicago', toronto: 'America/Toronto', miami: 'America/New_York', tokyo: 'Asia/Tokyo', seoul: 'Asia/Seoul', sydney: 'Australia/Sydney', dubai: 'Asia/Dubai', singapore: 'Asia/Singapore', 'hong kong': 'Asia/Hong_Kong', bangkok: 'Asia/Bangkok', istanbul: 'Europe/Istanbul', reykjavik: 'Atlantic/Reykjavik' };
 // Countdown to a date: "hvor mange dager til jul", "nedtelling til 17. mai".
 const MONS = { jan: 0, januar: 0, feb: 1, februar: 1, mar: 2, mars: 2, apr: 3, april: 3, mai: 4, jun: 5, juni: 5, jul: 6, juli: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, okt: 9, oktober: 9, nov: 10, november: 10, des: 11, desember: 11 };
 const NAMED_DAYS = { jul: [11, 24, 'julaften'], julaften: [11, 24, 'julaften'], nyttår: [0, 1, 'nyttår'], nyttårsaften: [11, 31, 'nyttårsaften'], halloween: [9, 31, 'halloween'] };
@@ -150,6 +151,16 @@ function parse(input, now) {
   if (/^(vis|hvilke|list) .*(timere|timer|påminnelser)/.test(t) || /^timere$/.test(t)) return { type: 'timer-list' };
 
   { const cd = parseCountdown(t, now); if (cd) return cd; }
+
+  // --- coin / dice ---
+  if (/^(?:kast|trill)(?: en)? mynt$/.test(t) || /^mynt eller krone$/.test(t)) return { type: 'coin' };
+  if ((m = t.match(/^(?:kast|trill)?\s*(?:en|ett|to|tre|fire|fem|seks)?\s*terning(?:er)?$/)) && /terning/.test(t)) { const nw = { en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6 }; const w = (t.match(/\b(en|ett|to|tre|fire|fem|seks)\b/) || [])[1]; return { type: 'dice', n: w ? nw[w] : 1 }; }
+
+  // --- world clock ---
+  if ((m = t.match(/^(?:hva er |hvor mye er )?klokk[ea]n? i ([a-zæøå ]+)$/))) { const z = ZONES[m[1].trim()]; if (z) return { type: 'timein', zone: z, city: m[1].trim() }; }
+
+  // --- now playing ---
+  if (/^(?:hva (?:spilles|spiller du|er det som spilles)|hvilken (?:sang|låt)(?: spilles| er dette| er på)?)/.test(t)) return { type: 'nowplaying' };
 
   // --- time/date ---
   if (/^(hva er )?(klokka|klokken|tiden)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
@@ -255,6 +266,23 @@ async function execute(intent, P, state) {
       if (intent.op !== 'set') { const c = await P.brightGet(); if (c == null) return fail; v = c + (intent.op === 'up' ? 1 : -1) * (intent.value || 10); }
       const r = await P.brightSet(v);
       return r == null ? fail : { ok: true, text: `Lysstyrke satt til ${r}%.`, card: { kind: 'bright', value: r } };
+    }
+    case 'coin': { const s = Math.random() < .5; return { ok: true, text: s ? 'Krone!' : 'Mynt!', card: { kind: 'big', big: s ? 'Krone' : 'Mynt', small: 'Myntkast' } }; }
+    case 'dice': {
+      const n = Math.max(1, Math.min(6, intent.n || 1));
+      const rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6));
+      const sum = rolls.reduce((a, b) => a + b, 0);
+      return { ok: true, text: n > 1 ? `Terningene viser ${rolls.join(' + ')} = ${sum}.` : `Terningen viser ${rolls[0]}.`, card: { kind: 'big', big: rolls.join('  '), small: n > 1 ? 'Sum: ' + sum : 'Terning' } };
+    }
+    case 'timein': {
+      const s = new Date(P.now()).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: intent.zone });
+      return { ok: true, text: `Klokka i ${intent.city} er ${s}.` };
+    }
+    case 'nowplaying': {
+      const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};
+      if (!np.title) return { ok: true, text: 'Ingenting spilles akkurat nå.' };
+      const st = np.status === 'Playing' ? 'Spiller nå' : np.status === 'Paused' ? 'Pauset' : 'Sist spilt';
+      return { ok: true, text: `${st}: ${np.title}${np.artist ? ' av ' + np.artist : ''}.` };
     }
     case 'countdown': {
       const days = Math.ceil((intent.at - P.now()) / 86400000);

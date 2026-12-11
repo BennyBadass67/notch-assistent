@@ -41,7 +41,31 @@ const cases = [
   ['start stoppeklokken', { type: 'sw-start' }],
   ['stopp stoppeklokken', { type: 'sw-stop' }],
   ['stoppeklokke', { type: 'sw-status' }],
+  ['kast mynt', { type: 'coin' }],
+  ['mynt eller krone', { type: 'coin' }],
+  ['trill terning', { type: 'dice', n: 1 }],
+  ['kast to terninger', { type: 'dice', n: 2 }],
+  ['klokka i tokyo', { type: 'timein', zone: 'Asia/Tokyo', city: 'tokyo' }],
+  ['hva er klokka i new york', { type: 'timein', zone: 'America/New_York' }],
+  ['hva spilles', { type: 'nowplaying' }],
+  ['hvilken sang er dette', { type: 'nowplaying' }],
 ];
+test('coin/dice shapes', async () => {
+  const P = mockP(), st = { timers: [] };
+  const c = await execute(parse('kast mynt'), P, st); assert.match(c.text, /Krone|Mynt/);
+  const d = await execute(parse('kast to terninger'), P, st); assert.match(d.text, /=/); assert.ok(d.card.big.split(/\s+/).every(x => +x >= 1 && +x <= 6));
+});
+test('timein renders a time', async () => {
+  const P = mockP(), st = { timers: [] }; P.now = () => new Date(2025, 11, 11, 12, 0).getTime();
+  const r = await execute(parse('klokka i tokyo'), P, st); assert.match(r.text, /Klokka i tokyo er \d{2}:\d{2}/);
+});
+test('nowplaying', async () => {
+  const P = mockP(), st = { timers: [] };
+  P.nowPlaying = () => ({ title: 'Blinding Lights', artist: 'The Weeknd', status: 'Playing' });
+  let r = await execute(parse('hva spilles'), P, st); assert.match(r.text, /Spiller nå: Blinding Lights av The Weeknd/);
+  P.nowPlaying = () => ({});
+  r = await execute(parse('hva spilles'), P, st); assert.match(r.text, /Ingenting spilles/);
+});
 test('stopwatch start/status/stop', async () => {
   const P = mockP(), st = { timers: [] }; let now = 100000; P.now = () => now;
   let r = await execute(parse('start stoppeklokke'), P, st); assert.match(r.text, /i gang/); assert.ok(st.stopwatch);

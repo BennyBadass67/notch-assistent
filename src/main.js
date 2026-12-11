@@ -144,7 +144,7 @@ function applyCfg(prev) {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
-const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, ask: async (t, o) => {
+const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, nowPlaying: () => lastMedia, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
