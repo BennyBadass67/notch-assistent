@@ -47,6 +47,12 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 @keyframes dot{0%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-5px);opacity:1}}
 /* cards */
 .card{display:flex;align-items:center;gap:16px;padding:6px 0 4px;animation:rise .6s var(--spring) both}
+.cal{flex-direction:column;align-items:stretch;gap:6px;padding:10px 2px 8px}
+.calhead{font-size:15px;font-weight:700;letter-spacing:-.01em;text-transform:capitalize}
+.cal .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.cal .grid b{font-size:9.5px;opacity:.45;font-weight:600;text-transform:uppercase}
+.cal .grid span{padding:3px 0;border-radius:7px}
+.cal .grid span.today{background:var(--c1);color:#fff;font-weight:700}
 .card .cap{font-size:13px;color:rgba(255,255,255,.55);margin-top:2px}
 .card .big{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
 .card .t{font-size:17px;font-weight:600;letter-spacing:-.012em}

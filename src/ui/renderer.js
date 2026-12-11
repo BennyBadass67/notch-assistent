@@ -113,6 +113,16 @@ function card(c, text) {
   if (c.kind === 'open') {
     const l = String(c.label || '?'); return el('<div class="card"><div class="av"></div><div><div class="t"></div><div class="cap">Åpner nå</div></div></div>').constructor && (() => { const n = el('<div class="card"><div class="av"></div><div><div class="t"></div><div class="cap">Åpner nå</div></div></div>'); n.querySelector('.av').textContent = l.replace(/^www\./, '')[0].toUpperCase(); n.querySelector('.t').textContent = l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/^./, (x) => x.toUpperCase()).slice(0, 40); return n; })();
   }
+  if (c.kind === 'cal') {
+    let h = '<div class="card cal"><div class="calhead"></div><div class="grid">';
+    ['ma', 'ti', 'on', 'to', 'fr', 'lø', 'sø'].forEach((w) => { h += '<b>' + w + '</b>'; });
+    const lead = (new Date(c.year, c.month, 1).getDay() + 6) % 7;
+    const dim = new Date(c.year, c.month + 1, 0).getDate();
+    for (let i = 0; i < lead; i++) h += '<i></i>';
+    for (let d = 1; d <= dim; d++) h += '<span' + (d === c.today ? ' class="today"' : '') + '>' + d + '</span>';
+    h += '</div></div>';
+    const n = el(h); n.querySelector('.calhead').textContent = c.title; return n;
+  }
   if (c.kind === 'big') { const n = el('<div class="card"><div><div class="big"></div><div class="cap"></div></div></div>'); n.querySelector('.big').textContent = c.big; n.querySelector('.cap').textContent = c.small || ''; return n; }
   return null;
 }

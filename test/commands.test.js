@@ -48,6 +48,8 @@ const cases = [
   ['trill terning', { type: 'dice', n: 1 }],
   ['kast to terninger', { type: 'dice', n: 2 }],
   ['klokka i tokyo', { type: 'timein', zone: 'Asia/Tokyo', city: 'tokyo' }],
+  ['kalender', { type: 'calendar' }],
+  ['vis kalenderen', { type: 'calendar' }],
   ['hva er klokka i new york', { type: 'timein', zone: 'America/New_York' }],
   ['hva spilles', { type: 'nowplaying' }],
   ['hvilken sang er dette', { type: 'nowplaying' }],
@@ -160,4 +162,9 @@ test('math percent-of, sqrt and nb formatting', async () => {
   const pc = await execute(parse('hva er 20% av 350'), P, st); assert.equal(pc.card.big, '70');
   const sq = await execute(parse('kvadratrota av 144'), P, st); assert.equal(sq.card.big, '12');
   const dc = await execute(parse('regn ut 1/4'), P, st); assert.equal(dc.card.big, '0,25');
+});
+test('calendar card shape', async () => {
+  const P = mockP(), st = { timers: [] }; P.now = () => new Date(2025, 11, 11, 12, 0).getTime();
+  const r = await execute(parse('kalender'), P, st);
+  assert.equal(r.card.kind, 'cal'); assert.equal(r.card.month, 11); assert.equal(r.card.today, 11);
 });

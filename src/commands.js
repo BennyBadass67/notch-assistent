@@ -166,6 +166,8 @@ function parse(input, now) {
   // --- world clock ---
   if ((m = t.match(/^(?:hva er |hvor mye er )?klokk[ea]n? i ([a-zæøå ]+)$/))) { const z = ZONES[m[1].trim()]; if (z) return { type: 'timein', zone: z, city: m[1].trim() }; }
 
+  if (/^(?:vis )?kalender(?:en)?$/.test(t)) return { type: 'calendar' };
+
   // --- now playing ---
   if (/^(?:hva (?:spilles|spiller du|er det som spilles)|hvilken (?:sang|låt)(?: spilles| er dette| er på)?)/.test(t)) return { type: 'nowplaying' };
 
@@ -288,6 +290,11 @@ async function execute(intent, P, state) {
     case 'timein': {
       const s = new Date(P.now()).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: intent.zone });
       return { ok: true, text: `Klokka i ${intent.city} er ${s}.` };
+    }
+    case 'calendar': {
+      const d = new Date(P.now());
+      const title = d.toLocaleDateString('nb-NO', { month: 'long', year: 'numeric' });
+      return { ok: true, text: title + '.', card: { kind: 'cal', year: d.getFullYear(), month: d.getMonth(), today: d.getDate(), title } };
     }
     case 'nowplaying': {
       const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};
