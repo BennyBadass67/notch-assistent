@@ -9,6 +9,25 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'vizlifecycle') {
+      await sleep(650);
+      await win.webContents.executeJavaScript(`(async () => {
+        const playing = { status: 'Playing', title: 'Test', artist: 'Notch', dur: 90 };
+        applyMedia(playing);
+        let release; const pending = vizStart(() => new Promise(r => { release = r; }));
+        applyMedia({ ...playing, status: 'Paused' });
+        const canvas = document.createElement('canvas'); const stale = canvas.captureStream();
+        release(stale); await pending;
+        if (stale.getTracks().some(t => t.readyState !== 'ended') || viz) throw new Error('Late stream stayed active');
+        const ac = new AudioContext(); const st = ac.createMediaStreamDestination().stream;
+        applyMedia(playing); await vizStart(async () => st);
+        if (!viz || !document.documentElement.classList.contains('vizlive')) throw new Error('No visualizer');
+        applyMedia({ ...playing, status: 'Paused' });
+        if (viz || st.getTracks().some(t => t.readyState !== 'ended') || document.documentElement.classList.contains('vizlive')) throw new Error('Pause left stream active');
+        await ac.close();
+      })()`);
+      console.log('VIZ QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'trayids') {
       await sleep(650);
       const js = t => win.webContents.executeJavaScript(t);

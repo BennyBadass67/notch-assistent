@@ -439,7 +439,8 @@ function applyMedia(m) {
   const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
   if (hasMusic() && newKey !== prevKey && m.status !== 'none') { isl.classList.add('swap'); setTimeout(() => isl.classList.remove('swap'), 260); }
   const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
-  mediaNow = m; const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
+  mediaNow = m; if (m.status !== 'Playing' && (viz || vizPending)) vizStop();
+  const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
   isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
   if (!on || prevKey !== newKey) endScrub(false);
   if (!on) { miniSet(false); clearTimeout(sneakT); isl.classList.remove('sneak'); }
@@ -621,24 +622,47 @@ window.notch.updAvail().then((v) => { if (v) updCard(v); }).catch(() => {});
 window.__upd = updCard;
 
 // --- real audio visualizer (WASAPI loopback via display-media, no driver) ---
-let viz = null;
-async function vizStart() {
-  if (viz || viz === false) return;
-  try {
-    const st = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true }); st.getVideoTracks().forEach((t) => t.stop());
-    if (!st.getAudioTracks().length) throw new Error('no audio');
-    const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = .72; ac.createMediaStreamSource(st).connect(an);
-    viz = { ac, an, st, buf: new Uint8Array(an.frequencyBinCount) }; document.documentElement.classList.add('vizlive'); vizLoop();
-  } catch (e) { viz = false; setTimeout(() => { if (viz === false) viz = null; }, 60000); }
+let viz = null, vizPending = null, vizRetryAt = 0, vizFrame = 0, vizT = 0;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const wantsViz = () => mediaNow.status === 'Playing' && !document.hidden && !reducedMotion.matches;
+function vizStop() {
+  vizPending = null;
+  cancelAnimationFrame(vizFrame); vizFrame = 0;
+  if (viz) { viz.st.getTracks().forEach(t => t.stop()); viz.ac.close().catch(() => {}); viz = null; }
+  document.documentElement.classList.remove('vizlive');
+  document.querySelectorAll('.wave b, .wv b, #bars b').forEach(b => b.style.removeProperty('transform'));
 }
-let vizT = 0;
-function vizLoop() {
-  if (!viz) return; requestAnimationFrame(vizLoop); const n = performance.now(); if (n - vizT < 40) return; vizT = n;
-  if (!(mediaNow.status === 'Playing') || document.hidden) return;
+async function vizStart(capture = () => navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })) {
+  if (viz || vizPending || !wantsViz() || Date.now() < vizRetryAt) return;
+  const request = vizPending = {};
+  let st, ac;
+  try {
+    st = await capture();
+    if (vizPending !== request || !wantsViz()) return;
+    st.getVideoTracks().forEach(t => t.stop());
+    if (!st.getAudioTracks().length) throw new Error('no audio');
+    ac = new AudioContext(); const an = ac.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = .72;
+    ac.createMediaStreamSource(st).connect(an);
+    const started = viz = { ac, an, st, buf: new Uint8Array(an.frequencyBinCount) };
+    for (const track of st.getAudioTracks()) track.addEventListener('ended', () => { if (viz === started) vizStop(); }, { once: true });
+    document.documentElement.classList.add('vizlive'); vizFrame = requestAnimationFrame(vizLoop);
+  } catch { if (vizPending === request) vizRetryAt = Date.now() + 60000; }
+  finally {
+    if (viz?.st !== st) { st?.getTracks().forEach(t => t.stop()); ac?.close().catch(() => {}); }
+    if (vizPending === request) vizPending = null;
+  }
+}
+function vizLoop(n) {
+  if (!viz || !wantsViz()) { vizStop(); return; }
+  vizFrame = requestAnimationFrame(vizLoop);
+  if (n - vizT < 40) return; vizT = n;
   viz.an.getByteFrequencyData(viz.buf); const bars = document.querySelectorAll('.wave b, .wv b, #bars b'); const B = viz.buf, m = Math.floor(B.length * .7);
   bars.forEach((b, i) => { const k = Math.floor(Math.pow(i / Math.max(1, bars.length - 1), 1.4) * (m - 2)) + 1; const v = Math.min(1, (B[k] / 255) * 1.35); b.style.transform = 'scaleY(' + (0.14 + v * .86).toFixed(2) + ')'; });
 }
-setInterval(() => { if (mediaNow.status === 'Playing' && !viz) vizStart(); }, 5000);
+setInterval(() => { if (wantsViz()) vizStart(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) vizStop(); });
+window.addEventListener('pagehide', vizStop);
+reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) vizStop(); });
 
 // --- Tray: file shelf (add via button or Portal, drag out, copy text) ---
 let trayList = [];
