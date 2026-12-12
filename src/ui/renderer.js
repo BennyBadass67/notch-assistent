@@ -424,11 +424,13 @@ async function speakSubtitled(text, r, tts = window.notch) {
 
 // --- open/close ---
 window.notch.on('state', ({ open, speak: sp, nook, nookTab }) => {
+  if (sp !== undefined) speakOn = sp;
+  if (open && isOpen) { inp.focus({ preventScroll: true }); return; }
   const wasKeyboardNook = keyboardNook; keyboardNook = Boolean(nook);
   if (isOpen !== open) { commandView++; suggestionView++; }
-  isOpen = open; if (sp !== undefined) speakOn = sp;
+  isOpen = open;
   endScrub(false); cancelMiniIntent();
-  if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
+  if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => { if (isOpen) inp.focus({ preventScroll: true }); }, 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); const target = nookTabs.find(t => t.dataset.t === nookTab); if (target) selectNookTab(target); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;

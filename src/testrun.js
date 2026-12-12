@@ -9,6 +9,17 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'opendraft') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(250);
+      await js(`inp.value = 'minn meg på å lese'; inp.setSelectionRange(9,9);`);
+      win.webContents.send('state', {open:true,speak:false}); await sleep(220);
+      await js(`if (inp.value !== 'minn meg på å lese' || inp.selectionStart !== 9 || speakOn) throw new Error('Duplicate open reset draft or ignored voice setting');`);
+      await shot('open-draft');
+      setOpen(false); await sleep(120); setOpen(true); await sleep(220);
+      await js(`if (inp.value !== '') throw new Error('Fresh open did not reset input');`);
+      console.log('OPEN DRAFT QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'poplong') {
       await sleep(650);
       const js = text => win.webContents.executeJavaScript(text);
