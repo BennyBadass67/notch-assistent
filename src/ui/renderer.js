@@ -209,6 +209,10 @@ noteArea.addEventListener('input', () => {
   if (!noteLoaded) return;
   clearTimeout(noteSaveT); noteStatus('Venter på å lagre…'); noteSaveT = setTimeout(flushNote, 450);
 });
+noteArea.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's') return;
+  e.preventDefault(); if (!e.repeat) flushNote();
+});
 noteArea.addEventListener('blur', flushNote);
 noteArea.addEventListener('mousedown', (e) => e.stopPropagation());
 noteRetry.addEventListener('click', () => noteLoaded ? flushNote() : noteLoad());

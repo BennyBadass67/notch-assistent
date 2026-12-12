@@ -261,6 +261,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(650); await shot('nook-playing'); console.log('NOOK MEDIA QA passed');
       require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'notesavekey') {
+      const js = text => win.webContents.executeJavaScript(text);
+      const ns = require('./notes'), dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'nook-note-key-'));
+      ns.init(dir); ns.set('Før endring');
+      await sleep(650); await js(`wideSet(true); selectNookTab(nookTabs.find(b => b.dataset.t === 'note'));`); await sleep(280);
+      await js(`noteArea.value = 'Handleliste: melk og brød'; noteArea.dispatchEvent(new Event('input'));
+        const evt = new KeyboardEvent('keydown',{key:'s',ctrlKey:true,cancelable:true}); noteArea.dispatchEvent(evt);
+        if (!evt.defaultPrevented || $('notestatus').textContent !== 'Lagrer…') throw new Error('Ctrl+S did not start saving immediately');`);
+      await sleep(160);
+      if (ns.get() !== 'Handleliste: melk og brød') throw new Error('Ctrl+S did not persist the note');
+      await sleep(650); await shot('note-save-key'); fs.rmSync(dir,{recursive:true,force:true});
+      console.log('NOTE SAVE KEY QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'notesave') {
       await sleep(650);
       const ns = require('./notes'), dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'nook-note-qa-'));
