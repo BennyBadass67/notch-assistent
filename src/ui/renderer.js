@@ -820,7 +820,10 @@ function clearPop() {
   isl.classList.remove('pop'); applyHidden(); layout();
 }
 function popNow(icon, text, val, ms) {
-  if (isOpen || isl.classList.contains('wide') || isl.classList.contains('mini')) return; $('pop').querySelector('.pi').innerHTML = icon; $('pop').querySelector('.pt').textContent = text; $('pop').querySelector('.pv').textContent = val || '';
+  if (isOpen || isl.classList.contains('wide') || isl.classList.contains('mini')) return;
+  const banner = $('pop'); banner.querySelector('.pi').innerHTML = icon;
+  const title = banner.querySelector('.pt'); title.textContent = text; title.title = text;
+  const value = banner.querySelector('.pv'); value.textContent = val || ''; value.title = val || '';
   clearSneak(); isl.classList.add('pop'); applyHidden(); layout(); clearTimeout(popT); popT = setTimeout(clearPop, ms || 2800);
 }
 window.__pop = popNow;

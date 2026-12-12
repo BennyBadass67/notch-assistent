@@ -9,6 +9,16 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'poplong') {
+      await sleep(650);
+      const js = text => win.webContents.executeJavaScript(text);
+      await js(`popNow(HPI, 'Trådløse hodetelefoner med veldig langt navn', 'Tilkoblet · 87%', 3000);`);
+      await sleep(850);
+      await js(`const banner = $('pop'); const pt = banner.querySelector('.pt'), pv = banner.querySelector('.pv'), pi = banner.querySelector('.pi');
+        if (pt.scrollWidth <= pt.clientWidth || pv.scrollWidth > pv.clientWidth || pi.getBoundingClientRect().left < banner.getBoundingClientRect().left || pv.getBoundingClientRect().right > banner.getBoundingClientRect().right) throw new Error('Long notice clipped battery or icon');`);
+      await shot('pop-long');
+      console.log('LONG NOTICE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'idleclockdate') {
       await sleep(650);
       await win.webContents.executeJavaScript(`showIdle = true; applyHidden(); applyLook({ishow:'clockdate',iw:100,ih:22}); idleInfo(new Date(2026,11,12,8,11));`);
