@@ -544,7 +544,21 @@ setInterval(() => { if ((timers.length || swStart) && !document.hidden) refreshL
 
 // --- input ---
 const DEFAULT_CHIPS = $('chips').innerHTML; let sugT = null, sugList = [];
-function renderChips(list) { if (!list.length) { $('chips').innerHTML = DEFAULT_CHIPS; sugList = []; return; } sugList = list; $('chips').innerHTML = ''; list.forEach((s, i) => { const sp = document.createElement('span'); sp.textContent = s; if (i === 0) sp.className = 'first'; $('chips').appendChild(sp); }); }
+function renderChips(list, showDefaults = !inp.value.trim()) {
+  const chips = $('chips'); sugList = list;
+  chips.classList.toggle('matches', list.length > 0);
+  chips.innerHTML = showDefaults && !list.length ? DEFAULT_CHIPS : '';
+  list.forEach((s, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+    if (i === 0) b.className = 'first';
+    chips.appendChild(b);
+  });
+}
+function acceptSuggestion(text) {
+  clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = '';
+  inp.value = text; renderChips([]); inp.focus();
+  inp.setSelectionRange(text.length, text.length);
+}
 async function refreshSuggestions(suggest = window.notch.suggest) {
   const q = inp.value, view = ++suggestionView;
   if (!q.trim()) { renderChips([]); return; }
@@ -555,7 +569,7 @@ async function refreshSuggestions(suggest = window.notch.suggest) {
 inp.addEventListener('input', () => { clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = ''; renderChips([]); sugT = setTimeout(() => refreshSuggestions(), 70); });
 inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.random() * 120, .05, .02); });
 inp.addEventListener('keydown', async (e) => {
-  if (e.key === 'Tab' && sugList.length && inp.value.trim()) { e.preventDefault(); inp.value = sugList[0]; renderChips([]); return; }
+  if (e.key === 'Tab' && !e.shiftKey && !e.isComposing && sugList.length && inp.value.trim()) { e.preventDefault(); acceptSuggestion(sugList[0]); return; }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     if (e.isComposing || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
     e.preventDefault(); clearTimeout(sugT); suggestionView++; renderChips([]);
@@ -570,7 +584,7 @@ inp.addEventListener('keydown', async (e) => {
 async function submitCommand(run = window.notch.cmd) {
   const t = inp.value.trim(); if (!t) return;
   const view = ++commandView; suggestionView++;
-  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([]); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = ''; inp.value = '';
+  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([], true); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = ''; inp.value = '';
   out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
   let r;
   try { r = await run(t); } catch { r = null; }
@@ -587,7 +601,7 @@ async function submitCommand(run = window.notch.cmd) {
   }
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
-$('chips').addEventListener('click', (e) => { if (e.target.tagName === 'SPAN') { inp.value = e.target.textContent; inp.focus(); } });
+$('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && isOpen) acceptSuggestion(b.textContent); });
 layout();
 
 // Eyes: pupils follow the real pointer (main sends screen-relative coords), blink at random.

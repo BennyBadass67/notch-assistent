@@ -9,6 +9,25 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'suggestionsui') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(250);
+      await js(`(async () => {
+        if (!$('chips').querySelector('button')) throw new Error('Missing focusable sample commands');
+        inp.value = 'test'; await submitCommand(async () => ({ok:false,text:'Forrige svar'}));
+        inp.value = 'time';
+        await refreshSuggestions(async () => ['timer 5 min', 'timer 10 min']);
+        if (getComputedStyle($('chips')).display === 'none') throw new Error('Previous response hid current suggestions');
+        const event = new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,cancelable:true}); inp.dispatchEvent(event);
+        if (event.defaultPrevented || inp.value !== 'time') throw new Error('Shift+Tab accepted a suggestion');
+      })()`);
+      await sleep(750); await shot('command-suggestions');
+      await js(`$('chips').querySelector('button').click();
+        if (document.activeElement !== inp || inp.value !== 'timer 5 min' || $('chips').childElementCount) throw new Error('Chip activation did not replace the draft cleanly');
+        renderChips(['timer 10 min']); inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',cancelable:true}));
+        if (inp.value !== 'timer 10 min' || inp.selectionStart !== inp.value.length) throw new Error('Tab did not complete the draft correctly');`);
+      console.log('SUGGESTIONS UI QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'popstate') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

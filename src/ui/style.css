@@ -64,9 +64,10 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 .pct{font-size:15px;font-weight:600;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
 .av{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;font-weight:700;background:linear-gradient(135deg,#4d7cff,#a96bff);box-shadow:0 6px 18px rgba(120,100,255,.35)}
 #chips{display:flex;gap:8px;flex-wrap:wrap;padding:6px 26px 14px 61px}
-#chips span{font-size:12.5px;color:rgba(255,255,255,.55);background:rgba(255,255,255,.065);border-radius:999px;padding:6px 13px;cursor:pointer;transition:background .18s,color .18s,transform .3s var(--spring)}
-#chips span:hover{background:rgba(255,255,255,.14);color:#fff;transform:translateY(-1px)}#chips span:active{transform:scale(.95)}
-#island.hasout #chips{display:none}
+#chips button{font:inherit;font-size:12.5px;border:0;color:rgba(255,255,255,.55);background:rgba(255,255,255,.065);border-radius:999px;padding:6px 13px;cursor:pointer;transition:background .18s,color .18s,transform .3s var(--spring)}
+#chips button:hover{background:rgba(255,255,255,.14);color:#fff;transform:translateY(-1px)}#chips button:active{transform:scale(.95)}
+#chips:empty,#island.hasout #chips:not(.matches){display:none}
+#chips button:focus-visible{outline:2px solid #8fb5ff;outline-offset:2px}
 #bars{display:none;align-items:center;gap:3px;height:22px;flex:none}
 #bars b{width:3px;height:100%;border-radius:2px;background:linear-gradient(#7aa8ff,#d08bff);transform:scaleY(.3);animation:bar .9s ease-in-out infinite;will-change:transform}
 #bars b:nth-child(1){transform:scaleY(.45)}#bars b:nth-child(2){transform:scaleY(.7);animation-delay:.12s}#bars b:nth-child(3){transform:scaleY(.5);animation-delay:.24s}#bars b:nth-child(4){transform:scaleY(.85);animation-delay:.36s}#bars b:nth-child(5){transform:scaleY(.4);animation-delay:.48s}
@@ -102,7 +103,7 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 #island.happy #spark{animation:pop .7s var(--spring)}@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.55) rotate(-18deg)}100%{transform:scale(1)}}
 #island.happy #aura{opacity:.7}
 
-#chips span.first{background:rgba(255,255,255,.16);color:#fff}#chips span.first:after{content:' ⇥';opacity:.45;font-size:11px}
+#chips button.first{background:rgba(255,255,255,.16);color:#fff}#chips button.first:after{content:' ⇥';opacity:.45;font-size:11px}
 
 /* eyes */
 #eyes{position:absolute;left:50%;top:0;height:var(--ih,30px);display:none;align-items:center;gap:calc(var(--es)*.5px);transform:translateX(-50%);z-index:5;pointer-events:none}
@@ -143,10 +144,10 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 .track i{background:linear-gradient(90deg,var(--c1),#fff);box-shadow:0 0 14px -2px var(--c1)}
 .ring .fg{filter:drop-shadow(0 0 5px rgba(255,184,74,.7))}
 .card .big{font-weight:650;letter-spacing:-.035em;background:linear-gradient(180deg,#fff,rgba(255,255,255,.72));-webkit-background-clip:text;background-clip:text;color:transparent}
-#chips span{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);color:rgba(255,255,255,.6);padding:7px 14px;opacity:0;transform:translate3d(0,8px,0)}
-#island.open #chips span{animation:rise .55s var(--spring) both;animation-delay:calc(.12s + var(--i,0)*.05s)}
-#chips span:nth-child(2){--i:1}#chips span:nth-child(3){--i:2}#chips span:nth-child(4){--i:3}
-#chips span:hover{background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.09));color:#fff}
+#chips button{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);color:rgba(255,255,255,.6);padding:7px 14px;opacity:0;transform:translate3d(0,8px,0)}
+#island.open #chips button{animation:rise .55s var(--spring) both;animation-delay:calc(.12s + var(--i,0)*.05s)}
+#chips button:nth-child(2){--i:1}#chips button:nth-child(3){--i:2}#chips button:nth-child(4){--i:3}
+#chips button:hover{background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.09));color:#fff}
 #bars b{background:linear-gradient(var(--c1),var(--c3))}
 #spark{filter:drop-shadow(0 0 10px var(--sparkc)) drop-shadow(0 0 2px rgba(255,255,255,.35))}
 /* glossy eyes */
