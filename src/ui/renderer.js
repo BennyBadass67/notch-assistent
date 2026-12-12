@@ -423,13 +423,13 @@ async function speakSubtitled(text, r, tts = window.notch) {
 }
 
 // --- open/close ---
-window.notch.on('state', ({ open, speak: sp, nook }) => {
+window.notch.on('state', ({ open, speak: sp, nook, nookTab }) => {
   const wasKeyboardNook = keyboardNook; keyboardNook = Boolean(nook);
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; if (sp !== undefined) speakOn = sp;
   endScrub(false); cancelMiniIntent();
   if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
-  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
+  else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); const target = nookTabs.find(t => t.dataset.t === nookTab); if (target) selectNookTab(target); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;
 function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('forceshow') && !isl.classList.contains('pop') && !isl.classList.contains('livemode') && !speaking); }
@@ -668,7 +668,7 @@ async function submitCommand(run = window.notch.cmd) {
   try { r = await run(t); } catch { r = null; }
   if (!isOpen || view !== commandView) return;
   if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
-  if (r.nook) { window.notch.openNook(); return; }
+  if (r.nook) { window.notch.openNook(r.nookTab); return; }
   if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
   const sub = r.speak && r.text && speakOn && !r.card && !r.files;
   if (sub) speakSubtitled(r.text, r);

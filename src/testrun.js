@@ -315,6 +315,17 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js("document.querySelector('[data-t=note]').click()"); await sleep(900); await shot('note-saved');
       console.log('NOTE QA: loaded, flush on tab switch, saved status'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'nookdirect') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(280);
+      await js(`timers = [{id:1,label:'Pasta',due:Date.now()+360000}];`);
+      await type('nook timere'); await sleep(850);
+      if (!await js(`!isOpen && isl.classList.contains('wide') && $('nook').dataset.tab === 'tim' && document.activeElement.dataset.t === 'tim'`)) throw new Error('Direct timer tab did not open');
+      await shot('nook-direct-timers');
+      setOpen(true); await sleep(270); await type('nook speil'); await sleep(550);
+      if (!await js(`$('nook').dataset.tab === 'cam' && !$('camv').srcObject && !$('camstart').disabled`)) throw new Error('Direct mirror command started the camera or did not open');
+      console.log('NOOK DIRECT QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nookcommand') {
       await sleep(650); setOpen(true); await sleep(350);
       await win.webContents.executeJavaScript("showIdle=false; window.__setWx({kind:'partly',temp:3});");

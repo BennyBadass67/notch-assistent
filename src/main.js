@@ -66,13 +66,13 @@ function grabFocus() {
   }, ms);
 }
 let nookFocused = false;
-function setOpen(v, keepNook = false) {
+function setOpen(v, keepNook = false, nookTab = null) {
   nookFocused = !v && keepNook;
   open = v; passiveOpen = false;
   if (v) {
     place(); win.webContents.send('state', { open: true, speak: cfg.speak }); grabFocus();
   } else {
-    win.webContents.send('state', { open: false, nook: nookFocused });
+    win.webContents.send('state', { open: false, nook: nookFocused, nookTab });
     if (nookFocused) { win.setIgnoreMouseEvents(false); return; }
     win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); // give focus back to the app underneath
   }
@@ -160,7 +160,7 @@ const P = Object.assign({}, platform, { openFull: () => openFull(), portal: asyn
   const res = await execute(r.intent, P, state); pushTimers(); return res;
 } });
 
-const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min · minn meg på lekser kl 18:30 (eller i morgen kl 8)\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• spill lofi på youtube · hvor lenge til jul · snarvei lekser = classroom.google.com\n• nook · bytt stemme til pernille · oppdater · versjon · innstillinger\n• 5 km til miles · 100 f til c · oversett hei til engelsk\n• vær · terning · lekser: … · hva er på skjermen\n• husk at … · huskeliste · notat … · fokus 25 · dagen min · utklippstavle\nVenstre Ctrl åpner/lukker.';
+const HELP = 'Prøv:\n• åpne chrome / åpne youtube / gå til vg.no\n• volum 30 · skru opp · demp\n• timer 10 min · minn meg på å spise om 20 min · minn meg på lekser kl 18:30 (eller i morgen kl 8)\n• finn filen lekser · hva er klokka\n• søk etter … · 12 ganger 7\n• hvilket som helst spørsmål eller ønske (AI)\n• spill lofi på youtube · hvor lenge til jul · snarvei lekser = classroom.google.com\n• nook · nook notater · nook timere · bytt stemme til pernille · oppdater · versjon · innstillinger\n• 5 km til miles · 100 f til c · oversett hei til engelsk\n• vær · terning · lekser: … · hva er på skjermen\n• husk at … · huskeliste · notat … · fokus 25 · dagen min · utklippstavle\nVenstre Ctrl åpner/lukker.';
 function describe(s) {
   return ({ idle: 'ikke sjekket ennå', checking: 'sjekker…', uptodate: 'du har siste versjon', downloading: `laster ned v${s.next || ''} (${s.progress}%)`, ready: `v${s.next} er klar`, error: 'feil: ' + s.error })[s.state] || s.state;
 }
@@ -201,7 +201,7 @@ async function startPortal() {
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
 }
-const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling, shuffle og tekster. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: snarvei-knapper i Nook (demp, timer 5/10 min, stopp timere), valg av medie-kilde i Innstillinger (Auto/Spotify/Windows Media), volum-HUD, Bluetooth-pop, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
+const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: snarvei-knapper i Nook (demp, timer 5/10 min, stopp timere), valg av medie-kilde i Innstillinger (Auto/Spotify/Windows Media), volum-HUD, Bluetooth-pop, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
 let volW = null;
 function startVol() { if (volW || TEST) return; volW = require('./volume').start((r, first) => { if (!first && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'vol', vol: r.vol, mute: r.mute }); }, log); }
 let btSet = null, btOn = false;
@@ -361,7 +361,9 @@ async function handle(text) {
   { const hc = require('./hello').parseCmd(tl); if (hc) { if (hc === 'på') { if (!(await require('./hello').available())) return { ok: true, text: 'Windows Hello er ikke satt opp på denne PC-en (Innstillinger > Kontoer > Påloggingsalternativer).' }; cfg.hello = true; helloAt = Date.now(); saveCfg(); return { ok: true, text: 'Hello-lås er på. Notch ber om Windows Hello (PIN/ansikt/fingeravtrykk) før kommandoer, og husker det i 10 minutter.' }; } cfg.hello = false; saveCfg(); return { ok: true, text: 'Hello-lås er av.' }; } }
   if (cfg.hello && Date.now() - helloAt > 600000) { if (!(await require('./hello').verify())) return { ok: true, text: 'Låst. Bekreft med Windows Hello for å bruke Notch.' }; helloAt = Date.now(); }
   if (pendingCtl) { const p = pendingCtl; if (/^(ja|jepp|yes|ok|utfør)$/.test(tl) && Date.now() < p.until && cfg.control) { pendingCtl = null; runControl(p.steps); return { ok: true, text: 'Utfører. (Nødstopp: Ctrl+Alt+X)' }; } if (/^(nei|nope|avbryt|stopp)$/.test(tl)) { pendingCtl = null; return { ok: true, text: 'Avbrutt.' }; } if (Date.now() >= p.until) pendingCtl = null; }
-  if (/^(?:åpne |vis )?nook$/.test(tl)) return { ok: true, text: 'Åpner Nook.', nook: true };
+  const nookCommand = /^(?:åpne |vis )?nook(?: (tray|apper|timere|speil|notater))?$/.exec(tl);
+  if (nookCommand) return { ok: true, text: 'Åpner Nook.', nook: true,
+    nookTab: { tray:'tray', apper:'apps', timere:'tim', speil:'cam', notater:'note' }[nookCommand[1]] || null };
   const cv = tools.convert(text); if (cv) { const [l, r] = cv.text.split(' = '); return { ok: true, text: cv.text, card: { kind: 'big', big: r, small: l } }; }
   if (memory && memory.d.sc && Object.prototype.hasOwnProperty.call(memory.d.sc, tl)) { const tg = memory.d.sc[tl]; return /^https:\/\//i.test(tg) ? execute({ type: 'url', url: tg, label: tl }, P, state) : execute({ type: 'app-guess', name: tg }, P, state); }
   const tt = tools.parseTool(text);
@@ -471,7 +473,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   });
   ipcMain.handle('cmd', async (_e, text) => { const t0 = Date.now(); const r = await handle(text); log('cmd total', (Date.now() - t0) + 'ms', 'len', String(text || '').length); return r; });
   ipcMain.on('close', () => setOpen(false));
-  ipcMain.on('nook:open', (e) => { if (e.sender === win.webContents && open) setOpen(false, true); });
+  ipcMain.on('nook:open', (e, tab) => { if (e.sender === win.webContents && open) setOpen(false, true, ['tray','apps','tim','cam','note'].includes(tab) ? tab : null); });
   ipcMain.on('interactive', (_e, v) => { try { win.setIgnoreMouseEvents(!v, { forward: true }); } catch {} });
   ipcMain.on('open', () => { if (!open) setOpen(true); });
   ipcMain.handle('update:avail', () => updActive || (updAvail ? { phase: 'available', to: updAvail, from: app.getVersion() } : null));
@@ -489,7 +491,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('suggest', (_e, q) => {
     q = String(q || '').toLowerCase().trim(); if (!q) return [];
     const cmds = require('./commands'); const all = [...(() => { const seen = new Set(); return Object.entries(cmds.APPS).filter(([k, v]) => !seen.has(v) && seen.add(v)).map(([k]) => 'åpne ' + k); })(), ...Object.keys(cmds.SITES || {}).map(s => 'gå til ' + s),
-      'timer 10 min', 'timer 25 min', 'volum 30', 'volum 60', 'skru opp', 'skru ned', 'demp', 'hva er klokka', 'hvilken dag er det', 'vær', 'fokus 25', 'dagen min', 'huskeliste', 'notater', 'utklippstavle', 'terning', 'kast mynt', 'oppdater', 'versjon', 'innstillinger', 'hva er på skjermen', 'lekser: ', 'oversett  til engelsk', '5 km til miles', 'finn filen ', 'søk etter '];
+      'timer 10 min', 'timer 25 min', 'nook', 'nook tray', 'nook apper', 'nook timere', 'nook speil', 'nook notater', 'volum 30', 'volum 60', 'skru opp', 'skru ned', 'demp', 'hva er klokka', 'hvilken dag er det', 'vær', 'fokus 25', 'dagen min', 'huskeliste', 'notater', 'utklippstavle', 'terning', 'kast mynt', 'oppdater', 'versjon', 'innstillinger', 'hva er på skjermen', 'lekser: ', 'oversett  til engelsk', '5 km til miles', 'finn filen ', 'søk etter '];
     const hist = (history || []).filter(h => h.role === 'user').map(h => h.content).slice(-5);
     const uniq = [...new Set([...hist, ...all])]; const starts = uniq.filter(x => x.toLowerCase().startsWith(q) && x.toLowerCase() !== q); const incl = uniq.filter(x => !x.toLowerCase().startsWith(q) && x.toLowerCase().includes(q));
     return [...starts, ...incl].slice(0, 4);
