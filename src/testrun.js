@@ -161,6 +161,24 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('sneak-interrupt');
       console.log('SNEAK INTERRUPT QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'nookcontrolfocus') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(220); setOpen(false,true); await sleep(800);
+      const tabForward = async () => {
+        win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'}); await sleep(40);
+      };
+      const check = async selector => {
+        for (let step=0; step<20; step++) {
+          await tabForward();
+          if (await js(`document.activeElement.matches(${JSON.stringify(selector)} + ':focus-visible') && getComputedStyle(document.activeElement).outlineStyle === 'solid'`)) return true;
+        }
+        return false;
+      };
+      await js(`applyMedia({title:'Testspor',artist:'Notch',status:'Paused',pos:0,dur:60});`);
+      if (!await check('#nook .nc button') || !await check('#nook .pill')) { console.error('Nook control focus missing'); require('electron').app.exit(1); return; }
+      await shot('nook-control-focus');
+      console.log('NOOK CONTROL FOCUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nookintent') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
