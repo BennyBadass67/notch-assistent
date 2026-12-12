@@ -9,6 +9,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'timerscroll') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(220); setOpen(false,true); await sleep(250);
+      await js(`selectNookTab(nookTabs.find(b=>b.dataset.t==='tim'));
+        timers = Array.from({length:12},(_,i)=>({id:i+1,label:'Timer '+(i+1),due:Date.now()+(i+1)*60000})); drawTims();
+        $('timlist').scrollTop=300; const old=$('timlist').scrollTop;
+        timers[0].label='Endret navn'; drawTims(); if ($('timlist').scrollTop !== old) throw new Error('Timer refresh jumped to start');
+        $('timlist').querySelector('[data-timer-id="11"]').focus();
+        timers.splice(10,1); drawTims();
+        if(document.activeElement.dataset.timerId !== '12' || document.activeElement.getBoundingClientRect().bottom > $('timlist').getBoundingClientRect().bottom) throw new Error('Focused replacement timer is offscreen');`);
+      await sleep(700); await shot('timer-scroll');
+      console.log('TIMER SCROLL QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'artbutton') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(880);

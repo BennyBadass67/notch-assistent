@@ -495,7 +495,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #pbar:focus-visible{outline:2px solid var(--c1);outline-offset:4px}
 #pbar[aria-disabled=true]{cursor:default}
 
-#timlist{max-height:176px;overflow:auto;scrollbar-width:thin}
+#timlist{max-height:176px;overflow:auto;scrollbar-width:thin;scrollbar-color:#595961 transparent}
 #nook .tm{gap:12px}
 #nook .tm span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #nook .tm button{border:0;background:rgba(255,255,255,.12);color:#fff;font:600 11.5px var(--ff);border-radius:8px;padding:5px 9px;cursor:pointer}

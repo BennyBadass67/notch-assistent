@@ -125,7 +125,7 @@ function drawTims(cancel = window.notch.timerCancel) {
   const key = JSON.stringify(active.map(t => [t.id, t.due, t.label]));
   if (key !== timerListKey) {
     const old = [...list.querySelectorAll('button:not([hidden])')];
-    const focused = document.activeElement, oldIndex = old.indexOf(focused);
+    const focused = document.activeElement, oldIndex = old.indexOf(focused), scroll = list.scrollTop;
     timerListKey = key; list.replaceChildren();
     if (!active.length) list.appendChild(el('<div class="tmn">Ingen timere. Skriv f.eks. «timer 10 min».</div>'));
     for (const timer of active) {
@@ -145,9 +145,12 @@ function drawTims(cancel = window.notch.timerCancel) {
       };
       list.appendChild(row);
     }
+    list.scrollTop = scroll;
     if (oldIndex >= 0 && !isOpen && isl.classList.contains('wide') && $('nook').dataset.tab === 'tim') {
       const next = [...list.querySelectorAll('button:not([hidden])')];
-      (next.find(b => b.dataset.timerId === focused.dataset.timerId) || next[Math.min(oldIndex, next.length - 1)] || nookTabs.find(b => b.dataset.t === 'tim'))?.focus({ preventScroll: true });
+      const target = next.find(b => b.dataset.timerId === focused.dataset.timerId) || next[Math.min(oldIndex, next.length - 1)];
+      (target || nookTabs.find(b => b.dataset.t === 'tim'))?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block:'nearest' });
     }
   }
   const now = Date.now();
