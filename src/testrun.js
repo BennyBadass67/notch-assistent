@@ -199,6 +199,24 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       })()`);
       console.log('VIZ QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'trayfocus') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(220); setOpen(false,true); await sleep(220);
+      await js(`selectNookTab(nookTabs.find(b=>b.dataset.t==='tray'));
+        window.itemsQa = [{id:1,kind:'file',name:'Plan.pdf',v:'/tmp/plan.pdf'},{id:2,kind:'text',name:'Handleliste',v:'melk'}];
+        window.__setTray(itemsQa);
+        document.querySelector('[data-item-id="1"] .tx').focus();
+        window.__setTray([...itemsQa].reverse());
+        if (document.activeElement.closest('.ti')?.dataset.itemId !== '1') throw new Error('Reorder moved focus to another item');
+        window.__setTray(itemsQa.slice(1));
+        if (document.activeElement.closest('.ti')?.dataset.itemId !== '2' || !document.activeElement.matches('.tx')) throw new Error('Removal lost focus');
+        document.querySelector('[data-item-id="2"] .tray-item').focus();`);
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
+      await sleep(600); await shot('tray-focus');
+      await js(`if (!document.activeElement.matches('.tx:focus-visible')) throw new Error('No visible keyboard cursor');
+        window.__setTray([]); if (document.activeElement !== $('tradd')) throw new Error('Empty tray lost focus');`);
+      console.log('TRAY FOCUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'trayids') {
       await sleep(650);
       const js = t => win.webContents.executeJavaScript(t);

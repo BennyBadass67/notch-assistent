@@ -772,11 +772,14 @@ reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) vizS
 let trayList = [];
 const extOf = (n) => ((n.split('.').pop() || '').slice(0, 4)).toUpperCase();
 function drawTray() {
-  const box = $('tritems'); box.replaceChildren();
-  if (!trayList.length) { box.appendChild(el('<div class="none">Tomt. Legg til en fil, eller send fra iPhone med Portal.</div>')); return; }
+  const box = $('tritems'), oldTiles = [...box.children];
+  const focus = document.activeElement, oldTile = focus?.closest('.ti');
+  const oldIndex = oldTiles.indexOf(oldTile), button = focus?.classList.contains('tx') ? '.tx' : '.tray-item';
+  box.replaceChildren();
+  if (!trayList.length) box.appendChild(el('<div class="none">Tomt. Legg til en fil, eller send fra iPhone med Portal.</div>'));
   for (const item of trayList.slice(0, 8)) {
     const tile = el('<div class="ti"><button class="tray-item" type="button"><span class="tk"></span><span class="tn"></span></button><button class="tx" type="button">×</button></div>');
-    const isFile = item.kind === 'file'; tile.draggable = isFile;
+    const isFile = item.kind === 'file'; tile.draggable = isFile; tile.dataset.itemId = String(item.id);
     tile.querySelector('.tk').textContent = isFile ? extOf(item.name) : 'Aa';
     tile.querySelector('.tn').textContent = item.name;
     const action = tile.querySelector('.tray-item'); action.setAttribute('aria-label', (isFile ? 'Åpne ' : 'Kopier ') + item.name);
@@ -789,6 +792,11 @@ function drawTray() {
     const remove = tile.querySelector('.tx'); remove.setAttribute('aria-label', 'Fjern ' + item.name + ' fra Tray');
     remove.onclick = (event) => { event.stopPropagation(); window.notch.trayRemove(item.id); };
     box.appendChild(tile);
+  }
+  if (oldIndex >= 0 && isl.classList.contains('wide') && $('nook').dataset.tab === 'tray') {
+    const tiles = [...box.querySelectorAll('.ti')];
+    const next = tiles.find(tile => tile.dataset.itemId === oldTile.dataset.itemId) || tiles[Math.min(oldIndex, tiles.length - 1)];
+    (next?.querySelector(button) || $('tradd')).focus({ preventScroll: true });
   }
 }
 window.notch.on('tray', (l) => { trayList = l; drawTray(); });
