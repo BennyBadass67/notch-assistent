@@ -9,6 +9,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'hovermini') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`(async () => {
+        applyMedia({status:'Playing',title:'Testlåt',artist:'Notch',pos:20,dur:120});
+        const move = (x,y) => document.dispatchEvent(new MouseEvent('mousemove',{clientX:x,clientY:y}));
+        for (let i=0; i<13; i++) { move(innerWidth/2+(i%3),12); await new Promise(r => setTimeout(r,24)); }
+        if (!isl.classList.contains('mini')) throw new Error('Continuous pointer movement prevented mini player from opening');
+      })()`);
+      await sleep(700); await shot('hover-mini');
+      await js(`(async () => {
+        for (let i=0; i<20; i++) { document.dispatchEvent(new MouseEvent('mousemove',{clientX:12+i,clientY:230})); await new Promise(r => setTimeout(r,26)); }
+        if (isl.classList.contains('mini')) throw new Error('Continuous pointer movement prevented mini player from closing');
+      })()`);
+      console.log('MINI HOVER QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nookweek') {
       await sleep(650);
       await win.webContents.executeJavaScript(`(() => {

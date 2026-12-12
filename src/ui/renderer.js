@@ -44,7 +44,13 @@ function layout() {
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
-let miniT = null;
+let miniT = null, miniIntent = '';
+function cancelMiniIntent() { clearTimeout(miniT); miniT = null; miniIntent = ''; }
+function hoverIntent(kind, ms, action) {
+  if (miniIntent === kind) return;
+  cancelMiniIntent(); miniIntent = kind;
+  miniT = setTimeout(() => { cancelMiniIntent(); action(); }, ms);
+}
 function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { clearPop(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
 const nookMonth = new Intl.DateTimeFormat('nb-NO', {month:'long'});
 const nookFullDate = new Intl.DateTimeFormat('nb-NO', {dateStyle:'full'});
@@ -225,9 +231,25 @@ document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
 let interactive = false;
 function setInteractive(v) { if (v !== interactive) { interactive = v; window.notch.interactive(v); } }
-document.addEventListener('mousemove', (e) => { if (scrub) return; const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26; if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); } const r = isl.getBoundingClientRect(); { const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6; if (isl.classList.contains('wide')) { if (!ins && !keyboardNook) { clearTimeout(miniT); miniT = setTimeout(() => wideSet(false), 450); } else clearTimeout(miniT); } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) { clearTimeout(miniT); if (!isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(true), 160); } else { clearTimeout(miniT); if (isl.classList.contains('mini')) miniT = setTimeout(() => miniSet(false), 380); } } const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3; hover = isOpen && hit; setInteractive(isOpen ? hover : (hit && !isl.classList.contains('hidden'))); });
+document.addEventListener('mousemove', (e) => {
+  if (scrub) return;
+  const near = !isOpen && Math.abs(e.clientX - window.innerWidth / 2) < look.iw / 2 + 30 && e.clientY < look.ih + 26;
+  if (near !== isl.classList.contains('peek')) { isl.classList.toggle('peek', near); layout(); }
+  const r = isl.getBoundingClientRect();
+  const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6;
+  const mini = isl.classList.contains('mini');
+  if (isl.classList.contains('wide')) {
+    if (!ins && !keyboardNook) hoverIntent('wide-close', 450, () => wideSet(false)); else cancelMiniIntent();
+  } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) {
+    if (!mini) hoverIntent('mini-open', 160, () => { if (!isOpen && musHold() && !isl.classList.contains('wide')) miniSet(true); }); else cancelMiniIntent();
+  } else if (mini) hoverIntent('mini-close', 380, () => miniSet(false));
+  else cancelMiniIntent();
+  const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY <= r.bottom + 3;
+  hover = isOpen && hit;
+  setInteractive(keyboardNook ? true : isOpen ? hover : (hit && !isl.classList.contains('hidden')));
+});
 isl.addEventListener('click', (e) => { if (e.target.closest('#music button, #pbar')) return; if (isl.classList.contains('mini')) { wideSet(true); return; } if (isl.classList.contains('wide')) return; if (!isOpen) { miniSet(false); window.notch.open(); } });
-document.addEventListener('mouseleave', () => { if (scrub) return; hover = false; setInteractive(false); clearTimeout(miniT); miniSet(false); if (!keyboardNook) wideSet(false); });
+document.addEventListener('mouseleave', () => { if (scrub) return; hover = false; setInteractive(keyboardNook); cancelMiniIntent(); miniSet(false); if (!keyboardNook) wideSet(false); });
 
 function words(el, text, cls) {
   const frag = document.createDocumentFragment(); const ws = text.split(/(\s+)/); let i = 0;
@@ -392,7 +414,7 @@ window.notch.on('state', ({ open, speak: sp, nook }) => {
   const wasKeyboardNook = keyboardNook; keyboardNook = Boolean(nook);
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; if (sp !== undefined) speakOn = sp;
-  endScrub(false);
+  endScrub(false); cancelMiniIntent();
   if (open) { clearPop(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
@@ -547,7 +569,7 @@ function endScrub(commit) {
 }
 pbar.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || scrub || !seekDuration()) return;
-  e.preventDefault(); clearTimeout(miniT);
+  e.preventDefault(); cancelMiniIntent();
   scrub = { id: e.pointerId, position: 0 }; pbar.setPointerCapture(e.pointerId);
   pbar.classList.add('scrubbing'); scrubAt(e.clientX);
 });
