@@ -422,7 +422,10 @@ async function speakSubtitled(text, r, tts = window.notch) {
     });
   }
   if (!alive()) return;
-  releaseAudio(); setSpeaking(false); if (isOpen) scheduleClose(2500);
+  releaseAudio(); setSpeaking(false);
+  // Speech sanitizes and caps its input; the final written answer must remain complete.
+  if (box.isConnected) box.textContent = text;
+  if (isOpen) scheduleClose(2500);
 }
 
 // --- open/close ---

@@ -431,6 +431,23 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       console.log('COMMAND QA: ignores stale commands and suggestions, exposes command failure');
       require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'speechfulltext') {
+      await sleep(650); setOpen(true); await sleep(250);
+      await win.webContents.executeJavaScript(`(async () => {
+        const text = ['To forslag:', '', '1. Ta en pause.', '2. Les hele https://example.com/veiledning'].join(String.fromCharCode(10));
+        const original = window.Audio; let play;
+        window.Audio = class { pause() {} async play() { play = this; } };
+        try {
+          const result = speakSubtitled(text,{ok:true,text},{ttsPieces:async()=>['To forslag: Ta en pause.'],ttsChunk:async()=>({ok:true,audio:new Uint8Array([1]),words:[{t:0,text:'To'}]})});
+          while (!play) await new Promise(r=>setTimeout(r,5));
+          play.onended(); await result;
+          if (out.querySelector('.sub')?.textContent !== text || speaking) throw new Error('Written reply did not restore omitted text or line breaks');
+          clearTimeout(closeT);
+        } finally { window.Audio = original; }
+      })()`);
+      await sleep(800); await shot('speech-full-text');
+      console.log('SPEECH FULL TEXT QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'speech') {
       await sleep(700); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`(async () => {
