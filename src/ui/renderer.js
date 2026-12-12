@@ -527,14 +527,17 @@ function refreshLive() {
   const sw = !t && !mus && swStart;
   const live = !!(t || mus || sw);
   const leaveLive = !live && isl.classList.contains('livemode');
-  isl.classList.toggle('livemode', live && !isOpen); isl.classList.toggle('musiclive', mus);
+  isl.classList.toggle('livemode', live && !isOpen); isl.classList.toggle('musiclive', mus); isl.classList.toggle('timerlive', Boolean(t || sw));
   if (live) { isl.classList.remove('idleinfo'); delete $('liveR').dataset.mode; }
   else if (leaveLive || !isOpen) idleInfo();
   if (t || sw) { $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (t) { $('liveR').textContent = fmtT(t.due - Date.now()); }
   else if (sw) { $('liveR').textContent = fmtT(Date.now() - swStart); }
   else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = curLine && mediaNow.status === 'Playing' ? short(curLine, 34) : short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
-  if (!mus) { $('liveM').textContent = ''; }
+  if (!mus) {
+    const label = t ? (t.label || 'Timer') : sw ? 'Stoppeklokke' : '';
+    if ($('liveM').textContent !== label) $('liveM').textContent = label;
+  }
   if (!isOpen) layout(); applyHidden();
 }
 setInterval(() => { if ((timers.length || swStart) && !document.hidden) refreshLive(); }, 1000);

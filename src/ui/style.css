@@ -527,3 +527,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .calnav button{height:28px;border:0;border-radius:8px;background:rgba(255,255,255,.09);color:inherit;font:600 20px/1 var(--ff);cursor:pointer}
 .calnav button:hover{background:rgba(255,255,255,.18)}
 .calnav button:focus-visible{outline:2px solid var(--c1);outline-offset:1px}
+
+#island.timerlive #liveM{overflow:hidden;text-overflow:ellipsis;mask-image:none;-webkit-mask-image:none}
+#island.timerlive #liveR{flex:none}
