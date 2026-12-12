@@ -301,7 +301,7 @@ function updSend(o) {
   else if (['error', 'current', 'none'].includes(v.phase)) updActive = null;
   try { win.webContents.send('upd', v); } catch {}
 }
-async function checkAvail() { try { if (!app.isPackaged || TEST || fallbackBusy) return; const y = await selfup.latest(); if (fallbackBusy) return; if (selfup.newer(y.version, app.getVersion())) { if (updAvail !== y.version) log('update available', y.version); updAvail = y.version; updSend({ phase: 'available', to: y.version }); } else updAvail = null; } catch (e) { log('checkAvail', e.message); } }
+async function checkAvail() { try { if (!app.isPackaged || TEST || fallbackBusy) return; const y = await selfup.latest(); if (fallbackBusy) return; if (selfup.newer(y.version, app.getVersion())) { if (updAvail !== y.version) log('update available', y.version); updAvail = y.version; updSend({ phase: 'available', to: y.version }); } else if (updAvail) { updAvail = null; updSend({ phase: 'none' }); } } catch (e) { log('checkAvail', e.message); } }
 function utoast(title, body, ms) { try { win.webContents.send('toast', { title, body, ms }); } catch {} }
 function killChildren() {
   try { require('./zorder').stop(); } catch {}

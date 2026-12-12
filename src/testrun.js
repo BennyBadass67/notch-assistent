@@ -375,6 +375,23 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       console.log('CAMERA QA: stopped on close, pending tab change, and command mode');
       require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'updateretry') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(250);
+      await js(`(async () => {
+        const phase = (phase,to) => ({phase,from:'0.87.0',to});
+        const offline = async () => ({ok:false,text:'Kunne ikke koble til. Prøv igjen.'});
+        updCard(phase('ready','0.88.0'),offline);
+        updCard(phase('ready','0.89.0'),offline);
+        out.querySelector('.ubtn').click(); await Promise.resolve();
+        if (out.querySelector('.uv .new').textContent !== 'v0.89.0' || out.querySelector('.ubtn').textContent !== 'Prøv igjen') throw new Error('Retry used stale version');
+        if (out.querySelector('.umsg').getAttribute('role') !== 'status') throw new Error('Update status not announced');
+      })()`);
+      await sleep(850); await shot('update-retry');
+      await js(`updCard({phase:'available',to:'0.89.0'}); updCard({phase:'ready',from:'0.87.0',to:'0.89.0'});
+        updCard({phase:'none'}); if (out.querySelector('.upd') || isl.classList.contains('updavail')) throw new Error('Withdrawn update left stale UI');`);
+      console.log('UPDATE RETRY QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'upd') {
       await sleep(600); setOpen(true); await sleep(300);
       for (const [phase, extra, buttons] of [['ready', {}, true], ['checking', {}, false], ['download', { pct: 62 }, false], ['install', {}, false], ['error', { msg: 'nedlasting' }, true], ['current', { to: null }, false]]) {

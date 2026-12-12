@@ -633,27 +633,34 @@ window.__lookAt = lookAt;
 
 // --- one-button update card ---
 let updInfo = null, updActive = null;
-function updCard(o) {
+function updCard(o, runUpdate = window.notch.updRun) {
   const set = (cls, msg) => { const c = out.querySelector('.upd'); if (c) { c.className = 'upd ' + cls; c.querySelector('.umsg').textContent = msg; } };
   if (o.phase === 'available') { updInfo = o; isl.classList.add('updavail'); return; }
   if (o.phase === 'none' || o.phase === 'current') { updInfo = null; isl.classList.remove('updavail'); }
   if (['checking', 'download', 'install', 'error'].includes(o.phase)) updActive = o;
   else updActive = null;
-  if (o.phase === 'none' || !isOpen) return;
+  if (o.phase === 'none') {
+    const stale = out.querySelector('.upd.ready');
+    if (stale) { stale.remove(); isl.classList.toggle('hasout', !!out.firstChild); layout(); }
+    return;
+  }
+  if (!isOpen) return;
   isl.classList.remove('thinking');
   let c = out.querySelector('.upd');
-  if (!c) { clearTimeout(closeT); stopSpeech(); out.innerHTML = '<div class="upd"><div class="uv"><span class="old"></span><svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg><span class="new"></span></div><div class="ubar"><i></i></div><div class="umsg"></div><button class="ubtn">Oppdater nå</button></div>'; c = out.querySelector('.upd'); isl.classList.add('hasout'); c.querySelector('.ubtn').onclick = async () => {
+  if (!c) { clearTimeout(closeT); stopSpeech(); out.innerHTML = '<div class="upd"><div class="uv"><span class="old"></span><svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg><span class="new"></span></div><div class="ubar"><i></i></div><div class="umsg" role="status" aria-atomic="true"></div><button type="button" class="ubtn">Oppdater nå</button></div>'; c = out.querySelector('.upd'); isl.classList.add('hasout'); c.querySelector('.ubtn').onclick = async () => {
     const btn = c.querySelector('.ubtn'); if (btn.disabled) return;
     btn.disabled = true; set('run', 'Sjekker versjon…');
-    try { const r = await window.notch.updRun(); if (!r.ok && c.isConnected && !c.classList.contains('err')) updCard({ ...o, phase: 'error', detail: r.text }); }
-    catch { if (c.isConnected) updCard({ ...o, phase: 'error', detail: 'Fikk ikke startet oppdateringen. Prøv igjen.' }); }
+    const context = c.updateContext;
+    try { const r = await runUpdate(); if (!r.ok && c.isConnected && c.updateContext === context) updCard({ ...context, phase: 'error', detail: r.text }, runUpdate); }
+    catch { if (c.isConnected && c.updateContext === context) updCard({ ...context, phase: 'error', detail: 'Fikk ikke startet oppdateringen. Prøv igjen.' }, runUpdate); }
   }; layout(); }
+  c.updateContext = o;
   c.querySelector('.uv').hidden = !o.from || !o.to;
   c.querySelector('.old').textContent = 'v' + (o.from || ''); c.querySelector('.new').textContent = 'v' + (o.to || '');
   const btn = c.querySelector('.ubtn');
   btn.hidden = !['ready', 'error'].includes(o.phase); btn.disabled = btn.hidden;
   clearTimeout(closeT);
-  if (o.phase === 'ready') { btn.textContent = 'Oppdater nå'; set('', 'Ny versjon tilgjengelig. Trykk for å oppdatere.'); }
+  if (o.phase === 'ready') { btn.textContent = 'Oppdater nå'; set('ready', 'Ny versjon tilgjengelig. Trykk for å oppdatere.'); }
   else if (o.phase === 'checking') set('run', 'Sjekker versjon…');
   else if (o.phase === 'current') set('', 'Notch er oppdatert' + (o.from ? ' (v' + o.from + ').' : '.'));
   else if (o.phase === 'download') { set('run', 'Laster ned… ' + (o.pct || 0) + '%'); c.querySelector('.ubar i').style.transform = 'scaleX(' + (Math.max(2, o.pct || 0) / 100) + ')'; }
