@@ -9,6 +9,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'idleclockdate') {
+      await sleep(650);
+      await win.webContents.executeJavaScript(`showIdle = true; applyHidden(); applyLook({ishow:'clockdate',iw:100,ih:22}); idleInfo(new Date(2026,11,12,8,11));`);
+      await sleep(900);
+      await win.webContents.executeJavaScript(`if (!$('liveR').textContent.includes('08:11') || $('liveR').scrollWidth > $('liveR').clientWidth || isl.getBoundingClientRect().height < 30) throw new Error('Clock and date were clipped');`);
+      await shot('idle-clock-date');
+      await win.webContents.executeJavaScript(`applyLook({ishow:'none'}); if (isl.style.getPropertyValue('--w') !== '100px') throw new Error('Normal idle width not restored');`);
+      console.log('IDLE CLOCK DATE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'sneakinterrupt') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

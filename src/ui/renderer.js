@@ -10,12 +10,12 @@ const FONTS = { system: '"Segoe UI Variable Display","Segoe UI Variable Text","S
 const BGS = { black: ['#000', '#08080b'], graphite: ['#0b0b0d', '#1a1a1f'], navy: ['#000', '#0a1226'], plum: ['#000', '#190a22'], forest: ['#000', '#0a1c14'] };
 function applyLook(l) { look = Object.assign(look, l); ['dark', 'glass', 'light'].forEach((t) => isl.classList.toggle('theme-' + t, (look.theme || 'dark') === t)); const s = document.documentElement.style; s.setProperty('--c1', look.c1); s.setProperty('--c2', look.c2); s.setProperty('--c3', look.c3); s.setProperty('--c4', look.c3); s.setProperty('--sparkc', look.c2 + '99'); s.setProperty('--glow', look.glow / 100); s.setProperty('--fs', look.fs + 'px'); s.setProperty('--ig', (look.ig || 0) / 100); isl.classList.toggle('breathe', !!look.breathe); isl.classList.toggle('eyeson', !!look.eyes); isl.classList.toggle('noears', !look.ears); s.setProperty('--es', look.es || 16); s.setProperty('--ih', look.ih + 'px'); s.setProperty('--ec', look.ec || '#ffffff'); idleInfo(); s.setProperty('--sp', (look.speed || 100) / 100); s.setProperty('--tc', look.tc || '#fff'); s.setProperty('--op', (look.op || 100) / 100); s.setProperty('--ff', FONTS[look.font] || FONTS.system); s.setProperty('--cw', look.width + 'px'); const b = BGS[look.bg] || BGS.black; s.setProperty('--bg1', b[0]); s.setProperty('--bg2', b[1]); if (typeof layout === 'function') layout(); }
 let idleInfoRequest = 0;
-function idleInfo() {
+function idleInfo(d = new Date()) {
   const request = ++idleInfoRequest;
   const mode = look.ishow;
   const on = !isOpen && !isl.classList.contains('livemode') && mode && mode !== 'none';
   isl.classList.toggle('idleinfo', !!on); if (!on) return;
-  const d = new Date(); let t = '';
+  let t = '';
   if (mode === 'clock') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
   else if (mode === 'date') t = d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
   else if (mode === 'clockdate') t = d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -27,7 +27,11 @@ function idleInfo() {
     }).catch(() => {});
     if ($('liveR').dataset.mode === 'battery') return;
   } else if (mode === 'weather') { loadWx(); t = wx ? wx.temp + '°' : 'Vær'; }
-  $('liveL').textContent = ''; $('liveR').textContent = t; $('liveR').dataset.mode = mode;
+  $('liveL').textContent = '';
+  const info = $('liveR');
+  if (info.textContent !== t || info.dataset.mode !== mode) {
+    info.textContent = t; info.dataset.mode = mode; layout();
+  }
 }
 setInterval(() => { if (!document.hidden) idleInfo(); }, 5000);
 let actx = null;
@@ -41,6 +45,7 @@ function layout() {
   else if (isl.classList.contains('wide')) setSize(520, Math.min(280, content.offsetHeight + 4), 28);
   else if (isl.classList.contains('mini')) setSize(378, 190, 38);
   else if (isl.classList.contains('livemode')) setSize(isl.classList.contains('musiclive') ? Math.max(250, look.iw + 90) : 236, Math.max(32, look.ih), Math.max(look.ir, 14));
+  else if (isl.classList.contains('idleinfo') && look.ishow === 'clockdate') setSize(Math.max(look.iw, 196), Math.max(look.ih, 30), look.ir);
   else setSize(look.iw + (isl.classList.contains('peek') ? 16 : 0), look.ih + (isl.classList.contains('peek') ? 4 : 0), look.ir);
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
