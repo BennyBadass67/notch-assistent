@@ -551,3 +551,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #pop .pi,#pop .pv{flex:none}
 #pop .pt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pop .pv{max-width:54%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#appstatus{display:none;padding:4px 5px 0;font-size:12px;color:rgba(255,255,255,.76)}
+#nook[data-tab=apps] #appstatus:not(:empty){display:block}
+
+#nook[data-tab=apps]:has(#appstatus:not(:empty)) .apps{max-height:196px;scrollbar-color:#424247 transparent}
+#appstatus{padding-bottom:6px}

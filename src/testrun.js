@@ -270,6 +270,18 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (seekButtons.some(b=>b.disabled) || pbar.tabIndex !== 0) throw new Error('Known duration did not restore seek');`);
       console.log('SEEK QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'appstatus') {
+      await sleep(650);
+      await win.webContents.executeJavaScript(`(async () => {
+        wideSet(true); selectNookTab(nookTabs.find(b=>b.dataset.t==='apps'));
+        let done; const first = launchNookApp({n:'Chrome',cmd:'åpne chrome'}, () => new Promise(r => done = r));
+        await launchNookApp({n:'Spotify',cmd:'åpne spotify'}, async () => ({ok:false}));
+        done({ok:true}); await first;
+        if ($('appstatus').textContent !== 'Klarte ikke å åpne Spotify.' || getComputedStyle($('appstatus')).display === 'none') throw new Error('App launch failure hidden or overwritten');
+      })()`);
+      await sleep(800); await shot('app-status');
+      console.log('APP STATUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'appform') {
       await sleep(700);
       const js = t => win.webContents.executeJavaScript(t);

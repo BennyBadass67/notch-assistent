@@ -224,7 +224,7 @@ noteArea.addEventListener('keydown', e => {
 noteArea.addEventListener('blur', flushNote);
 noteArea.addEventListener('mousedown', (e) => e.stopPropagation());
 noteRetry.addEventListener('click', () => noteLoaded ? flushNote() : noteLoad());
-function tabHook(t) { if (t === 'tim') { $('timstatus').textContent = ''; drawTims(); } if (t === 'note') noteLoad(); else flushNote(); if (t !== 'cam') camStop(); }
+function tabHook(t) { if (t === 'apps') { $('appstatus').textContent = ''; appLaunch++; } if (t === 'tim') { $('timstatus').textContent = ''; drawTims(); } if (t === 'note') noteLoad(); else flushNote(); if (t !== 'cam') camStop(); }
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
 let pillMuted = false;
 document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('click', (e) => {
@@ -844,7 +844,18 @@ if (navigator.getBattery) navigator.getBattery().then((b) => { let first = true,
 const APPT = [['Chrome', '#4285f4', 'åpne chrome'], ['YouTube', '#ff0033', 'åpne youtube'], ['Spotify', '#1db954', 'åpne spotify'], ['Discord', '#5865f2', 'åpne discord'], ['WhatsApp', '#25d366', 'åpne whatsapp'], ['Filer', '#f5b942', 'åpne filutforsker'], ['Kalkulator', '#8e8e93', 'åpne kalkulator'], ['Innstillinger', '#636366', 'åpne innstillinger']];
 const APAL = ['#5aa0ff', '#b36bff', '#ff6ab0', '#4ade80', '#f5b942', '#ff7a59', '#38bdf8', '#a3e635'];
 function acolor(n) { let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return APAL[h % APAL.length]; }
-let customApps = [];
+let customApps = [], appLaunch = 0;
+async function launchNookApp(tile, cmd = window.notch.cmd) {
+  const attempt = ++appLaunch, status = $('appstatus');
+  status.textContent = 'Åpner ' + tile.n + '…';
+  try {
+    const result = await cmd(tile.cmd);
+    if (attempt !== appLaunch) return;
+    status.textContent = result?.ok ? '' : 'Klarte ikke å åpne ' + tile.n + '.';
+  } catch {
+    if (attempt === appLaunch) status.textContent = 'Klarte ikke å åpne ' + tile.n + '.';
+  }
+}
 function renderApps() {
   const g = $('appgrid'); if (!g) return;
   const tiles = APPT.map((a) => ({ n: a[0], c: a[1], cmd: a[2] })).concat(customApps.map((a) => ({ n: a.name, c: acolor(a.name), cmd: 'åpne ' + a.name, custom: 1 })));
@@ -852,7 +863,7 @@ function renderApps() {
   g.querySelectorAll('.at').forEach((e) => {
     if (e.classList.contains('add')) { e.addEventListener('click', (ev) => { ev.stopPropagation(); appAddForm(g); }); return; }
     const t = tiles[+e.dataset.i];
-    e.addEventListener('click', (ev) => { ev.stopPropagation(); e.classList.add('go'); setTimeout(() => e.classList.remove('go'), 500); window.notch.cmd(t.cmd).catch(() => {}); });
+    e.addEventListener('click', (ev) => { ev.stopPropagation(); e.classList.add('go'); setTimeout(() => e.classList.remove('go'), 500); launchNookApp(t); });
     if (t.custom) e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (window.notch.appsDel) window.notch.appsDel(t.n).then((l) => { customApps = l || []; renderApps(); }).catch(() => {}); });
   });
 }
