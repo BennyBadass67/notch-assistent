@@ -299,7 +299,7 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #nook.nomusic .np{display:none}
 #nook.nomusic #cal{padding-left:0;border-left:0}
 #nook.nomusic #cal .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-#nook.nomusic #cal .days span{width:auto}
+#nook.nomusic #cal .days time{width:auto}
 #nook .nk-pause,#nook.nk-playing .nk-play{display:none}
 #nook.nk-playing .nk-pause{display:inline}
 #nook .pills{display:flex;gap:8px;margin-top:12px}
@@ -318,7 +318,7 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.theme-light #nook .wx svg{filter:invert(1) hue-rotate(180deg)}
 #cal{flex:1;min-width:0;border-left:1px solid rgba(255,255,255,.1);padding-left:20px;display:flex;flex-direction:column;justify-content:center;gap:6px}
 #cal .mon{font-size:17px;font-weight:750;letter-spacing:-.01em;display:inline-block;margin-right:12px;text-transform:capitalize}
-#cal .days{display:flex;gap:4px}#cal .days span{display:flex;flex-direction:column;align-items:center;width:26px;padding:4px 0;border-radius:9px;font-size:12px;font-weight:650;color:rgba(255,255,255,.75)}
+#cal .days{display:flex;gap:4px}#cal .days time{display:flex;flex-direction:column;align-items:center;width:26px;padding:4px 0;border-radius:9px;font-size:12px;font-weight:650;color:rgba(255,255,255,.75)}
 #cal .days small{font-size:8.5px;color:rgba(255,255,255,.35);margin-bottom:1px}#cal .days .today{background:#2f8cff;color:#fff;box-shadow:0 4px 14px -4px #2f8cff}#cal .days .today small{color:rgba(255,255,255,.8)}
 #cal .ev{font-size:11.5px;color:rgba(255,255,255,.8)}#cal .ev b{color:#ffb84a;font-variant-numeric:tabular-nums}
 

@@ -9,6 +9,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'nookweek') {
+      await sleep(650);
+      await win.webContents.executeJavaScript(`(() => {
+        window.__setWx({kind:'sun',temp:6}); wideSet(true);
+        const d = new Date(2027,0,1,12); timers = [{label:'I går',due:+new Date(2026,11,31,20)},{label:'I dag',due:+new Date(2027,0,1,13)},{label:'I morgen',due:+new Date(2027,0,2,9)}];
+        fillNook(d); const days = [...$('cal').querySelectorAll('time')];
+        if (days.length !== 7 || days[0].dateTime !== '2026-12-28' || days[6].dateTime !== '2027-01-03' || days[4].getAttribute('aria-current') !== 'date') throw new Error('Incorrect Monday-Sunday week');
+        if ($('cal').querySelector('.ev').textContent !== '13:00 I dag') throw new Error('Calendar included timer from another day');
+        fillNook(d); if (days[0] !== $('cal').querySelector('time')) throw new Error('Unchanged calendar redrawn');
+      })()`);
+      await sleep(900); await shot('nook-week');
+      console.log('NOOK WEEK QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'longmedia') {
       await sleep(650);
       await win.webContents.executeJavaScript(`applyMedia({status:'Paused',title:'Lang episode',artist:'Testpodkast',pos:3661,dur:7382});

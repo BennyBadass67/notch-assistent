@@ -46,19 +46,30 @@ function layout() {
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
 let miniT = null;
 function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { clearPop(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
-const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
+const nookMonth = new Intl.DateTimeFormat('nb-NO', {month:'long'});
+const nookFullDate = new Intl.DateTimeFormat('nb-NO', {dateStyle:'full'});
+const nookTime = new Intl.DateTimeFormat('nb-NO', {hour:'2-digit', minute:'2-digit'});
+const WD = ['sø','ma','ti','on','to','fr','lø'];
+let nookCalMarkup = '';
 let wx = null, wxAt = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
 function wxHtml() { return wx ? '<span class="wx"><svg viewBox="0 0 24 24" width="18" height="18">' + (WXI[wx.kind] || WXI.cloud) + '</svg>' + wx.temp + '°</span>' : ''; }
 function loadWx() { if (Date.now() - wxAt < 600000) return; wxAt = Date.now(); window.notch.weather().then((w) => { if (w) { wx = w; if (isl.classList.contains('wide')) fillNook(); if (isl.classList.contains('idleinfo')) idleInfo(); } }).catch(() => {}); }
 window.__setWx = (w) => { wx = w; wxAt = Date.now(); };
-function fillNook() {
+function fillNook(n = new Date()) {
   loadWx();
-  const n = new Date(), box = $('cal'); let h = '<div class="mh"><div class="mon">' + MN[n.getMonth()] + '</div>' + wxHtml() + '</div><div class="days">';
-  for (let k = -2; k <= 4; k++) { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + k); h += '<span class="' + (k === 0 ? 'today' : '') + '"><small>' + WD[d.getDay()] + '</small>' + d.getDate() + '</span>'; }
-  const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime(); const ev = (timers || []).filter((t) => t.due < end).sort((a, b) => a.due - b.due);
-  h += '</div><div class="ev">' + (ev.length ? ev.slice(0, 3).map((t) => '<div><b>' + new Date(t.due).toTimeString().slice(0, 5) + '</b> ' + esc(t.label || t.text || 'Påminnelse') + '</div>').join('') : '<div class="none">Ingenting i dag</div>') + '</div>';
-  box.innerHTML = h;
+  const box = $('cal'), monday = (n.getDay() + 6) % 7;
+  let h = '<div class="mh"><div class="mon">' + nookMonth.format(n) + '</div>' + wxHtml() + '</div><div class="days">';
+  for (let k = 0; k < 7; k++) {
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + k - monday);
+    const label = nookFullDate.format(d);
+    h += '<time title="' + label + '" datetime="' + [d.getFullYear(), d.getMonth()+1, d.getDate()].map((x,i) => String(x).padStart(i ? 2 : 4,'0')).join('-') + '"' + (k === monday ? ' class="today" aria-current="date"' : '') + '><small>' + WD[d.getDay()] + '</small>' + d.getDate() + '</time>';
+  }
+  const start = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime();
+  const ev = timers.filter(t => Number.isFinite(t.due) && t.due >= start && t.due < end).sort((a, b) => a.due - b.due);
+  h += '</div><div class="ev">' + (ev.length ? ev.slice(0, 3).map(t => '<div><b>' + nookTime.format(t.due) + '</b> ' + esc(t.label || t.text || 'Påminnelse') + '</div>').join('') : '<div class="none">Ingen timere eller påminnelser i dag</div>') + '</div>';
+  if (nookCalMarkup !== h) { nookCalMarkup = h; box.innerHTML = h; }
   updateNookMedia();
 }
 function updateNookMedia() {
@@ -394,7 +405,7 @@ window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) w
 window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
 window.notch.on('focus-input', () => { if (isOpen) { inp.focus({ preventScroll: true }); } });
 window.addEventListener('focus', () => { if (isOpen) inp.focus(); });
-window.notch.on('timers', (t) => { timers = t; refreshLive(); if (isl.classList.contains('wide') && $('nook').dataset.tab === 'tim') drawTims(); });
+window.notch.on('timers', (t) => { timers = t; refreshLive(); if (isl.classList.contains('wide')) { fillNook(); if ($('nook').dataset.tab === 'tim') drawTims(); } });
 let swStart = 0;
 window.notch.on('sw', (s) => { swStart = s || 0; refreshLive(); });
 
