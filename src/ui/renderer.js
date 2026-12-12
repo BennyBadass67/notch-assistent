@@ -45,7 +45,7 @@ function layout() {
 }
 new ResizeObserver(() => { if (isOpen || isl.classList.contains('mini') || isl.classList.contains('wide') || isl.classList.contains('sneak')) layout(); }).observe(content);
 let miniT = null;
-function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
+function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { clearPop(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
 const MN = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'], WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'];
 let wx = null, wxAt = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
@@ -198,7 +198,7 @@ document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('clic
 }));
 let sneakT = null;
 function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
-function miniSet(v) { if (v === isl.classList.contains('mini')) return; isl.classList.toggle('mini', v); layout(); setTimeout(layout, 60); }
+function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (v) clearPop(); isl.classList.toggle('mini', v); layout(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
@@ -355,11 +355,11 @@ window.notch.on('state', ({ open, speak: sp, nook }) => {
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; if (sp !== undefined) speakOn = sp;
   endScrub(false);
-  if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
+  if (open) { clearPop(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;
-function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('forceshow') && !isl.classList.contains('livemode') && !speaking); }
+function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('forceshow') && !isl.classList.contains('pop') && !isl.classList.contains('livemode') && !speaking); }
 window.notch.on('look', (l) => applyLook(l));
 window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
@@ -707,9 +707,14 @@ window.__setTray = (l) => { trayList = l; drawTray(); };
 
 // --- pop: short system notice in the island (charging, battery low) ---
 let popT = null;
+function clearPop() {
+  clearTimeout(popT); popT = null;
+  if (!isl.classList.contains('pop')) return;
+  isl.classList.remove('pop'); applyHidden(); layout();
+}
 function popNow(icon, text, val, ms) {
-  if (isOpen) return; $('pop').querySelector('.pi').innerHTML = icon; $('pop').querySelector('.pt').textContent = text; $('pop').querySelector('.pv').textContent = val || '';
-  isl.classList.remove('sneak'); isl.classList.add('pop'); layout(); clearTimeout(popT); popT = setTimeout(() => { isl.classList.remove('pop'); layout(); }, ms || 2800);
+  if (isOpen || isl.classList.contains('wide') || isl.classList.contains('mini')) return; $('pop').querySelector('.pi').innerHTML = icon; $('pop').querySelector('.pt').textContent = text; $('pop').querySelector('.pv').textContent = val || '';
+  isl.classList.remove('sneak'); isl.classList.add('pop'); applyHidden(); layout(); clearTimeout(popT); popT = setTimeout(clearPop, ms || 2800);
 }
 window.__pop = popNow;
 const BTI = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>';

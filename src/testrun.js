@@ -9,6 +9,25 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'popstate') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`showIdle = false; applyHidden();
+        if (!isl.classList.contains('hidden')) throw new Error('Idle notch not hidden');
+        popNow(VOLI(false, 48), 'Lyd', '48%', 1800);
+        if (!isl.classList.contains('pop') || isl.classList.contains('hidden')) throw new Error('Hidden idle prevented notice');`);
+      await sleep(780); await shot('volume-notice'); await sleep(1200);
+      await js(`if (isl.classList.contains('pop') || !isl.classList.contains('hidden')) throw new Error('Notice did not restore idle visibility');
+        showIdle = true; applyHidden(); wideSet(true);
+        popNow(VOLI(false, 48), 'Lyd', '48%', 1800);
+        if (isl.classList.contains('pop') || !isl.classList.contains('wide')) throw new Error('Notice covered Nook');
+        wideSet(false); miniSet(true); popNow(VOLI(false, 48), 'Lyd', '48%', 1800);
+        if (isl.classList.contains('pop') || !isl.classList.contains('mini')) throw new Error('Notice covered mini player');
+        miniSet(false); popNow(VOLI(false, 48), 'Lyd', '48%', 1800);`);
+      setOpen(true); await sleep(230);
+      await js(`if (isl.classList.contains('pop') || !isOpen) throw new Error('Notice carried into the command box');`);
+      console.log('POP QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'historydraft') {
       await sleep(650); setOpen(true); await sleep(250);
       await win.webContents.executeJavaScript(`(async () => {
