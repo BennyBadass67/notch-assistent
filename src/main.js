@@ -55,20 +55,22 @@ setInterval(() => saveTimers(), 4000);
 function pushTimers() { saveTimers(); if (win) { win.webContents.send('timers', state.timers.map(t => ({ id: t.id, label: t.label, due: t.due }))); win.webContents.send('sw', state.stopwatch ? state.stopwatch.start : 0); } }
 // Windows refuses to hand keyboard focus to a background process (foreground lock). Our global key hook runs in this process,
 // so injecting one harmless key (F24) first makes us "the process that received the last input", which lifts the lock.
+let focusRequest = 0;
 function grabFocus() {
+  const request = ++focusRequest, target = win;
   try { if (hookRef && uioKeys) { injecting = true; hookRef.keyTap(uioKeys.F24); setTimeout(() => { injecting = false; }, 80); } } catch (e) { log('inject failed', e.message); }
   win.setFocusable(true); top(); win.show(); win.focus(); win.webContents.focus();
   win.webContents.send('focus-input');
   for (const ms of [50, 120, 250, 450, 800]) setTimeout(() => {
-    if (!open || win.isDestroyed()) return;
-    if (!win.isFocused()) { try { hookRef && uioKeys && hookRef.keyTap(uioKeys.F24); } catch {} win.focus(); }
-    win.webContents.focus(); win.webContents.send('focus-input');
+    if (request !== focusRequest || !open || target !== win || target.isDestroyed() || target.isFocused()) return;
+    try { hookRef && uioKeys && hookRef.keyTap(uioKeys.F24); } catch {}
+    target.focus(); target.webContents.focus(); target.webContents.send('focus-input');
   }, ms);
 }
 let nookFocused = false;
 function setOpen(v, keepNook = false, nookTab = null) {
   if (v && !open && !nookFocused) holdDisplay();
-  if (!v && !keepNook) heldDisplayId = null;
+  if (!v) { focusRequest++; if (!keepNook) heldDisplayId = null; }
   nookFocused = !v && keepNook;
   open = v; passiveOpen = false;
   if (v) {

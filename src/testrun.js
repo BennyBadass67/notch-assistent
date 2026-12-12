@@ -45,6 +45,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(700); if (!getFull() || getFull().isDestroyed()) { console.log('Cover did not open full player'); require('electron').app.exit(1); return; }
       console.log('ART BUTTON QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'focusretry') {
+      await sleep(650);
+      const originalFocus = win.webContents.focus, originalIsFocused = win.isFocused;
+      let calls = 0;
+      win.webContents.focus = function() { calls++; return originalFocus.call(this); };
+      win.isFocused = () => true;
+      setOpen(true); await sleep(860);
+      if (calls !== 1) { console.error('Already-focused window was refocused', calls); require('electron').app.exit(1); return; }
+      win.isFocused = () => false;
+      setOpen(true); await sleep(25); setOpen(true); await sleep(165);
+      if (calls !== 5) { console.error('Unexpected count for overlapping requests', calls); require('electron').app.exit(1); return; }
+      setOpen(false); await sleep(810);
+      if (calls !== 5) { console.error('Closed window retried focus', calls); require('electron').app.exit(1); return; }
+      win.webContents.focus = originalFocus; win.isFocused = originalIsFocused;
+      console.log('FOCUS RETRY QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'answerhold') {
       const js = text => win.webContents.executeJavaScript(text).catch(e => { console.error(e); require('electron').app.exit(1); throw e; });
       await sleep(650); setOpen(true); await sleep(880);
