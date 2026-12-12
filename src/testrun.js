@@ -137,6 +137,32 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(900); await shot('nook-week');
       console.log('NOOK WEEK QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'pausehold') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`(() => {
+        const m = {title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149};
+        const now = Date.now;
+        try {
+          onMedia({...m,status:'Playing'});
+          Date.now = () => now() + 120000;
+          onMedia({...m,status:'Paused'});
+          if (!musHold() || !isl.classList.contains('musiclive')) throw new Error('Pausing a long-running track collapsed the island');
+          const end = pauseHoldUntil;
+          onMedia({...m,status:'Paused',pos:47});
+          if (pauseHoldUntil !== end) throw new Error('Repeated pause extended the hold');
+        } finally { Date.now = now; }
+        miniSet(true); setInteractive(true);
+        document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';
+      })()`);
+      await sleep(720); await shot('paused-mini');
+      await sleep(7500);
+      await js(`if (musHold() || !isl.classList.contains('mini') || isl.classList.contains('hidden')) throw new Error('Paused miniplayer disappeared while in use');
+        document.dispatchEvent(new MouseEvent('mousemove',{clientX:10,clientY:225}));`);
+      await sleep(510);
+      await js(`if (isl.classList.contains('mini') || isl.classList.contains('musiclive')) throw new Error('Paused miniplayer stayed open after pointer left');`);
+      console.log('PAUSE HOLD QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'minialign') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

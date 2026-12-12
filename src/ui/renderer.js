@@ -241,7 +241,7 @@ document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('clic
 let sneakT = null;
 function clearSneak() { clearTimeout(sneakT); sneakT = null; isl.classList.remove('sneak'); }
 function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
-function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); setTimeout(layout, 60); }
+function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); applyHidden(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
@@ -256,7 +256,7 @@ document.addEventListener('mousemove', (e) => {
   const mini = isl.classList.contains('mini');
   if (isl.classList.contains('wide')) {
     if (!ins && !keyboardNook) hoverIntent('wide-close', 450, () => wideSet(false)); else cancelMiniIntent();
-  } else if (!isOpen && ins && musHold() && !isl.classList.contains('hasout')) {
+  } else if (!isOpen && ins && (mini || musHold()) && !isl.classList.contains('hasout')) {
     if (!mini) hoverIntent('mini-open', 160, () => { if (!isOpen && musHold() && !isl.classList.contains('wide')) miniSet(true); }); else cancelMiniIntent();
   } else if (mini) hoverIntent('mini-close', 380, () => miniSet(false));
   else cancelMiniIntent();
@@ -443,7 +443,7 @@ window.notch.on('state', ({ open, speak: sp, nook, nookTab }) => {
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); const target = nookTabs.find(t => t.dataset.t === nookTab); if (target) selectNookTab(target); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;
-function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('forceshow') && !isl.classList.contains('pop') && !isl.classList.contains('livemode') && !speaking); }
+function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('mini') && !isl.classList.contains('forceshow') && !isl.classList.contains('pop') && !isl.classList.contains('livemode') && !speaking); }
 window.notch.on('look', (l) => applyLook(l));
 window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
@@ -463,7 +463,21 @@ window.__media = (m) => window.dispatchEvent(new CustomEvent('media-in', { detai
 let mediaNow = { status: 'none' };
 const hasMusic = () => mediaNow.status !== 'none' && (mediaNow.title || mediaNow.artist);
 const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
-let lastPlayAt = 0, noneT = null;
+const PAUSED_MEDIA_HOLD_MS = 8000;
+let pauseHoldUntil = 0, pauseHoldTimer = null, noneT = null;
+function updatePauseHold(wasPlaying, playing, on) {
+  if (playing || !on) {
+    pauseHoldUntil = 0; clearTimeout(pauseHoldTimer); pauseHoldTimer = null;
+  } else if (wasPlaying) {
+    pauseHoldUntil = Date.now() + PAUSED_MEDIA_HOLD_MS;
+    clearTimeout(pauseHoldTimer);
+    pauseHoldTimer = setTimeout(() => {
+      pauseHoldTimer = null; pauseHoldUntil = 0;
+      if (!interactive) miniSet(false);
+      refreshLive();
+    }, PAUSED_MEDIA_HOLD_MS);
+  }
+}
 const onMedia = (m) => {
   m = m || { status: 'none' };
   if (m.status === 'none' && hasMusic()) {
@@ -529,9 +543,10 @@ function applyMedia(m) {
   const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
   if (hasMusic() && newKey !== prevKey && m.status !== 'none') { isl.classList.add('swap'); setTimeout(() => isl.classList.remove('swap'), 260); }
   const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
+  const wasPlaying = Boolean(hasMusic() && mediaNow.status === 'Playing');
   mediaNow = m; if (m.status !== 'Playing' && (viz || vizPending)) vizStop();
-  const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
-  const playing = Boolean(on && m.status === 'Playing');
+  const on = hasMusic(), playing = Boolean(on && m.status === 'Playing');
+  updatePauseHold(wasPlaying, playing, on);
   isl.classList.toggle('music', on); isl.classList.toggle('playing', playing);
   document.querySelector('#music [data-c=toggle]').setAttribute('aria-label', playing ? 'Sett på pause' : 'Spill av');
   if (!on || prevKey !== newKey) endScrub(false);
@@ -540,9 +555,9 @@ function applyMedia(m) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
   }
   if (changed) { document.querySelectorAll('#music .art, .mini-art, #nook .nart').forEach((e) => { e.classList.remove('artin'); void e.offsetWidth; e.classList.add('artin'); }); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
-  syncSeekControls(); refreshLive(); applyArt(m); updateNookMedia(); loadLyrics(m); if (on && m.status !== 'Playing') setTimeout(refreshLive, 8200);
+  syncSeekControls(); refreshLive(); applyArt(m); updateNookMedia(); loadLyrics(m);
 }
-const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
+const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() < pauseHoldUntil);
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;
 const curPos = () => (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Date.now() - (mediaNow.posAt || Date.now())) / 1000 : 0);
 const mm = (seconds) => fmtT(Number(seconds) * 1000);
