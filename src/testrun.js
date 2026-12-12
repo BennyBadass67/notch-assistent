@@ -161,6 +161,16 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('sneak-interrupt');
       console.log('SNEAK INTERRUPT QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'nookmute') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(250); setOpen(false,true); await sleep(600);
+      win.webContents.send('volume',{vol:40,mute:true}); await sleep(120);
+      if (!await js(`mutePill.matches('.muted') && mutePill.querySelector('span').textContent === 'Lyd på' && mutePill.getAttribute('aria-label') === 'Slå på lyden'`)) { console.error('Muted system was not reflected in Nook'); require('electron').app.exit(1); return; }
+      await shot('nook-mute');
+      win.webContents.send('volume',{vol:40,mute:false}); await sleep(100);
+      if (!await js(`!mutePill.matches('.muted') && mutePill.getAttribute('aria-label') === 'Demp lyd'`)) { console.error('System unmute was not reflected in Nook'); require('electron').app.exit(1); return; }
+      console.log('NOOK MUTE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'nookcontrolfocus') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(220); setOpen(false,true); await sleep(800);

@@ -229,11 +229,21 @@ noteArea.addEventListener('mousedown', (e) => e.stopPropagation());
 noteRetry.addEventListener('click', () => noteLoaded ? flushNote() : noteLoad());
 function tabHook(t) { if (t === 'apps') { $('appstatus').textContent = ''; appLaunch++; } if (t === 'tim') { $('timstatus').textContent = ''; drawTims(); } if (t === 'note') noteLoad(); else flushNote(); if (t !== 'cam') camStop(); }
 document.querySelectorAll('#nook .nc button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.notch.media(b.dataset.c); }));
+const mutePill = document.querySelector('#nook [data-p=mute]');
 let pillMuted = false;
+function syncMutePill(state) {
+  if (typeof state?.mute !== 'boolean') return;
+  pillMuted = state.mute;
+  mutePill.classList.toggle('muted', pillMuted);
+  const text = pillMuted ? 'Lyd på' : 'Demp';
+  if (mutePill.querySelector('span').textContent !== text) mutePill.querySelector('span').textContent = text;
+  mutePill.setAttribute('aria-label', pillMuted ? 'Slå på lyden' : 'Demp lyd');
+}
+window.notch.on('volume', syncMutePill);
 document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('click', (e) => {
   e.stopPropagation(); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); setTimeout(() => b.classList.remove('go'), 700);
   const p = b.dataset.p;
-  if (p === 'mute') { pillMuted = !pillMuted; b.classList.toggle('muted', pillMuted); b.querySelector('span').textContent = pillMuted ? 'Lyd på' : 'Demp'; window.notch.cmd(pillMuted ? 'demp' : 'slå på lyden'); }
+  if (p === 'mute') window.notch.cmd(pillMuted ? 'slå på lyden' : 'demp');
   else if (p === 't5') window.notch.cmd('timer 5 min');
   else if (p === 't10') window.notch.cmd('timer 10 min');
   else if (p === 'tstop') window.notch.cmd('stopp timere');
@@ -456,7 +466,7 @@ function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && 
 window.notch.on('look', (l) => applyLook(l));
 window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
-window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); if (c.customApps) { customApps = c.customApps; renderApps(); } showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
+window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); syncMutePill(c.volume); if (c.customApps) { customApps = c.customApps; renderApps(); } showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
 window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
 function focusInputIfUnfocused() {
   if (isOpen && (!document.activeElement || document.activeElement === document.body)) inp.focus({ preventScroll: true });

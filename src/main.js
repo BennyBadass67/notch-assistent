@@ -33,7 +33,7 @@ function place() { if (win && !win.isDestroyed()) win.setBounds(targetBounds());
 // MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
 function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
 function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
-function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' }, customApps: cfg.customApps || [] }); }
+function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' }, customApps: cfg.customApps || [], volume: lastVolume }); }
 let lastTimersJson = '';
 function timersFile() { return path.join(app.getPath('userData'), 'timers.json'); }
 let timersReady = false;
@@ -206,8 +206,16 @@ async function startPortal() {
   return portalSrv;
 }
 const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: snarvei-knapper i Nook (demp, timer 5/10 min, stopp timere), valg av medie-kilde i Innstillinger (Auto/Spotify/Windows Media), volum-HUD, Bluetooth-pop, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
-let volW = null;
-function startVol() { if (volW || TEST) return; volW = require('./volume').start((r, first) => { if (!first && win && !win.isDestroyed()) win.webContents.send('pop', { kind: 'vol', vol: r.vol, mute: r.mute }); }, log); }
+let volW = null, lastVolume = null;
+function startVol() {
+  if (volW || TEST) return;
+  volW = require('./volume').start((r, first) => {
+    lastVolume = r;
+    if (!win || win.isDestroyed()) return;
+    win.webContents.send('volume', r);
+    if (!first) win.webContents.send('pop', { kind: 'vol', vol: r.vol, mute: r.mute });
+  }, log);
+}
 let btSet = null, btOn = false;
 function startBt() { if (btOn || TEST || process.platform !== 'win32') return; btOn = true;
   const ps = "Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -and $_.InstanceId -like 'BTHENUM*' -or $_.InstanceId -like 'BTHLE*' } | ForEach-Object { $b=$null; try { $p=Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2' -ErrorAction Stop; if($null -ne $p.Data){$b=[int]$p.Data} } catch {}; if($null -ne $b){ \"$($_.FriendlyName)|$b\" } else { $_.FriendlyName } }";
