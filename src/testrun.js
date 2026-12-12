@@ -61,6 +61,20 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       win.webContents.focus = originalFocus; win.isFocused = originalIsFocused;
       console.log('FOCUS RETRY QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'speechslow') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(240);
+      await js(`window.slowText = 'Et svar som skal vises før stemmen er klar.';
+        window.slowSpeech = speakSubtitled(slowText,{ok:true,text:slowText}, {
+          ttsPieces: () => new Promise(r => window.finishSlow = r), ttsChunk: async () => null
+        }); void 0;`);
+      await sleep(1400);
+      if (!await js(`out.textContent === slowText && !speaking && !isl.classList.contains('thinking')`)) { console.error('Slow preparation hid answer'); require('electron').app.exit(1); return; }
+      await shot('speech-preparation-late');
+      await js(`finishSlow(['test']); slowSpeech`);
+      if (!await js(`out.textContent === slowText && !speaking`)) { console.error('Failed audio erased answer'); require('electron').app.exit(1); return; }
+      console.log('SPEECH SLOW QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'answerhold') {
       const js = text => win.webContents.executeJavaScript(text).catch(e => { console.error(e); require('electron').app.exit(1); throw e; });
       await sleep(650); setOpen(true); await sleep(880);
