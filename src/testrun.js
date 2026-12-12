@@ -22,10 +22,20 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(700); await shot('timer-scroll');
       console.log('TIMER SCROLL QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'closebutton') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(880);
+      await js(`setSpeaking(true);`);
+      if (!await js(`$('closecmd').getBoundingClientRect().width > 0 && getComputedStyle($('closecmd').firstElementChild).display !== 'none'`)) throw new Error('Close button hidden during speech');
+      await shot('close-button');
+      await js(`$('closecmd').click();`); await sleep(200);
+      if (getOpen() || !await js(`!speaking && !isl.classList.contains('open')`)) throw new Error('Close button did not stop speech and close');
+      console.log('CLOSE BUTTON QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'artbutton') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(880);
-      await js(`applyMedia({title:'Testlåt',artist:'Notch',status:'Paused',pos:12,dur:90}); inp.focus();`);
+      await js(`applyMedia({title:'Testlåt',artist:'Notch',status:'Paused',pos:12,dur:90}); $('closecmd').focus();`);
       win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
       await sleep(650);
       await js(`const art=document.querySelector('#music button.art'); if (document.activeElement !== art || !art.matches(':focus-visible')) throw new Error('Cover is not keyboard reachable');
@@ -38,7 +48,7 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
     if (process.env.NOTCH_ONLY === 'answerread') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(220);
-      await js(`show({ok:true,text:Array.from({length:22},(_,i)=>'Linje '+(i+1)+': Her er mer av svaret.').join(String.fromCharCode(10))}); inp.focus();`);
+      await js(`show({ok:true,text:Array.from({length:22},(_,i)=>'Linje '+(i+1)+': Her er mer av svaret.').join(String.fromCharCode(10))}); $('closecmd').focus();`);
       win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
       await sleep(300);
       await js(`if (document.activeElement !== out || !out.matches(':focus-visible') || out.scrollHeight <= out.clientHeight || getComputedStyle(out).userSelect !== 'text') throw new Error('Long answer is not keyboard reachable or selectable');`);

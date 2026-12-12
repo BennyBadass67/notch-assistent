@@ -694,6 +694,7 @@ async function submitCommand(run = window.notch.cmd) {
     else if (r.ok && !r.files && r.card?.kind !== 'cal' && typeof r.text === 'string' && !r.text.includes('\n') && r.text.length < 90) scheduleClose(1800);
   }
 }
+$('closecmd').addEventListener('click', () => { commandView++; suggestionView++; stopSpeech(); window.notch.close(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && isOpen) acceptSuggestion(b.textContent); });
 layout();

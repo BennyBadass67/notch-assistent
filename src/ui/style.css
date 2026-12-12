@@ -566,3 +566,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 #music button.art{border:0;padding:0;cursor:pointer}
 #music button:focus-visible{outline:2px solid var(--c1);outline-offset:3px}
+
+#closecmd{flex:none;display:grid;place-items:center;border:0;background:none;color:inherit;border-radius:8px;padding:0;cursor:pointer}
+#closecmd:hover kbd{color:#fff;background:rgba(255,255,255,.14)}
+#closecmd:focus-visible{outline:2px solid var(--c1);outline-offset:3px}
+#island.speaking #closecmd kbd{display:block}
