@@ -588,3 +588,5 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #island.mini #music .wave{display:flex;flex:none;width:20px;height:14px;gap:2px;align-self:flex-start;margin:22px 4px 0 0}
 #island.mini #music .wave b{width:2px;border-radius:1px;background:rgba(255,255,255,.58);opacity:1}
 #island.mini.music:not(.playing) #music .wave b{transform:scaleY(.20);opacity:.6}
+
+.ubtn:focus-visible{outline:2px solid #8fb5ff;outline-offset:4px}

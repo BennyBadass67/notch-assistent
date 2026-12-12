@@ -770,6 +770,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       console.log('CAMERA QA: stopped on close, pending tab change, and command mode');
       require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'updatefocus') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(880);
+      await js(`updCard({phase:'ready',from:'0.99.23',to:'0.99.24'}); $('closecmd').focus();`);
+      for (let i = 0; i < 2; i++) {
+        win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
+        await sleep(100);
+      }
+      const focus = await js(`document.activeElement.matches('.ubtn:focus-visible') && getComputedStyle(document.activeElement).outlineStyle === 'solid'`);
+      if (!focus) { console.error('Missing visible focus on update button', await js(`document.activeElement.outerHTML.slice(0,150)`)); require('electron').app.exit(1); return; }
+      await shot('update-focus');
+      console.log('UPDATE FOCUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'updateretry') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(250);
