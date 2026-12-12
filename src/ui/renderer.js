@@ -665,7 +665,7 @@ inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.rand
 inp.addEventListener('keydown', async (e) => {
   if (e.key === 'Tab' && !e.shiftKey && !e.isComposing && sugList.length && inp.value.trim()) { e.preventDefault(); acceptSuggestion(sugList[0]); return; }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    if (e.isComposing || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
+    if (e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
     e.preventDefault(); clearTimeout(sugT); suggestionView++; renderChips([]);
     if (hi < 0) historyDraft = inp.value;
     hi = Math.max(-1, Math.min(hist.length - 1, hi + (e.key === 'ArrowUp' ? 1 : -1)));
@@ -695,7 +695,7 @@ async function submitCommand(run = window.notch.cmd) {
   }
 }
 $('closecmd').addEventListener('click', () => { commandView++; suggestionView++; stopSpeech(); window.notch.close(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
 $('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && isOpen) acceptSuggestion(b.textContent); });
 layout();
 

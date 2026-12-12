@@ -228,10 +228,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         inp.value = 'minn meg på';
         const key = k => inp.dispatchEvent(new KeyboardEvent('keydown',{key:k}));
         key('ArrowDown'); if (inp.value !== 'minn meg på') throw new Error('Down cleared draft');
+        inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true,cancelable:true}));
+        if (inp.value !== 'minn meg på') throw new Error('Selection key replaced draft');
+        inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true}));
         key('ArrowUp'); if (inp.value !== 'timer 10 min') throw new Error('Up did not recall command');
         key('ArrowDown'); if (inp.value !== 'minn meg på') throw new Error('Down did not return draft');
       })()`);
-      await sleep(350); await shot('history-draft');
+      await sleep(350); if (!getOpen()) throw new Error('Escape during text composition closed the island'); await shot('history-draft');
       console.log('HISTORY QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'calendarread') {
