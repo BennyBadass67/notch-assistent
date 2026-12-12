@@ -9,6 +9,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'historydraft') {
+      await sleep(650); setOpen(true); await sleep(250);
+      await win.webContents.executeJavaScript(`(async () => {
+        const run = async () => ({ok:true,text:'Test'});
+        inp.value = 'timer 10 min'; await submitCommand(run);
+        inp.value = 'timer 10 min'; await submitCommand(run);
+        if (hist.length !== 1) throw new Error('Consecutive duplicate not skipped');
+        inp.value = 'minn meg på';
+        const key = k => inp.dispatchEvent(new KeyboardEvent('keydown',{key:k}));
+        key('ArrowDown'); if (inp.value !== 'minn meg på') throw new Error('Down cleared draft');
+        key('ArrowUp'); if (inp.value !== 'timer 10 min') throw new Error('Up did not recall command');
+        key('ArrowDown'); if (inp.value !== 'minn meg på') throw new Error('Down did not return draft');
+      })()`);
+      await sleep(350); await shot('history-draft');
+      console.log('HISTORY QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'calendarread') {
       await sleep(700); setOpen(true); await sleep(280);
       await type('kalender'); await sleep(2200);

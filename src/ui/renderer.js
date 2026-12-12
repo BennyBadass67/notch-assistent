@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const isl = $('island'), inp = $('inp'), out = $('out'), content = $('content');
 let isOpen = false, speaking = false, closeT = null, hover = false, audio = null, timers = [], speakOn = true;
-const hist = []; let hi = -1;
+const hist = []; let hi = -1, historyDraft = '';
 let commandView = 0, suggestionView = 0, keyboardNook = false;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
@@ -355,7 +355,7 @@ window.notch.on('state', ({ open, speak: sp, nook }) => {
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; if (sp !== undefined) speakOn = sp;
   endScrub(false);
-  if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
+  if (open) { wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => inp.focus(), 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;
@@ -552,18 +552,25 @@ async function refreshSuggestions(suggest = window.notch.suggest) {
   try { list = await suggest(q); } catch { list = []; }
   if (isOpen && view === suggestionView && inp.value === q) renderChips(list || []);
 }
-inp.addEventListener('input', () => { clearTimeout(sugT); suggestionView++; renderChips([]); sugT = setTimeout(() => refreshSuggestions(), 70); });
+inp.addEventListener('input', () => { clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = ''; renderChips([]); sugT = setTimeout(() => refreshSuggestions(), 70); });
 inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.random() * 120, .05, .02); });
 inp.addEventListener('keydown', async (e) => {
   if (e.key === 'Tab' && sugList.length && inp.value.trim()) { e.preventDefault(); inp.value = sugList[0]; renderChips([]); return; }
-  if (e.key === 'ArrowUp') { suggestionView++; renderChips([]); if (hist.length) { hi = Math.min(hist.length - 1, hi + 1); inp.value = hist[hist.length - 1 - hi]; } e.preventDefault(); return; }
-  if (e.key === 'ArrowDown') { suggestionView++; renderChips([]); hi = Math.max(-1, hi - 1); inp.value = hi < 0 ? '' : hist[hist.length - 1 - hi]; e.preventDefault(); return; }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    if (e.isComposing || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
+    e.preventDefault(); clearTimeout(sugT); suggestionView++; renderChips([]);
+    if (hi < 0) historyDraft = inp.value;
+    hi = Math.max(-1, Math.min(hist.length - 1, hi + (e.key === 'ArrowUp' ? 1 : -1)));
+    inp.value = hi < 0 ? historyDraft : hist[hist.length - 1 - hi];
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+    return;
+  }
   if (e.key === 'Enter' && !e.isComposing && !e.repeat) { e.preventDefault(); submitCommand(); }
 });
 async function submitCommand(run = window.notch.cmd) {
   const t = inp.value.trim(); if (!t) return;
   const view = ++commandView; suggestionView++;
-  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([]); hist.push(t); hi = -1; inp.value = '';
+  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([]); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = ''; inp.value = '';
   out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
   let r;
   try { r = await run(t); } catch { r = null; }
