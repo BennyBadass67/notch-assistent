@@ -9,6 +9,20 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'sneakinterrupt') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`applyMedia({status:'Playing',title:'Ny låt',artist:'Notch',pos:5,dur:120});
+        sneakPeek(); miniSet(true);
+        if (isl.classList.contains('sneak') || !isl.classList.contains('mini') || getComputedStyle(document.querySelector('#music .mc')).display === 'none') throw new Error('Track preview hid player controls');
+        miniSet(false); sneakPeek(); wideSet(true);
+        if (isl.classList.contains('sneak') || getComputedStyle($('nook')).display === 'none') throw new Error('Track preview hid Nook');
+        wideSet(false); sneakPeek();`);
+      setOpen(true); await sleep(850);
+      await js(`if (isl.classList.contains('sneak') || !isOpen || getComputedStyle($('bar')).display === 'none') throw new Error('Track preview hid command input');`);
+      await shot('sneak-interrupt');
+      console.log('SNEAK INTERRUPT QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'hovermini') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
