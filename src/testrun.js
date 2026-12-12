@@ -9,6 +9,27 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'timerfocus') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(250); setOpen(false, true); await sleep(220);
+      await js(`(() => {
+        const now = Date.now(); window.timerQa = {calls:[]};
+        wideSet(true); selectNookTab(nookTabs.find(b => b.dataset.t === 'tim'));
+        window.cancelQa = async id => { timerQa.calls.push(id); await new Promise(r => timerQa.done = r); return {ok:true}; };
+        timers = [{id:1,label:'Pasta',due:now+300000},{id:2,label:'Lesing',due:now+600000}]; drawTims(cancelQa);
+        const first = document.querySelector('#timlist button'); first.focus(); first.click(); first.click();
+        if (document.activeElement !== first || timerQa.calls.join() !== '1') throw new Error('Pending action lost focus or sent twice');
+        timers.shift(); drawTims(cancelQa); timerQa.done();
+        if (document.activeElement.dataset.timerId !== '2') throw new Error('Focus did not move to next timer');
+      })()`);
+      await js(`document.querySelector('#timlist button').blur(); nookTabs.at(-1).focus();`);
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
+      await sleep(180);
+      await js(`if (!document.activeElement.matches('#timlist button:focus-visible')) throw new Error('Keyboard focus indicator not visible');`);
+      await sleep(420); await shot('timer-focus');
+      await js(`timers=[]; drawTims(cancelQa); if (document.activeElement.dataset.t !== 'tim') throw new Error('Last timer removal lost focus');`);
+      console.log('TIMER FOCUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'filecards') {
       await sleep(650); setOpen(true); await sleep(250);
       await win.webContents.executeJavaScript(`(() => {

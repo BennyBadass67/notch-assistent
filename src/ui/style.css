@@ -537,3 +537,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 #island.timerlive #liveM{overflow:hidden;text-overflow:ellipsis;mask-image:none;-webkit-mask-image:none}
 #island.timerlive #liveR{flex:none}
+
+#timlist button[aria-disabled=true]{opacity:.5;cursor:wait}
+#timlist button:focus-visible{outline:2px solid #8fb5ff;outline-offset:2px}

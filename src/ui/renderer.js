@@ -96,11 +96,14 @@ for (const tab of nookTabs) {
 let camS = null, camRequest = null;
 function fmtT(ms) { const s = Number.isFinite(ms) ? Math.max(0, Math.round(ms / 1000)) : 0, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); }
 let timerListKey = null;
-function drawTims() {
+const pendingTimerStops = new Set();
+function drawTims(cancel = window.notch.timerCancel) {
   const list = $('timlist');
   const active = timers.slice().sort((a, b) => a.due - b.due);
   const key = JSON.stringify(active.map(t => [t.id, t.due, t.label]));
   if (key !== timerListKey) {
+    const old = [...list.querySelectorAll('button:not([hidden])')];
+    const focused = document.activeElement, oldIndex = old.indexOf(focused);
     timerListKey = key; list.replaceChildren();
     if (!active.length) list.appendChild(el('<div class="tmn">Ingen timere. Skriv f.eks. «timer 10 min».</div>'));
     for (const timer of active) {
@@ -109,13 +112,20 @@ function drawTims() {
       const stop = row.querySelector('button');
       stop.setAttribute('aria-label', 'Stopp ' + (timer.label || 'timer'));
       stop.hidden = !Number.isFinite(timer.id);
+      stop.dataset.timerId = String(timer.id);
+      if (pendingTimerStops.has(timer.id)) stop.setAttribute('aria-disabled', 'true');
       stop.onclick = async () => {
-        stop.disabled = true;
-        try { const result = await window.notch.timerCancel(timer.id); $('timstatus').textContent = result.ok ? 'Timer stoppet.' : result.text; }
+        if (pendingTimerStops.has(timer.id)) return;
+        pendingTimerStops.add(timer.id); stop.setAttribute('aria-disabled', 'true');
+        try { const result = await cancel(timer.id); $('timstatus').textContent = result.ok ? 'Timer stoppet.' : result.text; }
         catch { $('timstatus').textContent = 'Kunne ikke stoppe timeren. Prøv igjen.'; }
-        finally { stop.disabled = false; }
+        finally { pendingTimerStops.delete(timer.id); list.querySelector(`[data-timer-id="${timer.id}"]`)?.removeAttribute('aria-disabled'); }
       };
       list.appendChild(row);
+    }
+    if (oldIndex >= 0 && !isOpen && isl.classList.contains('wide') && $('nook').dataset.tab === 'tim') {
+      const next = [...list.querySelectorAll('button:not([hidden])')];
+      (next.find(b => b.dataset.timerId === focused.dataset.timerId) || next[Math.min(oldIndex, next.length - 1)] || nookTabs.find(b => b.dataset.t === 'tim'))?.focus({ preventScroll: true });
     }
   }
   const now = Date.now();
