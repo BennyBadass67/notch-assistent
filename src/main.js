@@ -6,6 +6,7 @@ const platform = require('./platform');
 const ai = require('./ai');
 const tts = require('./tts');
 const { Updater } = require('./updater');
+const { islandBounds } = require('./island-display');
 
 const TEST = process.env.NOTCH_TEST === '1';
 const WIN_W = 700, WIN_H = 470;
@@ -24,12 +25,11 @@ function loadCfg() { try { const j = JSON.parse(fs.readFileSync(cfgPath, 'utf8')
 const MAC_LOOK = { iw: 190, ih: 32, ir: 11, ig: 0, breathe: 0, bg: 'black', radius: 30, glow: 90 };
 function saveCfg() { try { fs.writeFileSync(cfgPath + '.tmp', JSON.stringify(cfg)); fs.renameSync(cfgPath + '.tmp', cfgPath); } catch (e) { try { fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch {} } }
 
-// Fixed-size transparent window (no per-frame resizing = no lag). Flush against the physical top edge: display.bounds (NOT workArea).
-function place() {
-  if (!win) return;
-  const d = open ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) : screen.getPrimaryDisplay();
-  win.setBounds({ x: Math.round(d.bounds.x + (d.bounds.width - WIN_W) / 2), y: d.bounds.y, width: WIN_W, height: WIN_H });
-}
+// Fixed-size transparent window, flush with the display bounds rather than its work area.
+let heldDisplayId = null;
+function holdDisplay() { heldDisplayId = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id; }
+function targetBounds() { return islandBounds(screen, heldDisplayId, WIN_W, WIN_H); }
+function place() { if (win && !win.isDestroyed()) win.setBounds(targetBounds()); }
 // MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
 function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
 function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
@@ -67,6 +67,8 @@ function grabFocus() {
 }
 let nookFocused = false;
 function setOpen(v, keepNook = false, nookTab = null) {
+  if (v && !open && !nookFocused) holdDisplay();
+  if (!v && !keepNook) heldDisplayId = null;
   nookFocused = !v && keepNook;
   open = v; passiveOpen = false;
   if (v) {
@@ -74,7 +76,7 @@ function setOpen(v, keepNook = false, nookTab = null) {
   } else {
     win.webContents.send('state', { open: false, nook: nookFocused, nookTab });
     if (nookFocused) { win.setIgnoreMouseEvents(false); return; }
-    win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); // give focus back to the app underneath
+    win.setIgnoreMouseEvents(true, { forward: true }); win.setFocusable(false); place(); // return to the primary display at rest
   }
 }
 let passiveOpen = false, lastInputAt = Date.now();
@@ -117,8 +119,8 @@ function createWindow() {
       try {
         if (win.isMinimized()) win.restore();
         if (!win.isVisible()) { log('watchdog: window was hidden, showing'); win.showInactive(); }
-        const d = screen.getPrimaryDisplay(), b = win.getBounds(), ex = { x: Math.round(d.bounds.x + (d.bounds.width - WIN_W) / 2), y: d.bounds.y };
-        if (b.y !== ex.y || b.x !== ex.x || b.width !== WIN_W || b.height !== WIN_H) { log('watchdog: bounds drifted', JSON.stringify(b)); place(); }
+        const b = win.getBounds(), ex = targetBounds();
+        if (b.y !== ex.y || b.x !== ex.x || b.width !== ex.width || b.height !== ex.height) { log('watchdog: bounds drifted', JSON.stringify(b)); place(); }
         if (cfg.alwaysOnTop) top(n % 3 === 0);   // every 3rd tick drop and retake the topmost band to climb above other topmost windows
       } catch (e) { log('watchdog error', e.message); }
     }, 350); }
@@ -255,7 +257,7 @@ async function proactiveTick() {
     if (!d.ok) return;
     let body; if (note) { memory.mention(note); body = `Husker du: ${note.text}? Si «ferdig» når det er gjort, eller «senere».`; } else { memory.d.lastCheckin = day; body = ['Hei! Trenger du hjelp med noe i dag?', 'Hei, jeg er her hvis du trenger noe.', 'Hvordan går dagen? Si fra hvis jeg kan hjelpe.'][Math.floor(Math.random() * 3)]; }
     proactive.mark(memory);
-    open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); win.webContents.send('toast', { title: 'Notch', body, speak: true });
+    open = true; passiveOpen = true; holdDisplay(); place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); win.webContents.send('toast', { title: 'Notch', body, speak: true });
   } catch (e) { log('proactive error', e.message); }
 }
 const localLlm = require('./local'); let localBusy = false;
@@ -274,7 +276,7 @@ async function askScreen(q) {
     } catch (e) { log('screen ai failed', e.message); passiveSay('Klarte ikke å se på skjermen: ' + e.message); }
   }, 600);
 }
-function passiveSay(body, speak = false) { if (!win || win.isDestroyed()) return; if (!open) { open = true; passiveOpen = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('toast', { title: 'Notch', body, speak }); }
+function passiveSay(body, speak = false) { if (!win || win.isDestroyed()) return; if (!open) { open = true; passiveOpen = true; holdDisplay(); place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('toast', { title: 'Notch', body, speak }); }
 function runControl(steps) {
   setTimeout(async () => {
     if (open) setOpen(false);               // give keyboard focus back to the window underneath before sending input
@@ -541,7 +543,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     if (patch.look && typeof patch.look === 'object') { const L = Object.assign({}, DEFAULTS.look, cfg.look, patch.look); const num = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d)); const col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
       cfg.look = require('./look').sanitizeLook(L);
       const idleOnly = Object.keys(patch.look).length && Object.keys(patch.look).every(k => ['iw', 'ih', 'ir', 'ig', 'breathe', 'ishow', 'eyes', 'es', 'ec', 'ears'].includes(k));
-      if (win && idleOnly) { win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); } else if (win) { win.webContents.send('look', cfg.look); if (!open) { open = true; place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('preview'); } }
+      if (win && idleOnly) { win.webContents.send('look', cfg.look); win.webContents.send('idlepreview'); } else if (win) { win.webContents.send('look', cfg.look); if (!open) { open = true; holdDisplay(); place(); win.webContents.send('state', { open: true, speak: cfg.speak }); top(); } win.webContents.send('preview'); } }
     saveCfg(); applyCfg(prev); return cfg;
   });
   ipcMain.handle('settings:update', async () => { const r = await doUpdate(); return { text: r.text, snap: updater.snapshot() }; });
