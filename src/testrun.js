@@ -442,10 +442,11 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
           while (!play) await new Promise(r=>setTimeout(r,5));
           play.onended(); await result;
           if (out.querySelector('.sub')?.textContent !== text || speaking) throw new Error('Written reply did not restore omitted text or line breaks');
-          clearTimeout(closeT);
         } finally { window.Audio = original; }
       })()`);
-      await sleep(800); await shot('speech-full-text');
+      await sleep(2800);
+      if (!getOpen()) throw new Error('Multiline answer closed while still being read');
+      await shot('speech-full-text');
       console.log('SPEECH FULL TEXT QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'speech') {
