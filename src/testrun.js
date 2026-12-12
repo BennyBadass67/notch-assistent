@@ -9,6 +9,20 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'filecards') {
+      await sleep(650); setOpen(true); await sleep(250);
+      await win.webContents.executeJavaScript(`(() => {
+        const p = 'C:/Users/Ben/Documents/Lekser/Innlevering.docx', calls = [];
+        const card = fileResult(p, f => calls.push(['reveal', f]), f => calls.push(['open', f]));
+        if (card.querySelector('strong').textContent !== 'Innlevering.docx') throw new Error('Missing basename');
+        const [reveal, open] = card.querySelectorAll('button'); reveal.click(); open.click();
+        if (JSON.stringify(calls) !== JSON.stringify([['reveal',p],['open',p]])) throw new Error('File actions did not stay separate');
+        show({ok:true,text:'Fant 3 treff:',files:[p,'C:/Users/Ben/Desktop/Lekser/Notes.pdf','C:/Users/Ben/Downloads/Lekser']});
+        if (![...out.querySelectorAll('.file button')].every(b => b.tabIndex === 0)) throw new Error('File actions not keyboard reachable');
+      })()`);
+      await sleep(1050); await shot('file-cards');
+      console.log('FILE CARD QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'suggestionsui') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(250);

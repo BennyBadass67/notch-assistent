@@ -36,8 +36,14 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 #out .err{color:#ff9f93}
 #out .w{display:inline-block;opacity:0;transform:translate3d(0,6px,0);filter:blur(4px);animation:wi .5s var(--ease) forwards}
 @keyframes wi{to{opacity:1;transform:none;filter:none}}
-#out .file{display:flex;align-items:center;gap:11px;margin:6px 0;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.065);color:rgba(255,255,255,.88);font-size:13px;cursor:pointer;word-break:break-all;transition:background .18s,transform .25s var(--spring);animation:rise .5s var(--spring) both}
-#out .file:hover{background:rgba(255,255,255,.12)}#out .file:active{transform:scale(.985)}
+#out .file{display:flex;align-items:center;gap:11px;margin:6px 0;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.065);color:rgba(255,255,255,.88);font-size:13px;transition:background .18s;animation:rise .5s var(--spring) both}
+#out .file:hover{background:rgba(255,255,255,.12)}
+#out .file-meta{flex:1;min-width:0;line-height:1.32}
+#out .file-meta strong,#out .file-meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#out .file-meta small{opacity:.58;margin-top:3px}
+#out .file button{flex:none;border:0;border-radius:8px;padding:6px 8px;color:inherit;background:rgba(255,255,255,.10);font:inherit;font-size:11.5px;cursor:pointer}
+#out .file button:hover{background:rgba(255,255,255,.18)}
+#out .file button:focus-visible{outline:2px solid #8fb5ff;outline-offset:2px}
 #out .file b{flex:none;min-width:38px;text-align:center;font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:5px 6px;border-radius:8px;background:linear-gradient(135deg,#4d7cff,#a96bff);color:#fff;text-transform:uppercase}
 @keyframes rise{from{opacity:0;transform:translate3d(0,10px,0) scale(.96)}to{opacity:1;transform:none}}
 #out .toast{font-weight:600}

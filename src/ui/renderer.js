@@ -253,13 +253,30 @@ function card(c, text) {
   if (c.kind === 'big') { const n = el('<div class="card"><div><div class="big"></div><div class="cap"></div></div></div>'); n.querySelector('.big').textContent = c.big; n.querySelector('.cap').textContent = c.small || ''; return n; }
   return null;
 }
+function fileResult(filePath, reveal = window.notch.reveal, openFile = window.notch.openFile) {
+  const name = filePath.split(/[\\/]/).filter(Boolean).pop() || filePath;
+  const ext = /\.([a-z0-9]{1,8})$/i.exec(name);
+  const row = el('<div class="file"><b aria-hidden="true"></b><div class="file-meta"><strong></strong><small></small></div><button type="button">Vis i mappe</button><button type="button">Åpne</button></div>');
+  row.querySelector('b').textContent = ext ? ext[1].slice(0, 5) : 'MAPPE';
+  row.querySelector('strong').textContent = name;
+  row.querySelector('small').textContent = filePath;
+  row.title = filePath;
+  const [showButton, openButton] = row.querySelectorAll('button');
+  showButton.setAttribute('aria-label', 'Vis ' + name + ' i mappe');
+  openButton.setAttribute('aria-label', 'Åpne ' + name);
+  showButton.onclick = () => reveal(filePath);
+  openButton.onclick = () => openFile(filePath);
+  return row;
+}
 function show(r) {
   if (r.ok) { pulse('happy', 900); blip(660, .16, .05, 990); } else blip(300, .2, .05, 200);
   out.innerHTML = '';
   isl.classList.remove('thinking');
   const c = r.card && card(r.card, r.text);
   if (c) out.appendChild(c); else if (r.text) words(out, r.text, r.ok ? '' : 'err');
-  (r.files || []).forEach(f => { const a = document.createElement('a'); a.className = 'file'; const ext = (f.split('.').pop() || '').slice(0, 4); a.innerHTML = '<b></b><span></span>'; a.querySelector('b').textContent = f.includes('.') ? ext : 'mappe'; a.querySelector('span').textContent = f; a.style.animationDelay = (out.children.length * 60) + 'ms'; a.onclick = () => window.notch.reveal(f); a.ondblclick = () => window.notch.openFile(f); out.appendChild(a); });
+  (r.files || []).forEach(f => {
+    const row = fileResult(f); row.style.animationDelay = (out.children.length * 60) + 'ms'; out.appendChild(row);
+  });
   isl.classList.toggle('hasout', !!out.firstChild);
 }
 window.__show = show;
