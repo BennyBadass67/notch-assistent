@@ -56,7 +56,7 @@ function hoverIntent(kind, ms, action) {
   cancelMiniIntent(); miniIntent = kind;
   miniT = setTimeout(() => { cancelMiniIntent(); action(); }, ms);
 }
-function wideSet(v) { if (v === isl.classList.contains('wide')) return; isl.classList.toggle('wide', v); if (v) { clearPop(); clearSneak(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
+function wideSet(v) { if (v === isl.classList.contains('wide')) { if (v && keyboardNook) cancelMiniIntent(); return; } cancelMiniIntent(); isl.classList.toggle('wide', v); if (v) { clearPop(); clearSneak(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
 const nookMonth = new Intl.DateTimeFormat('nb-NO', {month:'long'});
 const nookFullDate = new Intl.DateTimeFormat('nb-NO', {dateStyle:'full'});
 const nookTime = new Intl.DateTimeFormat('nb-NO', {hour:'2-digit', minute:'2-digit'});
@@ -241,7 +241,7 @@ document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('clic
 let sneakT = null;
 function clearSneak() { clearTimeout(sneakT); sneakT = null; isl.classList.remove('sneak'); }
 function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
-function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); applyHidden(); setTimeout(layout, 60); }
+function miniSet(v) { if (v === isl.classList.contains('mini')) return; cancelMiniIntent(); if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); applyHidden(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
@@ -255,7 +255,7 @@ document.addEventListener('mousemove', (e) => {
   const ins = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6;
   const mini = isl.classList.contains('mini');
   if (isl.classList.contains('wide')) {
-    if (!ins && !keyboardNook) hoverIntent('wide-close', 450, () => wideSet(false)); else cancelMiniIntent();
+    if (!ins && !keyboardNook) hoverIntent('wide-close', 450, () => { if (!keyboardNook) wideSet(false); }); else cancelMiniIntent();
   } else if (!isOpen && ins && (mini || musHold()) && !isl.classList.contains('hasout')) {
     if (!mini) hoverIntent('mini-open', 160, () => { if (!isOpen && musHold() && !isl.classList.contains('wide')) miniSet(true); }); else cancelMiniIntent();
   } else if (mini) hoverIntent('mini-close', 380, () => miniSet(false));

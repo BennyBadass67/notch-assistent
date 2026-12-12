@@ -108,6 +108,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('sneak-interrupt');
       console.log('SNEAK INTERRUPT QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'nookintent') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`wideSet(true); document.dispatchEvent(new MouseEvent('mousemove',{clientX:12,clientY:230}));
+        if (miniIntent !== 'wide-close') throw new Error('Expected hover close');
+        wideSet(false); wideSet(true);`);
+      await sleep(500);
+      await js(`if (!isl.classList.contains('wide')) throw new Error('Stale hover timer closed reopened Nook');
+        document.dispatchEvent(new MouseEvent('mousemove',{clientX:12,clientY:230}));
+        if (miniIntent !== 'wide-close') throw new Error('Expected fresh hover close');`);
+      setOpen(false, true, 'cal');
+      await sleep(520);
+      await js(`if (!keyboardNook || !isl.classList.contains('wide') || !document.activeElement.matches('.tab')) throw new Error('Mouse leave closed keyboard Nook');`);
+      await shot('nook-keyboard');
+      console.log('NOOK INTENT QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'hovermini') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
