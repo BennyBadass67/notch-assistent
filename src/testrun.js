@@ -566,6 +566,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(650); await shot('nook-playing'); console.log('NOOK MEDIA QA passed');
       require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'noteretryfocus') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(220); setOpen(false,true,'note'); await sleep(700);
+      await js(`noteStatus('Ikke lagret.', true); noteRetry.focus();`); await sleep(200); await shot('note-retry');
+      await js(`noteStatus('Lagrer…');`);
+      if (!await js(`noteRetry.hidden && document.activeElement === noteArea`)) { console.error('Note retry hid keyboard focus'); require('electron').app.exit(1); return; }
+      await js(`noteStatus('Lagret på denne PC-en');`); await sleep(200); await shot('note-retry-focus');
+      console.log('NOTE RETRY FOCUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'notesavekey') {
       const js = text => win.webContents.executeJavaScript(text);
       const ns = require('./notes'), dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'nook-note-key-'));

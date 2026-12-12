@@ -206,7 +206,13 @@ $('camstop').addEventListener('click', (e) => { e.stopPropagation(); camStop(); 
 
 let noteSaveT = null, noteLoaded = false, noteLoading = false, noteSaved = '', noteSaving = false;
 const noteArea = $('noteta'), noteRetry = $('noteretry');
-function noteStatus(text, retry = false) { $('notestatus').textContent = text; noteRetry.hidden = !retry; }
+function noteStatus(text, retry = false) {
+  const status = $('notestatus');
+  if (status.textContent !== text) status.textContent = text;
+  const restoreFocus = !retry && document.activeElement === noteRetry;
+  noteRetry.hidden = !retry;
+  if (restoreFocus && document.activeElement === document.body && isl.classList.contains('wide') && $('nook').dataset.tab === 'note') noteArea.focus({ preventScroll: true });
+}
 async function noteLoad() {
   if (noteLoaded || noteLoading) return;
   noteLoading = true; noteStatus('Henter notater…');
