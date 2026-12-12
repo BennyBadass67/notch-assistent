@@ -9,6 +9,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'answerread') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(220);
+      await js(`show({ok:true,text:Array.from({length:22},(_,i)=>'Linje '+(i+1)+': Her er mer av svaret.').join(String.fromCharCode(10))}); inp.focus();`);
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
+      await sleep(300);
+      await js(`if (document.activeElement !== out || !out.matches(':focus-visible') || out.scrollHeight <= out.clientHeight || getComputedStyle(out).userSelect !== 'text') throw new Error('Long answer is not keyboard reachable or selectable');`);
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'PageDown'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'PageDown'});
+      await sleep(600);
+      await js(`if (!out.scrollTop) throw new Error('Page Down did not scroll the answer');`);
+      await shot('answer-read');
+      console.log('ANSWER READ QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'opendraft') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(250);

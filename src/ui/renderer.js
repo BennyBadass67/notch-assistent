@@ -446,8 +446,11 @@ window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('fo
 window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
 window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); if (c.customApps) { customApps = c.customApps; renderApps(); } showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
 window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
-window.notch.on('focus-input', () => { if (isOpen) { inp.focus({ preventScroll: true }); } });
-window.addEventListener('focus', () => { if (isOpen) inp.focus(); });
+function focusInputIfUnfocused() {
+  if (isOpen && (!document.activeElement || document.activeElement === document.body)) inp.focus({ preventScroll: true });
+}
+window.notch.on('focus-input', focusInputIfUnfocused);
+window.addEventListener('focus', focusInputIfUnfocused);
 window.notch.on('timers', (t) => { timers = t; refreshLive(); if (isl.classList.contains('wide')) { fillNook(); if ($('nook').dataset.tab === 'tim') drawTims(); } });
 let swStart = 0;
 window.notch.on('sw', (s) => { swStart = s || 0; refreshLive(); });
