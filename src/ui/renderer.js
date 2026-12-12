@@ -528,7 +528,9 @@ function applyMedia(m) {
   const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
   mediaNow = m; if (m.status !== 'Playing' && (viz || vizPending)) vizStop();
   const on = hasMusic(); if (m.status === 'Playing') lastPlayAt = Date.now();
-  isl.classList.toggle('music', on); isl.classList.toggle('playing', on && m.status === 'Playing');
+  const playing = Boolean(on && m.status === 'Playing');
+  isl.classList.toggle('music', on); isl.classList.toggle('playing', playing);
+  document.querySelector('#music [data-c=toggle]').setAttribute('aria-label', playing ? 'Sett på pause' : 'Spill av');
   if (!on || prevKey !== newKey) endScrub(false);
   if (!on) { miniSet(false); clearSneak(); }
   for (const [selector, text] of [['#music .mtt', m.title], ['#music .mta', m.artist]]) {
@@ -546,7 +548,7 @@ function seekTo(x, send = window.notch.media) {
   const duration = seekDuration(); if (!duration || !Number.isFinite(x)) return;
   mediaNow.pos = Math.max(0, Math.min(duration, x)); mediaNow.posAt = Date.now(); send('seek ' + mediaNow.pos.toFixed(1));
 }
-document.querySelectorAll('#music button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
+document.querySelectorAll('#music .mc button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
 function mixState() { document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf); document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0); }
 setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });

@@ -9,6 +9,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'artbutton') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(880);
+      await js(`applyMedia({title:'Testlåt',artist:'Notch',status:'Paused',pos:12,dur:90}); inp.focus();`);
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
+      await sleep(650);
+      await js(`const art=document.querySelector('#music button.art'); if (document.activeElement !== art || !art.matches(':focus-visible')) throw new Error('Cover is not keyboard reachable');
+        if (document.querySelector('#music [data-c=toggle]').getAttribute('aria-label') !== 'Spill av') throw new Error('Play button label is stale');`);
+      await shot('art-button');
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Space'}); win.webContents.sendInputEvent({type:'keyUp',keyCode:'Space'});
+      await sleep(700); if (!getFull() || getFull().isDestroyed()) { console.log('Cover did not open full player'); require('electron').app.exit(1); return; }
+      console.log('ART BUTTON QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'answerread') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(220);
