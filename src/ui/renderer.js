@@ -161,19 +161,21 @@ function camStop() {
   $('camv').srcObject = null;
   document.querySelector('#nook .cam').classList.remove('on');
   $('camh').textContent = 'Kamera er av';
-  $('camstart').disabled = false;
+  $('camstart').disabled = false; $('camstop').hidden = true;
 }
 async function camStart() {
   if (camS || camRequest || !camVisible()) return;
   const request = camRequest = {};
   $('camh').textContent = 'Starter kamera…';
+  const focusStart = document.activeElement === $('camstart');
   $('camstart').disabled = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 270 }, audio: false });
     if (camRequest !== request || !camVisible()) { stream.getTracks().forEach((track) => track.stop()); return; }
     camS = stream;
     $('camv').srcObject = stream;
-    document.querySelector('#nook .cam').classList.add('on');
+    document.querySelector('#nook .cam').classList.add('on'); $('camstop').hidden = false;
+    if (focusStart && (document.activeElement === document.body || document.activeElement === $('camstart'))) $('camstop').focus({ preventScroll: true });
   } catch {
     if (camRequest === request) { camStop(); $('camh').textContent = 'Fant ikke kamera (eller ingen tilgang)'; }
   } finally {
@@ -183,6 +185,7 @@ async function camStart() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) camStop(); });
 window.addEventListener('pagehide', camStop);
 $('camstart').addEventListener('click', (e) => { e.stopPropagation(); camStart(); });
+$('camstop').addEventListener('click', (e) => { e.stopPropagation(); camStop(); $('camstart').focus({ preventScroll: true }); });
 
 let noteSaveT = null, noteLoaded = false, noteLoading = false, noteSaved = '', noteSaving = false;
 const noteArea = $('noteta'), noteRetry = $('noteretry');

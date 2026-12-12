@@ -483,13 +483,17 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (camTest.shots.length) throw new Error('Selecting a tab must not start camera');`);
       await sleep(1200); await shot('cam-off');
       await camQA(`$('camstart').click(); camTest.shots[0]();`); await sleep(100);
-      await camQA(`if (!$('camv').srcObject) throw new Error('Expected camera to be active');
-        wideSet(false); if ($('camv').srcObject || camTest.tracks[0].readyState !== 'ended') throw new Error('Close left camera active');
-        wideSet(true); $('camstart').click(); document.querySelector('[data-t=nook]').click(); camTest.shots[1]();`); await sleep(100);
-      await camQA(`if ($('camv').srcObject || camTest.tracks[1].readyState !== 'ended') throw new Error('Late camera response was not stopped');
-        document.querySelector('[data-t=cam]').click(); $('camstart').click(); camTest.shots[2]();`); await sleep(100);
+      await camQA(`if (!$('camv').srcObject || $('camstop').hidden) throw new Error('Expected camera to be active with a Stop button');`);
+      await sleep(650); await shot('camera-stop');
+      await camQA(`$('camstop').click();
+        if ($('camv').srcObject || camTest.tracks[0].readyState !== 'ended' || !$('camstop').hidden) throw new Error('Stop left camera active');
+        $('camstart').click(); camTest.shots[1]();`); await sleep(100);
+      await camQA(`wideSet(false); if ($('camv').srcObject || camTest.tracks[1].readyState !== 'ended') throw new Error('Close left camera active');
+        wideSet(true); $('camstart').click(); document.querySelector('[data-t=nook]').click(); camTest.shots[2]();`); await sleep(100);
+      await camQA(`if ($('camv').srcObject || camTest.tracks[2].readyState !== 'ended') throw new Error('Late camera response was not stopped');
+        document.querySelector('[data-t=cam]').click(); $('camstart').click(); camTest.shots[3]();`); await sleep(100);
       setOpen(true); await sleep(500);
-      await camQA(`if ($('camv').srcObject || camTest.tracks[2].readyState !== 'ended') throw new Error('Command mode left camera active');`);
+      await camQA(`if ($('camv').srcObject || camTest.tracks[3].readyState !== 'ended') throw new Error('Command mode left camera active');`);
       console.log('CAMERA QA: stopped on close, pending tab change, and command mode');
       require('electron').app.exit(0); return;
     }

@@ -543,3 +543,6 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 #nook .notehint{margin-left:auto;opacity:.7;white-space:nowrap}
 #nook .notebar:has(#noteretry:not([hidden])) .notehint{display:none}
+
+#camstop{position:absolute;right:10px;bottom:10px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:#1c1c20;color:#fff;padding:6px 12px;font:600 12px var(--ff);cursor:pointer}
+#camstart:focus-visible,#camstop:focus-visible{outline:2px solid #8fb5ff;outline-offset:2px}
