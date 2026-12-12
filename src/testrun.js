@@ -13,7 +13,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(700); setOpen(true); await sleep(280);
       await type('kalender'); await sleep(2200);
       if (!await win.webContents.executeJavaScript("isOpen && !!out.querySelector('.cal .today')")) throw new Error('Calendar closed before it could be read');
-      await shot('calendar-read');
+      await win.webContents.executeJavaScript(`(() => {
+        const title = out.querySelector('.calhead'); const initial = title.textContent;
+        const [prev,next] = out.querySelectorAll('.calnav button');
+        next.click(); if (initial === title.textContent || out.querySelector('.today')) throw new Error('Month did not advance');
+        prev.click(); if (initial !== title.textContent || !out.querySelector('.today[aria-current=date]')) throw new Error('Today did not return');
+      })()`);
+      await sleep(250); await shot('calendar-read');
       await win.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); await sleep(120);
       if (getOpen()) throw new Error('Escape did not close calendar');
       console.log('CALENDAR QA passed'); require('electron').app.exit(0); return;

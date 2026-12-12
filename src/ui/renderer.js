@@ -236,14 +236,19 @@ function card(c, text) {
     const l = String(c.label || '?'); return el('<div class="card"><div class="av"></div><div><div class="t"></div><div class="cap">Åpner nå</div></div></div>').constructor && (() => { const n = el('<div class="card"><div class="av"></div><div><div class="t"></div><div class="cap">Åpner nå</div></div></div>'); n.querySelector('.av').textContent = l.replace(/^www\./, '')[0].toUpperCase(); n.querySelector('.t').textContent = l.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/^./, (x) => x.toUpperCase()).slice(0, 40); return n; })();
   }
   if (c.kind === 'cal') {
-    let h = '<div class="card cal"><div class="calhead"></div><div class="grid">';
-    ['ma', 'ti', 'on', 'to', 'fr', 'lø', 'sø'].forEach((w) => { h += '<b>' + w + '</b>'; });
-    const lead = (new Date(c.year, c.month, 1).getDay() + 6) % 7;
-    const dim = new Date(c.year, c.month + 1, 0).getDate();
-    for (let i = 0; i < lead; i++) h += '<i></i>';
-    for (let d = 1; d <= dim; d++) h += '<span' + (d === c.today ? ' class="today"' : '') + '>' + d + '</span>';
-    h += '</div></div>';
-    const n = el(h); n.querySelector('.calhead').textContent = c.title; return n;
+    const n = el('<div class="card cal"><div class="calnav"><button type="button" aria-label="Forrige måned">‹</button><div class="calhead" aria-live="polite"></div><button type="button" aria-label="Neste måned">›</button></div><div class="grid"></div></div>');
+    const heading = n.querySelector('.calhead'), grid = n.querySelector('.grid');
+    let offset = 0;
+    function draw() {
+      const month = new Date(c.year, c.month + offset, 1);
+      heading.textContent = month.toLocaleDateString('nb-NO', { month: 'long', year: 'numeric' });
+      const lead = (month.getDay() + 6) % 7, dim = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+      let h = ['ma','ti','on','to','fr','lø','sø'].map(w => '<b>' + w + '</b>').join('') + '<i aria-hidden="true"></i>'.repeat(lead);
+      for (let d = 1; d <= dim; d++) h += '<span' + (!offset && d === c.today ? ' class="today" aria-current="date"' : '') + '>' + d + '</span>';
+      grid.innerHTML = h;
+    }
+    n.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { offset += i ? 1 : -1; draw(); }; });
+    draw(); return n;
   }
   if (c.kind === 'big') { const n = el('<div class="card"><div><div class="big"></div><div class="cap"></div></div></div>'); n.querySelector('.big').textContent = c.big; n.querySelector('.cap').textContent = c.small || ''; return n; }
   return null;
