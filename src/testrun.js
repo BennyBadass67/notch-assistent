@@ -137,6 +137,24 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(900); await shot('nook-week');
       console.log('NOOK WEEK QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'minialign') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`applyMedia({status:'Playing',title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149}); miniSet(true);
+        document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';`);
+      await sleep(800);
+      await js(`(() => {
+        const rect = s => document.querySelector(s).getBoundingClientRect();
+        const panel = rect('#island'), art = rect('#music .art'), track = rect('#pbar'), row = rect('#music .mc');
+        const buttons = [...document.querySelectorAll('#music .mc button')].filter(b => b.getBoundingClientRect().width);
+        const between = (actual,lo,hi) => actual >= lo && actual <= hi;
+        if (buttons.map(b=>b.dataset.c).join(',') !== 'back,toggle,fwd') throw new Error('Incorrect mini controls');
+        if (!between(art.top-panel.top,18,23) || !between(track.top-panel.top,93,108) || !between(row.top-panel.top,115,130)) throw new Error('Mini player rows are out of alignment');
+        if (buttons.some(b=>b.getBoundingClientRect().height < 40 || !between(b.getBoundingClientRect().bottom, row.top, panel.bottom-12))) throw new Error('Mini player controls are misaligned');
+      })()`);
+      await shot('mini-alignment');
+      console.log('MINI ALIGN QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'longmedia') {
       await sleep(650);
       await win.webContents.executeJavaScript(`applyMedia({status:'Paused',title:'Lang episode',artist:'Testpodkast',pos:3661,dur:7382});

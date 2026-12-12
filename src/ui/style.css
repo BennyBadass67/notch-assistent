@@ -575,3 +575,15 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #island.mini .prog{margin-inline:5px;gap:10px}
 #island.mini .prog .t1{min-width:27px;text-align:left}
 #island.mini .prog .t2{min-width:28px;text-align:right}
+
+/* Mini player: align the metadata, timeline and controls against the artwork. */
+#island.mini.music #music{margin:20px 20px 0;padding:0;gap:12px}
+#island.mini #music .mrow{gap:17px}
+#island.mini #music .mt{transform:translateY(7px)}
+#island.mini #music .mtt{font-size:15px}
+#island.mini #music .mta{font-size:13px;margin-top:3px}
+#island.mini #music .mrow::after{flex:none;top:20px;margin-right:4px}
+#island.mini .prog{margin:0 4px;font-size:11px;gap:9px}
+#island.mini #music .mc{margin-top:6px;gap:27px}
+#island.mini #music .mc button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:44px;height:42px;padding:0;border-radius:10px}
+#island.mini #music .mc::after{right:14px;pointer-events:none}
