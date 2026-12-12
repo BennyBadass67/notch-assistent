@@ -194,8 +194,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         const [prev,next] = out.querySelectorAll('.calnav button');
         next.click(); if (initial === title.textContent || out.querySelector('.today')) throw new Error('Month did not advance');
         prev.click(); if (initial !== title.textContent || !out.querySelector('.today[aria-current=date]')) throw new Error('Today did not return');
+        for (let i=0;i<7;i++) next.click();
+        if (out.querySelector('.caltoday').hidden) throw new Error('Missing jump to today');
       })()`);
-      await sleep(250); await shot('calendar-read');
+      await sleep(500); await shot('calendar-away');
+      await win.webContents.executeJavaScript(`out.querySelector('.caltoday').click();
+        if (!out.querySelector('.today[aria-current=date]') || !out.querySelector('.caltoday').hidden || !document.activeElement.matches('.calnav button:last-child')) throw new Error('Jump to today did not restore month and keyboard focus');`);
+      await sleep(350); await shot('calendar-read');
       await win.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); await sleep(120);
       if (getOpen()) throw new Error('Escape did not close calendar');
       console.log('CALENDAR QA passed'); require('electron').app.exit(0); return;

@@ -557,3 +557,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 #nook[data-tab=apps]:has(#appstatus:not(:empty)) .apps{max-height:196px;scrollbar-color:#424247 transparent}
 #appstatus{padding-bottom:6px}
+
+.cal .caltoday{align-self:center;border:0;border-radius:8px;background:rgba(255,255,255,.1);color:inherit;padding:5px 12px;font:600 12px var(--ff);cursor:pointer}
+.cal .caltoday:hover{background:rgba(255,255,255,.18)}
+.cal .caltoday:focus-visible{outline:2px solid var(--c1);outline-offset:1px}
