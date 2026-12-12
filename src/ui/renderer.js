@@ -541,7 +541,7 @@ function lyTick() {
 setInterval(lyTick, 120);
 function applyMedia(m) {
   const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
-  if (hasMusic() && newKey !== prevKey && m.status !== 'none') { isl.classList.add('swap'); setTimeout(() => isl.classList.remove('swap'), 260); }
+  if (hasMusic() && newKey !== prevKey && m.status !== 'none') pulse('swap', 205);
   const changed = hasMusic() && newKey !== prevKey && m.status === 'Playing';
   const wasPlaying = Boolean(hasMusic() && mediaNow.status === 'Playing');
   mediaNow = m; if (m.status !== 'Playing' && (viz || vizPending)) vizStop();

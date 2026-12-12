@@ -153,6 +153,23 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(900); await shot('nook-week');
       console.log('NOOK WEEK QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'trackfade') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`window.fadeTrack = {status:'Playing',title:'Første spor',artist:'Testsanger',pos:46,dur:149}; applyMedia(fadeTrack); miniSet(true);
+        document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';`);
+      await sleep(750);
+      await js(`applyMedia({...fadeTrack,title:'Neste spor'}); window.fadeMeta = document.querySelector('#music .mtt');
+        if (fadeMeta.textContent !== 'Neste spor' || Number(getComputedStyle(fadeMeta).opacity) < .6) throw new Error('New title was hidden');`);
+      await sleep(80);
+      await js(`applyMedia({...fadeTrack,title:'Siste spor'}); if (fadeMeta.textContent !== 'Siste spor') throw new Error('Rapid track change showed old title');`);
+      await sleep(160);
+      await js(`if (!isl.classList.contains('swap')) throw new Error('First track change truncated the newer transition');`);
+      await sleep(65);
+      await js(`if (isl.classList.contains('swap') || Number(getComputedStyle(fadeMeta).opacity) !== 1) throw new Error('Track title did not settle');`);
+      await shot('mini-track-change');
+      console.log('TRACK FADE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'miniwave') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

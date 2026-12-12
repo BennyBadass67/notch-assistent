@@ -212,8 +212,8 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #music .art.hasart svg{display:none}
 #music .art.hasart{box-shadow:0 12px 30px -8px var(--mc,var(--c2)),inset 0 0 0 1px rgba(255,255,255,.12)}
 .mini-art.hasart{box-shadow:0 2px 10px -2px var(--mc,var(--c2)),inset 0 0 0 1px rgba(255,255,255,.14)}
-#music .mtt,#liveM{transition:opacity .25s,transform .45s var(--spring)}
-.swap #music .mtt,.swap #music .mta,.swap #liveM{opacity:0;transform:translate3d(0,6px,0)}
+#island.swap #music .mtt,#island.swap #music .mta{animation:track-in .18s ease-out both}
+@keyframes track-in{from{opacity:.62;transform:translateY(2px)}to{opacity:1;transform:none}}
 #island.music:not(.playing) .wv b,#island.music:not(.playing) .wave b{opacity:.45}
 .wave b,.wv b{background:linear-gradient(180deg,#fff,var(--mc,var(--c1)))}
 #island::before,#island::after{content:"";position:absolute;top:0;width:9px;height:9px;z-index:0;pointer-events:none;transition:opacity .3s}
