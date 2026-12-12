@@ -342,7 +342,16 @@ function show(r) {
   isl.classList.toggle('hasout', !!out.firstChild);
 }
 window.__show = show;
-function scheduleClose(ms) { clearTimeout(closeT); closeT = setTimeout(() => { if (!inp.value && !hover && !speaking) window.notch.close(); else if (speaking || hover) scheduleClose(1500); }, ms); }
+function scheduleClose(ms) {
+  clearTimeout(closeT);
+  closeT = setTimeout(() => {
+    const selection = window.getSelection();
+    const reading = out.contains(document.activeElement) || (!selection?.isCollapsed && out.contains(selection?.anchorNode));
+    if (!isOpen || inp.value) return;
+    if (!reading && !hover && !speaking) window.notch.close();
+    else scheduleClose(1500);
+  }, ms);
+}
 
 // --- speech out ---
 let audioUrl = null, settleAudio = null;

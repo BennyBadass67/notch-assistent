@@ -45,6 +45,24 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(700); if (!getFull() || getFull().isDestroyed()) { console.log('Cover did not open full player'); require('electron').app.exit(1); return; }
       console.log('ART BUTTON QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'answerhold') {
+      const js = text => win.webContents.executeJavaScript(text).catch(e => { console.error(e); require('electron').app.exit(1); throw e; });
+      await sleep(650); setOpen(true); await sleep(880);
+      await js(`show({ok:true,text:'Dette svaret kan kopieres.'}); inp.focus(); out.focus(); scheduleClose(100);`);
+      await sleep(250);
+      if (!getOpen()) throw new Error('Auto-close interrupted keyboard reading');
+      await js(`(() => { $('closecmd').focus(); const selection = getSelection(); selection.removeAllRanges();
+        const r = document.createRange(); r.selectNodeContents(out.firstElementChild); selection.addRange(r);
+        if (selection.isCollapsed || !out.contains(selection.anchorNode)) throw new Error('Could not stage answer selection');
+        scheduleClose(100); })()`);
+      await sleep(250);
+      if (!getOpen()) throw new Error('Auto-close interrupted text selection');
+      await shot('short-answer-selection');
+      await js(`getSelection().removeAllRanges(); inp.focus(); scheduleClose(100);`);
+      await sleep(250);
+      if (getOpen()) throw new Error('Idle panel did not close once selection was cleared');
+      console.log('ANSWER HOLD QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'answerread') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(220);
