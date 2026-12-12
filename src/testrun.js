@@ -56,6 +56,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(600);
       await js(`if (!out.scrollTop) throw new Error('Page Down did not scroll the answer');`);
       await shot('answer-read');
+      await js(`(() => {
+        let finish; window.finishAnswerQa = () => finish({ok:true,text:'Nytt svar'});
+        inp.value = 'neste spørsmål'; submitCommand(() => new Promise(r => finish = r));
+        if (out.scrollTop !== 0 || !out.querySelector('[role=status][aria-label="Notch tenker"]')) throw new Error('New answer did not reset the reading position or expose status');
+        finishAnswerQa();
+      })()`);
       console.log('ANSWER READ QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'opendraft') {

@@ -332,7 +332,7 @@ function fileResult(filePath, reveal = window.notch.reveal, openFile = window.no
 }
 function show(r) {
   if (r.ok) { pulse('happy', 900); blip(660, .16, .05, 990); } else blip(300, .2, .05, 200);
-  out.innerHTML = '';
+  out.innerHTML = ''; out.scrollTop = 0;
   isl.classList.remove('thinking');
   const c = r.card && card(r.card, r.text);
   if (c) out.appendChild(c); else if (r.text) words(out, r.text, r.ok ? '' : 'err');
@@ -398,7 +398,7 @@ async function speakSubtitled(text, r, tts = window.notch) {
   let late = false; const t0 = performance.now();
   const first = await Promise.race([jobs[0], new Promise((res) => setTimeout(() => res('late'), 1100))]);
   if (!alive()) return;
-  out.innerHTML = ''; isl.classList.remove('thinking'); out.appendChild(box); isl.classList.add('hasout');
+  out.innerHTML = ''; out.scrollTop = 0; isl.classList.remove('thinking'); out.appendChild(box); isl.classList.add('hasout');
   if (first === 'late') { late = true; box.textContent = text; console.log('tts late, text shown without sync'); }
   else console.log('tts first chunk ms', Math.round(performance.now() - t0));
   const get = (i) => (jobs[i] || (jobs[i] = fetchChunk(parts[i])));
@@ -679,7 +679,7 @@ async function submitCommand(run = window.notch.cmd) {
   const t = inp.value.trim(); if (!t) return;
   const view = ++commandView; suggestionView++;
   clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([], true); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = ''; inp.value = '';
-  out.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; isl.classList.add('hasout', 'thinking');
+  out.innerHTML = '<div class="dots" role="status" aria-label="Notch tenker"><i></i><i></i><i></i></div>'; out.scrollTop = 0; isl.classList.add('hasout', 'thinking');
   let r;
   try { r = await run(t); } catch { r = null; }
   if (!isOpen || view !== commandView) return;
