@@ -230,6 +230,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (days.length !== 7 || days[0].dateTime !== '2026-12-28' || days[6].dateTime !== '2027-01-03' || days[4].getAttribute('aria-current') !== 'date') throw new Error('Incorrect Monday-Sunday week');
         if ($('cal').querySelector('.ev').textContent !== '13:00 I dag') throw new Error('Calendar included timer from another day');
         fillNook(d); if (days[0] !== $('cal').querySelector('time')) throw new Error('Unchanged calendar redrawn');
+        if ($('cal').querySelector('.wx')?.getAttribute('aria-label') !== 'Sol, 6 grader') throw new Error('Weather lacks readable conditions');
+        window.__setWx({kind:'constructor',temp:3}); fillNook(d);
+        if ($('cal').querySelector('.wx')?.getAttribute('aria-label') !== 'Skyet, 3 grader') throw new Error('Unknown weather kind did not fall back');
+        window.__setWx({kind:'sun',temp:'invalid'}); fillNook(d);
+        if ($('cal').querySelector('.wx')) throw new Error('Invalid temperature reached the calendar');
+        window.__setWx({kind:'sun',temp:6}); fillNook(d);
       })()`);
       await sleep(900); await shot('nook-week');
       console.log('NOOK WEEK QA passed'); require('electron').app.exit(0); return;
