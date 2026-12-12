@@ -241,7 +241,7 @@ document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('clic
 let sneakT = null;
 function clearSneak() { clearTimeout(sneakT); sneakT = null; isl.classList.remove('sneak'); }
 function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
-function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); layout(); setTimeout(layout, 60); }
+function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
@@ -573,14 +573,15 @@ function updateAttr(node, name, value) {
 function renderProgress() {
   const d = seekDuration(), position = scrub?.position ?? curPos();
   const p = Number.isFinite(position) ? Math.max(0, Math.min(position, d || 1e9)) : 0;
-  const elapsed = mm(p), remaining = d ? (Math.round(d - p) ? '−' : '') + mm(d - p) : '';
+  const elapsed = mm(p), mini = isl.classList.contains('mini');
+  const endLabel = d ? (mini ? mm(d) : (Math.round(d - p) ? '−' : '') + mm(d - p)) : '';
   updateAttr(pbar, 'aria-disabled', String(!d));
   updateAttr(pbar, 'aria-valuemax', String(Math.round(d)));
   updateAttr(pbar, 'aria-valuenow', String(d ? Math.round(p) : 0));
   updateAttr(pbar, 'aria-valuetext', d ? elapsed + ' av ' + mm(d) : 'Ukjent lengde');
   $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%';
   if (mediaElapsed.textContent !== elapsed) mediaElapsed.textContent = elapsed;
-  if (mediaRemaining.textContent !== remaining) mediaRemaining.textContent = remaining;
+  if (mediaRemaining.textContent !== endLabel) mediaRemaining.textContent = endLabel;
 }
 function scrubAt(clientX) {
   const r = pbar.getBoundingClientRect();

@@ -141,11 +141,11 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(650);
       await win.webContents.executeJavaScript(`applyMedia({status:'Paused',title:'Lang episode',artist:'Testpodkast',pos:3661,dur:7382});
         miniSet(true);
-        if (mediaElapsed.textContent !== '1:01:01' || mediaRemaining.textContent !== '−1:02:01' || pbar.getAttribute('aria-valuetext') !== '1:01:01 av 2:03:02') throw new Error('Long media displayed incorrectly');`);
-      await sleep(850); await shot('long-media');
+        if (mediaElapsed.textContent !== '1:01:01' || mediaRemaining.textContent !== '2:03:02' || pbar.getAttribute('aria-valuetext') !== '1:01:01 av 2:03:02') throw new Error('Long media displayed incorrectly');`);
+      await sleep(850); await win.webContents.executeJavaScript("document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)'"); await sleep(100); await shot('long-media');
       await win.webContents.executeJavaScript(`const t = mediaElapsed.firstChild; renderProgress();
         if (mediaElapsed.firstChild !== t) throw new Error('Unchanged timestamp replaced');
-        mediaNow.pos = mediaNow.dur; renderProgress();
+        miniSet(false); mediaNow.pos = mediaNow.dur; renderProgress();
         if (mediaRemaining.textContent !== '0:00') throw new Error('End showed negative zero');
         mediaNow.pos = Infinity; renderProgress();
         if (mediaElapsed.textContent !== '0:00') throw new Error('Invalid position reached UI');`);

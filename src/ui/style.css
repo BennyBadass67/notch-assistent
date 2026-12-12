@@ -571,3 +571,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #closecmd:hover kbd{color:#fff;background:rgba(255,255,255,.14)}
 #closecmd:focus-visible{outline:2px solid var(--c1);outline-offset:3px}
 #island.speaking #closecmd kbd{display:block}
+
+#island.mini .prog{margin-inline:5px;gap:10px}
+#island.mini .prog .t1{min-width:27px;text-align:left}
+#island.mini .prog .t2{min-width:28px;text-align:right}
