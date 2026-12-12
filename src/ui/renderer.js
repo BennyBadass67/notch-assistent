@@ -177,6 +177,15 @@ async function camStart() {
     if (camRequest !== request || !camVisible()) { stream.getTracks().forEach((track) => track.stop()); return; }
     camS = stream;
     $('camv').srcObject = stream;
+    for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => {
+      if (camS !== stream) return;
+      const focusStop = document.activeElement === $('camstop');
+      camStop();
+      if (camVisible()) {
+        $('camh').textContent = 'Kameraet ble koblet fra. Prøv igjen.';
+        if (focusStop) $('camstart').focus({ preventScroll: true });
+      }
+    }, { once: true });
     document.querySelector('#nook .cam').classList.add('on'); $('camstop').hidden = false;
     if (focusStart && (document.activeElement === document.body || document.activeElement === $('camstart'))) $('camstop').focus({ preventScroll: true });
   } catch {

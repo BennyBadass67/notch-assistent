@@ -795,6 +795,10 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         document.querySelector('[data-t=cam]').click(); $('camstart').click(); camTest.shots[3]();`); await sleep(100);
       setOpen(true); await sleep(500);
       await camQA(`if ($('camv').srcObject || camTest.tracks[3].readyState !== 'ended') throw new Error('Command mode left camera active');`);
+      setOpen(false,true,'cam'); await sleep(250); await camQA(`$('camstart').click(); camTest.shots[4]();`); await sleep(100);
+      await camQA(`$('camstop').focus(); camTest.tracks[4].dispatchEvent(new Event('ended'));
+        if ($('camv').srcObject || !$('camstop').hidden || !/koblet fra/.test($('camh').textContent) || document.activeElement !== $('camstart')) throw new Error('Ended camera did not inform the user or restore start focus');`);
+      await sleep(700); await shot('camera-disconnected');
       console.log('CAMERA QA: stopped on close, pending tab change, and command mode');
       require('electron').app.exit(0); return;
     }
