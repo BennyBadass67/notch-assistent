@@ -709,6 +709,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         await sleep(700);
         const actual = await win.webContents.executeJavaScript("({ text: document.querySelector('.umsg')?.textContent, visible: !!document.querySelector('.ubtn') && getComputedStyle(document.querySelector('.ubtn')).display !== 'none' })");
         if (!actual.text || actual.visible !== buttons) throw new Error('Unexpected update card: ' + phase + ' ' + JSON.stringify(actual));
+        await win.webContents.executeJavaScript(`(() => {
+          const bar = out.querySelector('[role=progressbar]'), status = out.querySelector('.umsg');
+          const phase = ${JSON.stringify(phase)};
+          if (bar.hidden === ['download','install'].includes(phase)) throw new Error('Incorrect progress bar visibility');
+          if (bar.getAttribute('aria-valuenow') !== (phase === 'download' ? '62' : null)) throw new Error('Incorrect progress value');
+          if (status.getAttribute('aria-live') !== (phase === 'download' ? 'off' : 'polite')) throw new Error('Progress ticks can interrupt speech');
+        })()`);
         console.log('UPDATE CARD', phase, actual.text); await shot('upd-' + phase);
       }
       require('electron').app.exit(0); return;

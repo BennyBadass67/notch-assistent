@@ -728,7 +728,7 @@ window.__lookAt = lookAt;
 // --- one-button update card ---
 let updInfo = null, updActive = null;
 function updCard(o, runUpdate = window.notch.updRun) {
-  const set = (cls, msg) => { const c = out.querySelector('.upd'); if (c) { c.className = 'upd ' + cls; c.querySelector('.umsg').textContent = msg; } };
+  const set = (cls, msg) => { const c = out.querySelector('.upd'); if (c) { c.className = 'upd ' + cls; const status = c.querySelector('.umsg'); if (status.textContent !== msg) status.textContent = msg; } };
   if (o.phase === 'available') { updInfo = o; isl.classList.add('updavail'); return; }
   if (o.phase === 'none' || o.phase === 'current') { updInfo = null; isl.classList.remove('updavail'); }
   if (['checking', 'download', 'install', 'error'].includes(o.phase)) updActive = o;
@@ -741,7 +741,7 @@ function updCard(o, runUpdate = window.notch.updRun) {
   if (!isOpen) return;
   isl.classList.remove('thinking');
   let c = out.querySelector('.upd');
-  if (!c) { clearTimeout(closeT); stopSpeech(); out.innerHTML = '<div class="upd"><div class="uv"><span class="old"></span><svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg><span class="new"></span></div><div class="ubar"><i></i></div><div class="umsg" role="status" aria-atomic="true"></div><button type="button" class="ubtn">Oppdater nå</button></div>'; c = out.querySelector('.upd'); isl.classList.add('hasout'); c.querySelector('.ubtn').onclick = async () => {
+  if (!c) { clearTimeout(closeT); stopSpeech(); out.innerHTML = '<div class="upd"><div class="uv"><span class="old"></span><svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg><span class="new"></span></div><div class="ubar" role="progressbar" aria-label="Nedlasting av oppdatering" hidden><i></i></div><div class="umsg" role="status" aria-atomic="true"></div><button type="button" class="ubtn">Oppdater nå</button></div>'; c = out.querySelector('.upd'); isl.classList.add('hasout'); c.querySelector('.ubtn').onclick = async () => {
     const btn = c.querySelector('.ubtn'); if (btn.disabled) return;
     btn.disabled = true; set('run', 'Sjekker versjon…');
     const context = c.updateContext;
@@ -753,13 +753,23 @@ function updCard(o, runUpdate = window.notch.updRun) {
   c.querySelector('.old').textContent = 'v' + (o.from || ''); c.querySelector('.new').textContent = 'v' + (o.to || '');
   const btn = c.querySelector('.ubtn');
   btn.hidden = !['ready', 'error'].includes(o.phase); btn.disabled = btn.hidden;
+  const bar = c.querySelector('.ubar'), fill = bar.firstElementChild;
+  const pct = Number.isFinite(o.pct) ? Math.max(0, Math.min(100, Math.round(o.pct))) : 0;
+  bar.hidden = !['download', 'install'].includes(o.phase);
+  if (o.phase === 'download') updateAttr(bar, 'aria-valuenow', String(pct));
+  else bar.removeAttribute('aria-valuenow');
+  bar.setAttribute('aria-label', o.phase === 'install' ? 'Installerer oppdatering' : 'Nedlasting av oppdatering');
+  fill.style.transform = 'scaleX(' + (o.phase === 'install' ? 1 : o.phase === 'download' ? pct / 100 : 0) + ')';
+  // The progressbar exposes each percentage, without announcing every tick over speech.
+  const status = c.querySelector('.umsg');
+  updateAttr(status, 'aria-live', o.phase === 'download' ? 'off' : 'polite');
   clearTimeout(closeT);
   if (o.phase === 'ready') { btn.textContent = 'Oppdater nå'; set('ready', 'Ny versjon tilgjengelig. Trykk for å oppdatere.'); }
   else if (o.phase === 'checking') set('run', 'Sjekker versjon…');
   else if (o.phase === 'current') set('', 'Notch er oppdatert' + (o.from ? ' (v' + o.from + ').' : '.'));
-  else if (o.phase === 'download') { set('run', 'Laster ned… ' + (o.pct || 0) + '%'); c.querySelector('.ubar i').style.transform = 'scaleX(' + (Math.max(2, o.pct || 0) / 100) + ')'; }
-  else if (o.phase === 'install') { set('run install', 'Installerer i bakgrunnen. Notch starter på nytt.'); c.querySelector('.ubar i').style.transform = 'scaleX(1)'; }
-  else if (o.phase === 'error') { set('err', o.detail || ('Oppdateringen feilet på «' + (o.msg || '?') + '». Trykk for å prøve igjen.')); btn.textContent = 'Prøv igjen'; c.querySelector('.ubar i').style.transform = 'scaleX(0)'; }
+  else if (o.phase === 'download') set('run', 'Laster ned… ' + pct + '%');
+  else if (o.phase === 'install') set('run install', 'Installerer i bakgrunnen. Notch starter på nytt.');
+  else if (o.phase === 'error') { set('err', o.detail || ('Oppdateringen feilet på «' + (o.msg || '?') + '». Trykk for å prøve igjen.')); btn.textContent = 'Prøv igjen'; }
   layout();
 }
 window.notch.on('upd', updCard);
