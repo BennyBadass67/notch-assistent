@@ -9,6 +9,20 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
   win.webContents.once('did-finish-load', async () => {
     const d = screen.getPrimaryDisplay(); const res = {};
     try { win.webContents.setZoomFactor(parseFloat(process.env.NOTCH_ZOOM || '1') || 1); } catch {} // Chromium persists per-origin zoom in the profile; force it every run
+    if (process.env.NOTCH_ONLY === 'longmedia') {
+      await sleep(650);
+      await win.webContents.executeJavaScript(`applyMedia({status:'Paused',title:'Lang episode',artist:'Testpodkast',pos:3661,dur:7382});
+        miniSet(true);
+        if (mediaElapsed.textContent !== '1:01:01' || mediaRemaining.textContent !== '−1:02:01' || pbar.getAttribute('aria-valuetext') !== '1:01:01 av 2:03:02') throw new Error('Long media displayed incorrectly');`);
+      await sleep(850); await shot('long-media');
+      await win.webContents.executeJavaScript(`const t = mediaElapsed.firstChild; renderProgress();
+        if (mediaElapsed.firstChild !== t) throw new Error('Unchanged timestamp replaced');
+        mediaNow.pos = mediaNow.dur; renderProgress();
+        if (mediaRemaining.textContent !== '0:00') throw new Error('End showed negative zero');
+        mediaNow.pos = Infinity; renderProgress();
+        if (mediaElapsed.textContent !== '0:00') throw new Error('Invalid position reached UI');`);
+      console.log('LONG MEDIA QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'timerfocus') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(250); setOpen(false, true); await sleep(220);

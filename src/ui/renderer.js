@@ -483,7 +483,7 @@ function applyMedia(m) {
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() - lastPlayAt < 8000);   // stay in music size for 8 s after pause
 window.notch.on('media', onMedia); window.addEventListener('media-in', (e) => onMedia(e.detail)); window.__setMedia = onMedia;
 const curPos = () => (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Date.now() - (mediaNow.posAt || Date.now())) / 1000 : 0);
-const mm = (x) => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+const mm = (seconds) => fmtT(Number(seconds) * 1000);
 function seekDuration() { const d = Number(mediaNow.dur); return hasMusic() && Number.isFinite(d) && d > 0 ? d : 0; }
 function seekTo(x, send = window.notch.media) {
   const duration = seekDuration(); if (!duration || !Number.isFinite(x)) return;
@@ -504,16 +504,21 @@ function syncSeekControls() {
   pbar.title = enabled ? '' : 'Kan ikke spole: ukjent lengde';
   renderProgress();
 }
+const mediaElapsed = document.querySelector('#music .t1'), mediaRemaining = document.querySelector('#music .t2');
+function updateAttr(node, name, value) {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
 function renderProgress() {
-  const d = seekDuration();
-  const p = Math.max(0, Math.min(scrub?.position ?? curPos(), d || 1e9));
-  pbar.setAttribute('aria-disabled', String(!d));
-  pbar.setAttribute('aria-valuemax', String(Math.round(d)));
-  pbar.setAttribute('aria-valuenow', String(d ? Math.round(p) : 0));
-  pbar.setAttribute('aria-valuetext', d ? mm(p) + ' av ' + mm(d) : 'Ukjent lengde');
+  const d = seekDuration(), position = scrub?.position ?? curPos();
+  const p = Number.isFinite(position) ? Math.max(0, Math.min(position, d || 1e9)) : 0;
+  const elapsed = mm(p), remaining = d ? (Math.round(d - p) ? '−' : '') + mm(d - p) : '';
+  updateAttr(pbar, 'aria-disabled', String(!d));
+  updateAttr(pbar, 'aria-valuemax', String(Math.round(d)));
+  updateAttr(pbar, 'aria-valuenow', String(d ? Math.round(p) : 0));
+  updateAttr(pbar, 'aria-valuetext', d ? elapsed + ' av ' + mm(d) : 'Ukjent lengde');
   $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%';
-  document.querySelector('#music .t1').textContent = mm(p);
-  document.querySelector('#music .t2').textContent = d > 0 ? '-' + mm(d - p) : '';
+  if (mediaElapsed.textContent !== elapsed) mediaElapsed.textContent = elapsed;
+  if (mediaRemaining.textContent !== remaining) mediaRemaining.textContent = remaining;
 }
 function scrubAt(clientX) {
   const r = pbar.getBoundingClientRect();
