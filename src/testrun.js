@@ -94,6 +94,25 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await win.webContents.executeJavaScript(`applyLook({ishow:'none'}); if (isl.style.getPropertyValue('--w') !== '100px') throw new Error('Normal idle width not restored');`);
       console.log('IDLE CLOCK DATE QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'sneakpriority') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`window.peekTrack = {title:'Første spor',artist:'Notch',status:'Playing',pos:20,dur:120};
+        applyMedia(peekTrack);
+        popNow(BOLTI,'Lader','54%',9000);
+        applyMedia({...peekTrack,title:'Andre spor'});
+        if (!isl.classList.contains('pop') || isl.classList.contains('sneak')) throw new Error('Track preview queued behind charging notice');
+        clearPop();
+        applyMedia({...peekTrack,title:'Tredje spor'});
+        if (!isl.classList.contains('sneak')) throw new Error('Ordinary track preview was blocked');
+        timers = [{label:'Te',due:Date.now()+180000}]; refreshLive();
+        if (isl.classList.contains('sneak')) throw new Error('Track preview hid incoming timer');
+        applyMedia({...peekTrack,title:'Fjerde spor'});
+        if (isl.classList.contains('sneak') || $('liveM').textContent !== 'Te') throw new Error('New track hid live timer');
+        document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';`);
+      await sleep(800); await shot('timer-during-track-change');
+      console.log('SNEAK PRIORITY QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'sneakinterrupt') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

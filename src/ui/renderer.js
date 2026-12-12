@@ -240,7 +240,7 @@ document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('clic
 }));
 let sneakT = null;
 function clearSneak() { clearTimeout(sneakT); sneakT = null; isl.classList.remove('sneak'); }
-function sneakPeek() { clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
+function sneakPeek() { if (isl.classList.contains('pop') || isl.classList.contains('timerlive')) return; clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
 function miniSet(v) { if (v === isl.classList.contains('mini')) return; cancelMiniIntent(); if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); applyHidden(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
@@ -640,7 +640,7 @@ function refreshLive() {
   isl.classList.toggle('livemode', live && !isOpen); isl.classList.toggle('musiclive', mus); isl.classList.toggle('timerlive', Boolean(t || sw));
   if (live) { isl.classList.remove('idleinfo'); delete $('liveR').dataset.mode; }
   else if (leaveLive || !isOpen) idleInfo();
-  if (t || sw) { $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
+  if (t || sw) { if (isl.classList.contains('sneak')) clearSneak(); $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (t) { $('liveR').textContent = fmtT(t.due - Date.now()); }
   else if (sw) { $('liveR').textContent = fmtT(Date.now() - swStart); }
   else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = curLine && mediaNow.status === 'Playing' ? short(curLine, 34) : short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
