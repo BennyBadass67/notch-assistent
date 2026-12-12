@@ -270,7 +270,6 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.mini #music .mx{opacity:.6}
 #island.mini #music .mx.on{opacity:1;filter:drop-shadow(0 0 6px var(--mc,var(--c2)))}
 #island.mini #music .wave{display:none}
-#island.mini #music .mrow::after{content:"•••";font-size:10px;letter-spacing:1px;color:rgba(255,255,255,.55);align-self:flex-start;margin-top:3px}
 #island.mini #content{width:300px;margin-left:-150px}
 #island.mini #music{margin:4px 14px 2px;padding:6px 4px 2px;gap:5px}
 #island.mini #music .art{width:30px;height:30px;border-radius:7px}
@@ -417,7 +416,6 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:26px!important;height:26px!important}
 #island.mini #music .mc .pp svg{width:30px!important;height:30px!important}
 #island.mini #music .mc::after{content:"";position:absolute;right:0;top:50%;width:20px;height:20px;margin-top:-10px;opacity:.45;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round'><path d='M4.5 15.5v-3a7.5 7.5 0 0115 0v3'/><rect x='3.2' y='13.8' width='4.6' height='7.2' rx='2.3' fill='white' stroke='none'/><rect x='16.2' y='13.8' width='4.6' height='7.2' rx='2.3' fill='white' stroke='none'/></svg>") center/contain no-repeat}
-#island.mini #music .mrow::after{content:"";width:18px;height:16px;margin-top:6px;opacity:.5;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16' stroke='white' stroke-width='1.8' stroke-linecap='round'><path d='M2 6v4M5.5 3v10M9 1v14M12.5 4v8M16 6.5v3'/></svg>") center/contain no-repeat}
 #island.mini #music .art,#island.mini #music .art.hasart{box-shadow:none!important;animation:none!important;transform:none!important}
 #island.mini #clip{box-shadow:none;background:#000}
 #island.mini #clip:after{display:none}
@@ -450,7 +448,6 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:28px!important;height:28px!important}
 #island.mini #music .mc .pp svg{width:33px!important;height:33px!important}
 #island.mini #music .mc::after{right:36px;width:22px;height:22px;margin-top:-11px}
-#island.mini #music .mrow::after{width:20px;height:18px;margin-top:-2px;margin-right:2px;align-self:flex-start;position:relative;top:14px}
 #island.mini #music .mc button[data-c=back] svg,#island.mini #music .mc button[data-c=fwd] svg{width:32px!important;height:32px!important}
 #island.mini #music .mc .pp svg{width:40px!important;height:40px!important}
 #island.mini #music .mc::after{width:25px;height:25px;margin-top:-12px;opacity:.55}
@@ -582,8 +579,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #island.mini #music .mt{transform:translateY(7px)}
 #island.mini #music .mtt{font-size:15px}
 #island.mini #music .mta{font-size:13px;margin-top:3px}
-#island.mini #music .mrow::after{flex:none;top:20px;margin-right:4px}
 #island.mini .prog{margin:0 4px;font-size:11px;gap:9px}
 #island.mini #music .mc{margin-top:6px;gap:27px}
 #island.mini #music .mc button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:44px;height:42px;padding:0;border-radius:10px}
 #island.mini #music .mc::after{right:14px;pointer-events:none}
+
+/* Playback state uses the existing wave bars, not a frozen icon. */
+#island.mini #music .wave{display:flex;flex:none;width:20px;height:14px;gap:2px;align-self:flex-start;margin:22px 4px 0 0}
+#island.mini #music .wave b{width:2px;border-radius:1px;background:rgba(255,255,255,.58);opacity:1}
+#island.mini.music:not(.playing) #music .wave b{transform:scaleY(.20);opacity:.6}

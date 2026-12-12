@@ -137,6 +137,24 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(900); await shot('nook-week');
       console.log('NOOK WEEK QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'miniwave') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`window.waveTrack = {status:'Playing',title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149};
+        applyMedia(waveTrack); miniSet(true);
+        document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';`);
+      await sleep(800);
+      await js(`window.qaWave = document.querySelector('#music .wave');
+        window.qaBars = [...qaWave.children];
+        if (getComputedStyle(qaWave).display !== 'flex' || qaWave.getAttribute('aria-hidden') !== 'true' || qaBars.length !== 5) throw new Error('Mini wave missing');
+        window.waveFrame = qaBars.map(b => getComputedStyle(b).transform).join();`);
+      await shot('mini-wave-playing'); await sleep(187);
+      await js(`if (qaBars.map(b => getComputedStyle(b).transform).join() === waveFrame) throw new Error('Mini wave did not animate');
+        applyMedia({...waveTrack,status:'Paused'});
+        if (qaBars.some(b => getComputedStyle(b).animationName !== 'none' || b.getBoundingClientRect().height > 3)) throw new Error('Mini wave did not settle after pause');`);
+      await sleep(150); await shot('mini-wave-paused');
+      console.log('MINI WAVE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'pausehold') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
