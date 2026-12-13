@@ -318,6 +318,21 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`if (isl.classList.contains('mini') || isl.classList.contains('musiclive')) throw new Error('Paused miniplayer stayed open after pointer left');`);
       console.log('PAUSE HOLD QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'sizewrites') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`window.sizeWrites = []; window.origSetProp = isl.style.setProperty;
+        isl.style.setProperty = function(key, value) { sizeWrites.push(key); return origSetProp.call(this, key, value); };
+        setSize(200,40,16); sizeWrites.length = 0;
+        for (let n=0;n<100;n++) setSize(200,40,16);
+        setSize(200,48,16);`);
+      if (await js(`sizeWrites.join(',')`) !== '--h') { console.error('Unchanged dimensions rewrote the style'); require('electron').app.exit(1); return; }
+      await js(`isl.style.setProperty = origSetProp; applyMedia({status:'Playing',title:'Testspor',artist:'Notch',pos:20,dur:100}); miniSet(true);`);
+      await sleep(800);
+      if (!await js(`Math.round(isl.getBoundingClientRect().height) === 190 && Math.round(isl.getBoundingClientRect().width) === 378`)) { console.error('Mini layout dimensions changed'); require('electron').app.exit(1); return; }
+      await shot('size-writes-mini');
+      console.log('SIZE WRITES QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'minialign') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

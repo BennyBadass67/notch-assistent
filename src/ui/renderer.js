@@ -37,7 +37,12 @@ setInterval(() => { if (!document.hidden) idleInfo(); }, 5000);
 let actx = null;
 function blip(f, d = .12, v = .05, f2) { if (!look.snd) return; try { actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, actx.currentTime); if (f2) o.frequency.exponentialRampToValueAtTime(f2, actx.currentTime + d); g.gain.setValueAtTime(0, actx.currentTime); g.gain.linearRampToValueAtTime(v, actx.currentTime + .01); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d + .02); } catch {} }
 function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); pulse[cls] = setTimeout(() => isl.classList.remove(cls), ms); }
-function setSize(w, h, r) { isl.style.setProperty('--w', w + 'px'); isl.style.setProperty('--h', h + 'px'); isl.style.setProperty('--r', r + 'px'); }
+let sizeWidth, sizeHeight, sizeRadius;
+function setSize(w, h, r) {
+  if (w !== sizeWidth) { sizeWidth = w; isl.style.setProperty('--w', w + 'px'); }
+  if (h !== sizeHeight) { sizeHeight = h; isl.style.setProperty('--h', h + 'px'); }
+  if (r !== sizeRadius) { sizeRadius = r; isl.style.setProperty('--r', r + 'px'); }
+}
 function layout() {
   if (isl.classList.contains('pop') && !isOpen) setSize(250, Math.max(40, look.ih + 8), 22);
   else if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
