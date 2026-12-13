@@ -74,6 +74,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       win.webContents.focus = originalFocus; win.isFocused = originalIsFocused;
       console.log('FOCUS RETRY QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'speechunavailable') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(350);
+      await js(`(async () => {
+        const text = 'Hele svaret vises selv om stemmen er utilgjengelig.';
+        for (const tts of [{ttsPieces() {throw new Error('offline')}}, {ttsPieces:async () => [text], ttsChunk() {throw new Error('offline')}}, {ttsPieces:async () => [text], ttsChunk:async () => ({ok:false})}]) {
+          isl.classList.add('thinking'); await speakSubtitled(text,{ok:true,text},tts);
+          if (speaking || isl.classList.contains('thinking') || out.textContent !== text) throw new Error('Unavailable speech hid written answer');
+        }
+      })()`);
+      await sleep(800); await shot('speech-unavailable');
+      console.log('SPEECH UNAVAILABLE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'speechsyncedselection') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(800);

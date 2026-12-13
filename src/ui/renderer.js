@@ -442,8 +442,8 @@ async function speakSubtitled(text, r, tts = window.notch) {
   // keep the thinking dots until the first audio chunk is ready; if it takes longer than ~1.1 s, show the text right away (no sync) so the first words never wait on TTS
   const box = document.createElement('div'); box.className = 'sub';
   let parts;
-  const fetchChunk = (p) => tts.ttsChunk(p).catch(() => null);
-  const prepare = tts.ttsPieces(text).catch(() => null).then((p) => {
+  const fetchChunk = async (p) => { try { return await tts.ttsChunk(p); } catch { return null; } };
+  const prepare = Promise.resolve().then(() => tts.ttsPieces(text)).catch(() => null).then((p) => {
     parts = p;
     return alive() && parts?.length ? fetchChunk(parts[0]) : null;
   });
@@ -451,7 +451,7 @@ async function speakSubtitled(text, r, tts = window.notch) {
   let late = false; const t0 = performance.now();
   const first = await Promise.race([prepare, new Promise((res) => setTimeout(() => res('late'), 1100))]);
   if (!alive()) return;
-  if (first == null) { show(r); return; }
+  if (first == null || (first !== 'late' && !first.ok)) { show(r); return; }
   out.innerHTML = ''; out.scrollTop = 0; isl.classList.remove('thinking'); out.appendChild(box); isl.classList.add('hasout');
   if (first === 'late') { late = true; box.textContent = text; console.log('tts late, text shown without sync'); }
   else console.log('tts first chunk ms', Math.round(performance.now() - t0));
