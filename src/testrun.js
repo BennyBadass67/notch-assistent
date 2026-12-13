@@ -379,6 +379,10 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(850); await win.webContents.executeJavaScript("document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)'"); await sleep(100); await shot('long-media');
       await win.webContents.executeJavaScript(`const t = mediaElapsed.firstChild; renderProgress();
         if (mediaElapsed.firstChild !== t) throw new Error('Unchanged timestamp replaced');
+        const observer = new MutationObserver(() => {}); observer.observe(pfill,{attributes:true});
+        for (let i=0;i<20;i++) renderProgress();
+        if (observer.takeRecords().length) throw new Error('Paused progress wrote the same style');
+        observer.disconnect();
         miniSet(false); mediaNow.pos = mediaNow.dur; renderProgress();
         if (mediaRemaining.textContent !== '0:00') throw new Error('End showed negative zero');
         mediaNow.pos = Infinity; renderProgress();

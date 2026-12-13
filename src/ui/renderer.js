@@ -623,7 +623,7 @@ document.querySelectorAll('#music .mc button').forEach(b => b.addEventListener('
 function mixState() { document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf); document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0); }
 setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
-const pbar = $('pbar');
+const pbar = $('pbar'), pfill = $('pfill');
 let scrub = null;
 const seekButtons = [...document.querySelectorAll('#music [data-c=back],#music [data-c=fwd]')];
 function syncSeekControls() {
@@ -647,7 +647,8 @@ function renderProgress() {
   updateAttr(pbar, 'aria-valuemax', String(Math.round(d)));
   updateAttr(pbar, 'aria-valuenow', String(d ? Math.round(p) : 0));
   updateAttr(pbar, 'aria-valuetext', d ? elapsed + ' av ' + mm(d) : 'Ukjent lengde');
-  $('pfill').style.width = d > 0 ? (p / d * 100) + '%' : '0%';
+  const width = (d > 0 ? Math.round(p / d * 10000) / 100 : 0) + '%';
+  if (pfill.style.width !== width) pfill.style.width = width;
   if (mediaElapsed.textContent !== elapsed) mediaElapsed.textContent = elapsed;
   if (mediaRemaining.textContent !== endLabel) mediaRemaining.textContent = endLabel;
 }
