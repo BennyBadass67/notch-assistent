@@ -61,7 +61,7 @@ function hoverIntent(kind, ms, action) {
   cancelMiniIntent(); miniIntent = kind;
   miniT = setTimeout(() => { cancelMiniIntent(); action(); }, ms);
 }
-function wideSet(v) { if (v === isl.classList.contains('wide')) { if (v && keyboardNook) cancelMiniIntent(); return; } cancelMiniIntent(); isl.classList.toggle('wide', v); if (v) { clearPop(); clearSneak(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
+function wideSet(v) { if (v === isl.classList.contains('wide')) { if (v && keyboardNook) cancelMiniIntent(); return; } cancelMiniIntent(); isl.classList.toggle('wide', v); if (v) { clearPop(); clearSneak(); if (isl.classList.contains('mini')) cancelSeekPreview(); isl.classList.remove('mini'); fillNook(); } else { camStop(); flushNote(); } layout(); applyHidden(); setTimeout(layout, 60); }
 const nookMonth = new Intl.DateTimeFormat('nb-NO', {month:'long'});
 const nookFullDate = new Intl.DateTimeFormat('nb-NO', {dateStyle:'full'});
 const nookTime = new Intl.DateTimeFormat('nb-NO', {hour:'2-digit', minute:'2-digit'});
@@ -276,7 +276,7 @@ document.querySelectorAll('#nook .pill').forEach((b) => b.addEventListener('clic
 let sneakT = null;
 function clearSneak() { clearTimeout(sneakT); sneakT = null; isl.classList.remove('sneak'); }
 function sneakPeek() { if (isl.classList.contains('pop') || isl.classList.contains('timerlive')) return; clearTimeout(sneakT); isl.classList.add('sneak'); layout(); setTimeout(layout, 80); sneakT = setTimeout(() => { isl.classList.remove('sneak'); layout(); }, 3400); }
-function miniSet(v) { if (v === isl.classList.contains('mini')) return; cancelMiniIntent(); if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); applyHidden(); setTimeout(layout, 60); }
+function miniSet(v) { if (v === isl.classList.contains('mini')) return; if (!v) cancelSeekPreview(); cancelMiniIntent(); if (v) { clearPop(); clearSneak(); } isl.classList.toggle('mini', v); renderProgress(); layout(); applyHidden(); setTimeout(layout, 60); }
 
 document.addEventListener('mousedown', () => window.notch.raise());
 // --- mouse passthrough: only interactive while open and hovering the island ---
@@ -486,7 +486,7 @@ window.notch.on('state', ({ open, speak: sp, nook, nookTab }) => {
   const wasKeyboardNook = keyboardNook; keyboardNook = Boolean(nook);
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open;
-  endScrub(false); cancelMiniIntent();
+  cancelSeekPreview(); cancelMiniIntent();
   if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); setTimeout(() => { if (isOpen) inp.focus({ preventScroll: true }); }, 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); const target = nookTabs.find(t => t.dataset.t === nookTab); if (target) selectNookTab(target); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
@@ -602,7 +602,7 @@ function applyMedia(m) {
   updatePauseHold(wasPlaying, playing, on);
   isl.classList.toggle('music', on); isl.classList.toggle('playing', playing);
   document.querySelector('#music [data-c=toggle]').setAttribute('aria-label', playing ? 'Sett på pause' : 'Spill av');
-  if (!on || prevKey !== newKey) endScrub(false);
+  if (!on || prevKey !== newKey) cancelSeekPreview();
   if (!on) { miniSet(false); clearSneak(); }
   for (const [selector, text] of [['#music .mtt', m.title], ['#music .mta', m.artist]]) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
@@ -709,6 +709,12 @@ function endScrub(commit) {
   if (commit && seekDuration()) seekTo(s.position);
   else renderProgress();
 }
+function cancelSeekPreview() {
+  seekHoverX = null;
+  endScrub(false);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelSeekPreview(); });
+window.addEventListener('blur', cancelSeekPreview);
 pbar.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || scrub || !seekDuration()) return;
   e.preventDefault(); cancelMiniIntent();

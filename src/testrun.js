@@ -866,6 +866,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(300);
       if (!await js(`getComputedStyle(ptip).opacity === '1'`)) { console.error('Keyboard tip not visible'); require('electron').app.exit(1); return; }
       await shot('keyboard-seek-tip');
+      await js(`pbar.blur();`);
+      const hit = await js(`pbar.getBoundingClientRect().toJSON()`);
+      const clickAt = (type) => win.webContents.sendInputEvent({ type, x: Math.round(hit.left + hit.width * .6), y: Math.round(hit.top + hit.height / 2), button: 'left', clickCount: 1 });
+      clickAt('mouseDown'); await sleep(80);
+      await js(`if (!scrub) throw new Error('Expected drag before window blur'); window.dispatchEvent(new Event('blur')); if (scrub || mediaNow.pos !== 0) throw new Error('Window blur did not cancel drag');`);
+      clickAt('mouseUp'); await sleep(80);
+      clickAt('mouseDown'); await sleep(80);
+      await js(`if (!scrub) throw new Error('Expected drag before track change'); onMedia({title:'Neste spor',artist:'Notch',status:'Paused',pos:5,dur:240}); if (scrub || mediaNow.pos !== 5) throw new Error('Track change left a stale seek preview');`);
+      clickAt('mouseUp'); await sleep(80);
+      if (!await js(`mediaNow.pos === 5`)) { console.error('Drag release changed the new track position'); require('electron').app.exit(1); return; }
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(hit.left), y: Math.round(hit.top + 90), button: 'none' }); await sleep(350);
+      if (!await js(`pfill.style.width === '2.08%' && mediaElapsed.textContent === '0:05' && getComputedStyle(ptip).opacity === '0'`)) { console.error('New track progress did not settle'); require('electron').app.exit(1); return; }
+      await shot('seek-track-change');
       console.log('SCRUB QA: preview, release, cancel, keyboard and hover tip passed');
       require('electron').app.exit(0); return;
     }
