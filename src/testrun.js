@@ -104,6 +104,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(250);
       if (!getOpen()) throw new Error('Auto-close interrupted text selection');
       await shot('short-answer-selection');
+      await js(`(() => { const selection = getSelection();
+        selection.setBaseAndExtent(content, Array.from(content.childNodes).indexOf(out) + 1, out.firstElementChild, 0);
+        if (selection.isCollapsed || out.contains(selection.anchorNode) || !out.contains(selection.focusNode)) throw new Error('Could not stage backwards selection');
+        scheduleClose(100); })()`);
+      await sleep(250);
+      if (!getOpen()) throw new Error('Auto-close interrupted backwards selection');
       await js(`getSelection().removeAllRanges(); inp.focus(); scheduleClose(100);`);
       await sleep(250);
       if (getOpen()) throw new Error('Idle panel did not close once selection was cleared');

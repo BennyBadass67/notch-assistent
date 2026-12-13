@@ -387,7 +387,8 @@ function scheduleClose(ms) {
   clearTimeout(closeT);
   closeT = setTimeout(() => {
     const selection = window.getSelection();
-    const reading = out.contains(document.activeElement) || (!selection?.isCollapsed && out.contains(selection?.anchorNode));
+    const range = selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : null;
+    const reading = out.contains(document.activeElement) || Boolean(range?.intersectsNode(out));
     if (!isOpen || inp.value) return;
     if (!reading && !hover && !speaking) window.notch.close();
     else scheduleClose(1500);
