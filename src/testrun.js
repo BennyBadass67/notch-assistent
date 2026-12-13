@@ -176,6 +176,10 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       win.webContents.send('state', {open:true,speak:false}); await sleep(220);
       await js(`if (inp.value !== 'minn meg på å lese' || inp.selectionStart !== 9 || speakOn) throw new Error('Duplicate open reset draft or ignored voice setting');`);
       await shot('open-draft');
+      await js(`show({ok:true,text:'Jeg leser dette svaret.'}); out.focus();`);
+      win.webContents.send('state', {open:true,speak:true}); await sleep(220);
+      if (!await js(`document.activeElement === out && speakOn && inp.value === 'minn meg på å lese'`)) { console.error('Duplicate open stole reading focus'); require('electron').app.exit(1); return; }
+      await shot('open-keeps-reading-focus');
       setOpen(false); await sleep(120); setOpen(true); await sleep(220);
       await js(`if (inp.value !== '') throw new Error('Fresh open did not reset input');`);
       console.log('OPEN DRAFT QA passed'); require('electron').app.exit(0); return;
