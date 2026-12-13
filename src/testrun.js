@@ -657,6 +657,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (document.querySelector('.atform') || document.querySelector('.at.add').hidden) throw new Error('Cancel did not restore add button');`);
       console.log('APP FORM QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'aurawake') {
+      const js = t => win.webContents.executeJavaScript(t);
+      await sleep(650);
+      await js(`window.auraPlay = () => getComputedStyle($('aura').querySelector('.strip')).animationPlayState;
+        applyLook({ig:0,glow:100}); if (auraPlay() !== 'paused') throw new Error('Invisible idle aura was running');
+        applyLook({ig:40}); if (auraPlay() !== 'running') throw new Error('Configured idle aura was paused');
+        isl.classList.add('hidden'); if (auraPlay() !== 'paused') throw new Error('Hidden island still animated the aura');
+        isl.classList.remove('hidden'); applyLook({ig:0});`);
+      setOpen(true); await sleep(800);
+      await js(`if (auraPlay() !== 'paused') throw new Error('Open silent aura was running');
+        setSpeaking(true); if (auraPlay() !== 'running') throw new Error('Speaking did not start aura');`);
+      await sleep(700); await shot('aura-active');
+      await js(`applyLook({glow:0}); if (auraPlay() !== 'paused') throw new Error('Disabled speech glow was still running');
+        applyLook({glow:100}); setSpeaking(false); if (auraPlay() !== 'paused') throw new Error('Aura kept running after speech');`);
+      console.log('AURA QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'reducedmotion') {
       await sleep(700); setOpen(true); await sleep(300);
       win.webContents.debugger.attach('1.3');
