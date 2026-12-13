@@ -470,7 +470,7 @@ async function speakSubtitled(text, r, tts = window.notch) {
   if (!alive()) return;
   releaseAudio(); setSpeaking(false);
   // Speech sanitizes and caps its input; the final written answer must remain complete.
-  if (box.isConnected) box.textContent = text;
+  if (box.isConnected && !late) box.textContent = text;
   if (isOpen && !text.includes('\n') && text.length < 90) scheduleClose(2500);
 }
 
