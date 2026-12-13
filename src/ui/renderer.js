@@ -620,7 +620,15 @@ function seekTo(x, send = window.notch.media) {
   mediaNow.pos = Math.max(0, Math.min(duration, x)); mediaNow.posAt = Date.now(); send('seek ' + mediaNow.pos.toFixed(1));
 }
 document.querySelectorAll('#music .mc button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
-function mixState() { document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf); document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0); }
+let mixLast = '';
+function mixState() {
+  if (document.hidden || !hasMusic()) { mixLast = ''; return; }
+  const k = (mediaNow.shuf ? '1' : '0') + (mediaNow.rep || 0);
+  if (k === mixLast) return;
+  mixLast = k;
+  document.querySelector('#music .mx[data-c=shuffle]').classList.toggle('on', !!mediaNow.shuf);
+  document.querySelector('#music .mx[data-c=repeat]').classList.toggle('on', (mediaNow.rep || 0) > 0);
+}
 setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
 const pbar = $('pbar'), pfill = $('pfill');
