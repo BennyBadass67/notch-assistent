@@ -580,10 +580,11 @@ function setLy(i) {
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function lyTick() {
+  if (!isOpen || document.hidden || isl.classList.contains('hasout')) return;
   const L = ly.lines; if (!L || !hasMusic()) { if (curLine) { setLy(-1); refreshLive(); } return; }
   const t = (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Date.now() - (mediaNow.posAt || Date.now())) / 1000 : 0) + 0.15;
   let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t) i = k; else break; }
-  if (i !== lyIdx) { const was = curLine; setLy(i); if (curLine !== was) refreshLive(); }
+  if (i !== lyIdx) setLy(i);
   if (i >= 0 && L[i]) { const dur = Math.min(Math.max(((L[i + 1] ? L[i + 1].t : L[i].t + 5) - L[i].t) * 0.85, 0.8), 7), f = (t - L[i].t) / dur; const sp = $('lyr').querySelectorAll('.cl span'); sp.forEach((e, n) => e.classList.toggle('on', f >= lyWords[n])); }
 }
 setInterval(lyTick, 120);
@@ -691,7 +692,7 @@ function refreshLive() {
   if (t || sw) { if (isl.classList.contains('sneak')) clearSneak(); $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
   if (t) { $('liveR').textContent = fmtT(t.due - Date.now()); }
   else if (sw) { $('liveR').textContent = fmtT(Date.now() - swStart); }
-  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = curLine && mediaNow.status === 'Playing' ? short(curLine, 34) : short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
+  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
   if (!mus) {
     const label = t ? (t.label || 'Timer') : sw ? 'Stoppeklokke' : '';
     if ($('liveM').textContent !== label) $('liveM').textContent = label;

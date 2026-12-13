@@ -318,6 +318,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`if (isl.classList.contains('mini') || isl.classList.contains('musiclive')) throw new Error('Paused miniplayer stayed open after pointer left');`);
       console.log('PAUSE HOLD QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'lyricvisibility') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`applyMedia({status:'Paused',title:'Testspor',artist:'Notch',pos:24,dur:100});
+        window.__setLyrics([{t:0,s:'Første linje'},{t:20,s:'Riktig linje når panelet åpnes'}],24); lyTick();`);
+      if (!await js(`!$('lyr').firstChild`)) { console.error('Hidden lyrics were rendered'); require('electron').app.exit(1); return; }
+      setOpen(true); await sleep(850);
+      if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Riktig linje når panelet åpnes'`)) { console.error('Visible lyrics did not catch up'); require('electron').app.exit(1); return; }
+      await shot('lyrics-catch-up');
+      await js(`show({ok:true,text:'Et svar'}); mediaNow.pos = 1; lyTick();`);
+      if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Riktig linje når panelet åpnes'`)) { console.error('Hidden lyrics updated under an answer'); require('electron').app.exit(1); return; }
+      console.log('LYRIC VISIBILITY QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'sizewrites') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
