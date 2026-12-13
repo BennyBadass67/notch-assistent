@@ -130,11 +130,11 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(700);
       await js(`inp.value = 'test'; window.qaPending = submitCommand(() => new Promise(done => window.qaAnswer = done)); void 0;`);
-      await js(`showToast({title:'Timer',body:'Ferdig',ms:450});
-        if (isl.classList.contains('thinking') || out.textContent !== 'Timer: Ferdig') throw new Error('Toast left the island in thinking state');
+      await js(`showToast({title:'Timer',body:'Ferdig',ms:450,speak:true});
+        if (!speaking || isl.classList.contains('thinking') || out.textContent !== 'Timer: Ferdig') throw new Error('Toast left the island in thinking state');
         qaAnswer({ok:false,text:'Det nye svaret.'}); qaPending`);
       await sleep(650);
-      if (!getOpen() || !await js(`out.textContent === 'Det nye svaret.'`)) { console.error('Timer toast closed a newer answer'); require('electron').app.exit(1); return; }
+      if (!getOpen() || !await js(`!speaking && !audio && out.textContent === 'Det nye svaret.'`)) { console.error('Timer toast closed a newer answer'); require('electron').app.exit(1); return; }
       await shot('toast-keeps-answer');
       console.log('TOAST LIFECYCLE QA passed'); require('electron').app.exit(0); return;
     }

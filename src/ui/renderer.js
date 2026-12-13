@@ -877,7 +877,7 @@ async function submitCommand(run = window.notch.cmd) {
   let r;
   try { r = await run(t); } catch { r = null; }
   if (!isOpen || view !== commandView) return;
-  clearTimeout(closeT);
+  clearTimeout(closeT); stopSpeech();
   if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
   if (r.nook) { window.notch.openNook(r.nookTab); return; }
   if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
