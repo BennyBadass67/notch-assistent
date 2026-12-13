@@ -869,13 +869,36 @@ layout();
 
 // Eyes: pupils follow the real pointer (main sends screen-relative coords), blink at random.
 const eyeEls = [...document.querySelectorAll('#eyes .eye')];
+const eyeMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function eyesVisible() {
+  return look.eyes && !document.hidden && !eyeMotion.matches && !isl.matches('.idle:is(.livemode,.idleinfo,.hidden)');
+}
 function lookAt(x, y) {
-  if (!look.eyes) return; const box = document.getElementById('eyes').getBoundingClientRect();
-  for (const e of eyeEls) { const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = x - cx, dy = y - cy; const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120); const mx = r.width * .22, my = r.height * .2; e.firstChild.style.transform = `translate(${(dx / d * k * mx).toFixed(1)}px,${(dy / d * k * my).toFixed(1)}px)`; }
+  if (!eyesVisible()) return;
+  const bounds = eyeEls.map(eye => eye.getBoundingClientRect());
+  eyeEls.forEach((eye, index) => {
+    const r = bounds[index]; if (!r.width || !r.height) return;
+    const dx = x - r.left - r.width / 2, dy = y - r.top - r.height / 2;
+    const scale = 1 / Math.max(120, Math.hypot(dx, dy));
+    const pupil = eye.firstChild;
+    const next = `translate(${(dx * scale * r.width * .22).toFixed(1)}px, ${(dy * scale * r.height * .2).toFixed(1)}px)`;
+    if (pupil.style.transform !== next) pupil.style.transform = next;
+  });
 }
 window.notch.on('pointer', (p) => lookAt(p.x, p.y));
 window.__lookAt = lookAt;
-(function blinkLoop() { setTimeout(() => { eyeEls.forEach(e => e.classList.add('blink')); setTimeout(() => { eyeEls.forEach(e => e.classList.remove('blink')); if (Math.random() < .2) setTimeout(() => { eyeEls.forEach(e => e.classList.add('blink')); setTimeout(() => eyeEls.forEach(e => e.classList.remove('blink')), 110); }, 220); }, 130); blinkLoop(); }, 2500 + Math.random() * 3500); })();
+const blinkEyes = (duration) => {
+  if (!eyesVisible()) return false;
+  eyeEls.forEach(eye => eye.classList.add('blink'));
+  setTimeout(() => eyeEls.forEach(eye => eye.classList.remove('blink')), duration);
+  return true;
+};
+(function blinkLoop() {
+  setTimeout(() => {
+    if (blinkEyes(130) && Math.random() < .2) setTimeout(() => blinkEyes(110), 350);
+    blinkLoop();
+  }, 2500 + Math.random() * 3500);
+})();
 
 // --- one-button update card ---
 let updInfo = null, updActive = null;

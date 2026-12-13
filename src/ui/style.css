@@ -522,6 +522,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
   }
   #island #out .w{opacity:1;transform:none;filter:none}
   #island #aura{opacity:0}
+  #island .eye b{transform:none!important}
 }
 
 #nook .apps{max-height:215px;overflow:auto;scrollbar-width:thin;padding:3px}

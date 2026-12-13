@@ -702,9 +702,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       const js = t => win.webContents.executeJavaScript(t);
       await js(`window.__show({ok:true,text:'Svaret vises uten animasjon.'});
         if (getComputedStyle(isl).transitionDuration !== '0s' || getComputedStyle(out.querySelector('.w')).opacity !== '1') throw new Error('Reduced motion did not settle answer');`);
+      await js(`applyLook({eyes:1}); window.firstPupil = eyeEls[0].firstChild;
+        firstPupil.style.transform = 'translate(3px, 1px)'; lookAt(100,10);
+        if (getComputedStyle(firstPupil).transform !== 'none' || blinkEyes(120) || firstPupil.style.transform !== 'translate(3px, 1px)') throw new Error('Eye movement ignored reduced motion');`);
       await sleep(450); await shot('reduced-motion');
       await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{name:'prefers-reduced-motion',value:'no-preference'}] });
       if (!await js(`parseFloat(getComputedStyle(isl).transitionDuration) > 0`)) throw new Error('Default animation changed');
+      await js(`lookAt(900,200); if (firstPupil.style.transform === 'translate(3px, 1px)' || !blinkEyes(120)) throw new Error('Default eye tracking did not resume');`);
       win.webContents.debugger.detach();
       console.log('MOTION QA: reduced and default transitions passed'); require('electron').app.exit(0); return;
     }
