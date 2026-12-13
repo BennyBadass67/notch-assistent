@@ -575,7 +575,7 @@ function setLy(i) {
   const box = $('lyr'); if (!box) return; lyIdx = i; lyWords = []; const L = ly.lines;
   if (!L || i < 0 || !L[i] || !L[i].s) { box.classList.toggle('has', !!(L && i >= 0)); box.innerHTML = ''; return; }
   box.classList.add('has'); const ws = L[i].s.split(/\s+/); const tot = ws.reduce((a, w) => a + w.length + 1, 0); let cum = 0;
-  box.innerHTML = '<div class="pl">' + (L[i - 1] && L[i - 1].s ? esc(L[i - 1].s) : '') + '</div><div class="cl">' + ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ') + '</div><div class="nl">' + (L[i + 1] && L[i + 1].s ? esc(L[i + 1].s) : '') + '</div>';
+  box.innerHTML = '<div class="pl"' + (L[i - 1] && L[i - 1].s ? ' data-lt="' + (i - 1) + '"' : '') + '>' + (L[i - 1] && L[i - 1].s ? esc(L[i - 1].s) : '') + '</div><div class="cl" data-lt="' + i + '">' + ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ') + '</div><div class="nl"' + (L[i + 1] && L[i + 1].s ? ' data-lt="' + (i + 1) + '"' : '') + '>' + (L[i + 1] && L[i + 1].s ? esc(L[i + 1].s) : '') + '</div>';
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function lyTick() {
@@ -618,6 +618,7 @@ function seekDuration() { const d = Number(mediaNow.dur); return hasMusic() && N
 function seekTo(x, send = window.notch.media) {
   const duration = seekDuration(); if (!duration || !Number.isFinite(x)) return;
   mediaNow.pos = Math.max(0, Math.min(duration, x)); mediaNow.posAt = Date.now(); send('seek ' + mediaNow.pos.toFixed(1));
+  renderProgress();
 }
 document.querySelectorAll('#music .mc button').forEach(b => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'back') seekTo(curPos() - 10); else if (c === 'fwd') seekTo(curPos() + 10); else window.notch.media(c); }));
 let mixLast = '';
@@ -642,10 +643,17 @@ function tipAt(clientX) {
   ptip.style.left = Math.max(half, Math.min(r.width - half, ratio * r.width)) + 'px';
 }
 pbar.addEventListener('pointermove', (e) => tipAt(e.clientX));
+$('lyr').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-lt]');
+  if (!el || !ly.lines) return;
+  const line = ly.lines[+el.dataset.lt];
+  if (line && Number.isFinite(line.t) && seekDuration()) seekTo(line.t);
+});
 let scrub = null;
 const seekButtons = [...document.querySelectorAll('#music [data-c=back],#music [data-c=fwd]')];
 function syncSeekControls() {
   const enabled = Boolean(seekDuration());
+  $('lyr').classList.toggle('can-seek', enabled);
   if (!enabled) endScrub(false);
   for (const btn of seekButtons) { btn.disabled = !enabled; btn.title = enabled ? '' : 'Kan ikke spole: ukjent lengde'; }
   pbar.tabIndex = enabled ? 0 : -1;
@@ -687,7 +695,7 @@ function endScrub(commit) {
   pbar.classList.remove('scrubbing');
   if (pbar.hasPointerCapture(s.id)) pbar.releasePointerCapture(s.id);
   if (commit && seekDuration()) seekTo(s.position);
-  renderProgress();
+  else renderProgress();
 }
 pbar.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || scrub || !seekDuration()) return;
@@ -705,7 +713,6 @@ pbar.addEventListener('keydown', (e) => {
   if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !seekDuration() || !(Object.hasOwn(movement, e.key) || e.key === 'Home' || e.key === 'End')) return;
   e.preventDefault();
   seekTo(e.key === 'Home' ? 0 : e.key === 'End' ? mediaNow.dur : curPos() + movement[e.key]);
-  renderProgress();
 });
 setInterval(() => { if (!document.hidden && (isl.classList.contains('mini') || (isOpen && !isl.classList.contains('hasout'))) && mediaNow.status === 'Playing' && hasMusic()) renderProgress(); }, 250);
 function refreshLive() {

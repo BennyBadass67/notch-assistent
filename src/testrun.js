@@ -338,6 +338,23 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Siste'`)) { console.error('Seeking past the last timestamp lost the last line'); require('electron').app.exit(1); return; }
       console.log('LYRIC VISIBILITY QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'lyricseek') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`applyMedia({status:'Paused',title:'Testspor',artist:'Notch',pos:5,dur:300});
+        window.__setLyrics([{t:0,s:'Første linje'},{t:30,s:'Midt i sangen her'},{t:60,s:'Siste linje'}],5);`);
+      setOpen(true); await sleep(850);
+      if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Første linje'`)) { console.error('Lyrics not visible'); require('electron').app.exit(1); return; }
+      const r = await js(`(() => { const e = $('lyr').querySelector('.nl'); return e ? e.getBoundingClientRect().toJSON() : null; })()`);
+      if (!r) { console.error('Next line missing'); require('electron').app.exit(1); return; }
+      const cx = Math.round(r.left + r.width / 2), cy = Math.round(r.top + r.height / 2);
+      win.webContents.sendInputEvent({ type: 'mouseDown', x: cx, y: cy, button: 'left', clickCount: 1 });
+      win.webContents.sendInputEvent({ type: 'mouseUp', x: cx, y: cy, button: 'left', clickCount: 1 });
+      await sleep(250);
+      if (!await js(`mediaNow.pos === 30 && pbar.getAttribute('aria-valuenow') === '30' && document.querySelector('#music .t1').textContent === '0:30' && $('lyr').querySelector('.cl')?.textContent === 'Midt i sangen her'`)) { console.error('Lyric click did not seek'); require('electron').app.exit(1); return; }
+      await shot('lyric-seek');
+      console.log('LYRIC SEEK QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'sizewrites') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
