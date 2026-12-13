@@ -329,6 +329,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('lyrics-catch-up');
       await js(`show({ok:true,text:'Et svar'}); mediaNow.pos = 1; lyTick();`);
       if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Riktig linje når panelet åpnes'`)) { console.error('Hidden lyrics updated under an answer'); require('electron').app.exit(1); return; }
+      await js(`out.replaceChildren(); isl.classList.remove('hasout');
+        window.__setLyrics([{t:5,s:'Første'},{t:15,s:'Eldre'},{t:15,s:'Nyeste'},{t:80,s:'Siste'}],15); lyTick();`);
+      if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Nyeste'`)) { console.error('Equal timestamps lost the newest line'); require('electron').app.exit(1); return; }
+      await js(`mediaNow.pos = 2; lyTick();`);
+      if (!await js(`!$('lyr').firstChild`)) { console.error('Seeking before the first line did not clear lyrics'); require('electron').app.exit(1); return; }
+      await js(`mediaNow.pos = 95; lyTick();`);
+      if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Siste'`)) { console.error('Seeking past the last timestamp lost the last line'); require('electron').app.exit(1); return; }
       console.log('LYRIC VISIBILITY QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'sizewrites') {

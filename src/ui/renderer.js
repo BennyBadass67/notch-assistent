@@ -564,7 +564,7 @@ function applyArt(m) {
   }
 }
 // --- synced lyrics (LRCLIB via main), word by word ---
-let ly = { k: '', lines: null }, curLine = '', lyIdx = -2, lyWords = [];
+let ly = { k: '', lines: null }, lyIdx = -2, lyWords = [];
 function loadLyrics(m) {
   const k = m.title ? (m.title || '') + '|' + (m.artist || '') : ''; if (k === ly.k) return;
   const pending = ly = { k, lines: null }; setLy(-1);
@@ -573,17 +573,21 @@ function loadLyrics(m) {
 window.__setLyrics = (lines, pos) => { ly = { k: (mediaNow.title || '') + '|' + (mediaNow.artist || ''), lines }; lyIdx = -2; if (pos != null) { mediaNow.pos = pos; mediaNow.posAt = Date.now(); } };
 function setLy(i) {
   const box = $('lyr'); if (!box) return; lyIdx = i; lyWords = []; const L = ly.lines;
-  if (!L || i < 0 || !L[i] || !L[i].s) { box.classList.toggle('has', !!(L && i >= 0)); box.innerHTML = ''; curLine = ''; return; }
+  if (!L || i < 0 || !L[i] || !L[i].s) { box.classList.toggle('has', !!(L && i >= 0)); box.innerHTML = ''; return; }
   box.classList.add('has'); const ws = L[i].s.split(/\s+/); const tot = ws.reduce((a, w) => a + w.length + 1, 0); let cum = 0;
   box.innerHTML = '<div class="pl">' + (L[i - 1] && L[i - 1].s ? esc(L[i - 1].s) : '') + '</div><div class="cl">' + ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ') + '</div><div class="nl">' + (L[i + 1] && L[i + 1].s ? esc(L[i + 1].s) : '') + '</div>';
-  curLine = L[i].s;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function lyTick() {
   if (!isOpen || document.hidden || isl.classList.contains('hasout')) return;
-  const L = ly.lines; if (!L || !hasMusic()) { if (curLine) { setLy(-1); refreshLive(); } return; }
+  const L = ly.lines; if (!L || !hasMusic()) { if (lyIdx >= 0) setLy(-1); return; }
   const t = (mediaNow.pos || 0) + (mediaNow.status === 'Playing' ? (Date.now() - (mediaNow.posAt || Date.now())) / 1000 : 0) + 0.15;
-  let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t) i = k; else break; }
+  let lo = 0, hi = L.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (L[mid].t <= t) lo = mid + 1; else hi = mid;
+  }
+  const i = lo - 1;
   if (i !== lyIdx) setLy(i);
   if (i >= 0 && L[i]) { const dur = Math.min(Math.max(((L[i + 1] ? L[i + 1].t : L[i].t + 5) - L[i].t) * 0.85, 0.8), 7), f = (t - L[i].t) / dur; const sp = $('lyr').querySelectorAll('.cl span'); sp.forEach((e, n) => e.classList.toggle('on', f >= lyWords[n])); }
 }
