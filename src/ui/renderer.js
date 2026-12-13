@@ -605,6 +605,19 @@ function lyTick() {
   if (i >= 0 && L[i]) { const dur = Math.min(Math.max(((L[i + 1] ? L[i + 1].t : L[i].t + 5) - L[i].t) * 0.85, 0.8), 7), f = (t - L[i].t) / dur; const sp = $('lyr').querySelectorAll('.cl span'); sp.forEach((e, n) => e.classList.toggle('on', f >= lyWords[n])); }
 }
 setInterval(lyTick, 120);
+let coverEntranceTimer;
+function animateCoverChange() {
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  clearTimeout(coverEntranceTimer);
+  const covers = document.querySelectorAll('#music .art, .mini-art, #nook .nart');
+  let restarted = false;
+  for (const cover of covers) {
+    if (cover.classList.contains('artin')) { cover.classList.remove('artin'); restarted = true; }
+  }
+  if (restarted) void isl.offsetWidth;
+  for (const cover of covers) cover.classList.add('artin');
+  coverEntranceTimer = setTimeout(() => { for (const cover of covers) cover.classList.remove('artin'); }, 640);
+}
 function applyMedia(m) {
   const prevKey = (mediaNow.title || '') + '|' + (mediaNow.artist || ''); const newKey = (m.title || '') + '|' + (m.artist || '');
   if (hasMusic() && newKey !== prevKey && m.status !== 'none') pulse('swap', 205);
@@ -620,7 +633,7 @@ function applyMedia(m) {
   for (const [selector, text] of [['#music .mtt', m.title], ['#music .mta', m.artist]]) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
   }
-  if (changed) { document.querySelectorAll('#music .art, .mini-art, #nook .nart').forEach((e) => { e.classList.remove('artin'); void e.offsetWidth; e.classList.add('artin'); }); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
+  if (changed) { animateCoverChange(); if (!isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide') && !hover) sneakPeek(); }
   syncSeekControls(); refreshLive(); applyArt(m); updateNookMedia(); loadLyrics(m);
 }
 const musHold = () => hasMusic() && (mediaNow.status === 'Playing' || Date.now() < pauseHoldUntil);

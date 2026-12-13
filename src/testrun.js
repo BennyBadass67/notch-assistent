@@ -274,6 +274,21 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('mini-track-change');
       console.log('TRACK FADE QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'coverentrance') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(800);
+      await js(`window.coverTrack = {status:'Playing',title:'Første spor',artist:'Testsanger',pos:2,dur:149};
+        applyMedia(coverTrack); applyMedia({...coverTrack,title:'Neste spor'}); window.coverArt = document.querySelector('#music .art');`);
+      if (!await js(`getComputedStyle(coverArt).animationName === 'artin'`)) { console.error('New cover did not animate'); require('electron').app.exit(1); return; }
+      await sleep(350);
+      await js(`applyMedia({...coverTrack,title:'Siste spor'});`);
+      await sleep(350);
+      if (!await js(`getComputedStyle(coverArt).animationName === 'artin' && document.querySelector('#music .mtt').textContent === 'Siste spor'`)) { console.error('Earlier track cut off the current animation'); require('electron').app.exit(1); return; }
+      await sleep(400);
+      if (!await js(`!coverArt.classList.contains('artin') && getComputedStyle(coverArt).animationName === 'artpulse' && Number(getComputedStyle(coverArt).opacity) === 1`)) { console.error('Cover did not return to normal playback animation'); require('electron').app.exit(1); return; }
+      await shot('cover-entrance-settled');
+      console.log('COVER ENTRANCE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'miniwave') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
