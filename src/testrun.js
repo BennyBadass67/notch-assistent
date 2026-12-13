@@ -308,12 +308,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`window.qaWave = document.querySelector('#music .wave');
         window.qaBars = [...qaWave.children];
         if (getComputedStyle(qaWave).display !== 'flex' || qaWave.getAttribute('aria-hidden') !== 'true' || qaBars.length !== 5) throw new Error('Mini wave missing');
-        window.waveFrame = qaBars.map(b => getComputedStyle(b).transform).join();`);
+        window.waveFrame = qaBars.map(b => getComputedStyle(b).transform).join();
+        window.idleBars = [...$('liveR').querySelectorAll('.wv b')];
+        if (idleBars.length !== 5 || idleBars.some(b => getComputedStyle(b).animationPlayState !== 'paused')) throw new Error('Hidden idle wave was still animated');`);
       await shot('mini-wave-playing'); await sleep(187);
       await js(`if (qaBars.map(b => getComputedStyle(b).transform).join() === waveFrame) throw new Error('Mini wave did not animate');
         applyMedia({...waveTrack,status:'Paused'});
         if (qaBars.some(b => getComputedStyle(b).animationName !== 'none' || b.getBoundingClientRect().height > 3)) throw new Error('Mini wave did not settle after pause');`);
       await sleep(150); await shot('mini-wave-paused');
+      await js(`applyMedia(waveTrack); miniSet(false);
+        if (idleBars.some(b => getComputedStyle(b).animationPlayState !== 'running')) throw new Error('Visible idle wave did not resume');
+        applyLook({breathe:1}); isl.classList.add('hidden');
+        if (getComputedStyle($('clip')).animationPlayState !== 'paused') throw new Error('Hidden notch kept breathing');
+        isl.classList.remove('hidden');`);
       console.log('MINI WAVE QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'pausehold') {
