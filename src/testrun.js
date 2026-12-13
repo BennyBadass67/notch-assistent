@@ -794,11 +794,16 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(700);
       const js = (t) => win.webContents.executeJavaScript(t);
       await js(`onMedia({title:'Testspor',artist:'Notch',status:'Paused',pos:15,dur:200}); miniSet(true);`);
+      await js(`document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)';`);
       await sleep(900);
       const { left, top, width, height } = await js("pbar.getBoundingClientRect().toJSON()");
       const pointer = (type, fraction) => win.webContents.sendInputEvent({ type, x: Math.round(left + width * fraction), y: Math.round(top + height / 2), button: 'left', clickCount: 1 });
+      const rest = await js(`getComputedStyle(pfill).backgroundColor`);
       pointer('mouseDown', .25); await sleep(100); pointer('mouseMove', .75); await sleep(400);
       await js(`if (Math.abs(scrub?.position-150) > 2 || !scrub || mediaNow.pos !== 15 || !$('pbar').classList.contains('scrubbing')) throw new Error('Expected seek preview without committing');`);
+      if (!await js(`getComputedStyle(pfill).backgroundColor !== ${JSON.stringify(rest)} && Math.abs(pbar.getBoundingClientRect().height - ${height}) < .25`)) {
+        console.error('Seek drag changed geometry or lacked highlight'); require('electron').app.exit(1); return;
+      }
       await shot('scrub-preview');
       pointer('mouseUp', .75); await sleep(150);
       await js(`if (scrub || Math.abs(mediaNow.pos-150) > 2) throw new Error('Mouse release did not commit seek');
