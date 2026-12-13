@@ -87,6 +87,16 @@ test('media commands control the player and answer honestly', async () => {
   P.nowPlaying = () => ({});
   r = await execute(parse('neste låt'), P, st); assert.match(r.text, /Ingenting spilles/);
 });
+test('lyrics command shows the lyrics view only when music is playing', async () => {
+  assert.deepStrictEqual(parse('sangtekst'), { type: 'lyrics-show' });
+  assert.deepStrictEqual(parse('vis sangteksten'), { type: 'lyrics-show' });
+  const P = mockP(), st = { timers: [] };
+  P.nowPlaying = () => ({ title: 'Hjem', artist: 'Test', status: 'Playing' });
+  let r = await execute(parse('sangtekst'), P, st); assert.deepStrictEqual(r, { ok: true, text: '', lyrics: true });
+  P.nowPlaying = () => ({});
+  r = await execute(parse('sangtekst'), P, st); assert.match(r.text, /Ingenting spilles/);
+  assert.ok(!r.lyrics);
+});
 test('nowplaying', async () => {
   const P = mockP(), st = { timers: [] };
   P.nowPlaying = () => ({ title: 'Blinding Lights', artist: 'The Weeknd', status: 'Playing', art: 'QUJD' });

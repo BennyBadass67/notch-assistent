@@ -456,6 +456,11 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         mediaNow.pos = 0; lyTick(); if (litCount() !== 1) throw new Error('Backward seek did not unhighlight words');
         mediaNow.pos = 6; lyTick(); if (litCount() !== before) throw new Error('Forward seek did not restore highlighting');`);
       await sleep(450); await shot('lyrics-word-seek');
+      await js(`show({ok:true,text:'Et svar'});`);
+      await js(`(async () => { inp.value = 'sangtekst'; await submitCommand(async () => ({ ok: true, text: '', lyrics: true })); })()`);
+      await sleep(250);
+      if (!await js(`!isl.classList.contains('hasout') && !isl.classList.contains('thinking') && !out.firstChild && inp.value === '' && getComputedStyle($('lyr')).display !== 'none'`)) { console.error('Sangtekst command did not reveal the lyrics view'); require('electron').app.exit(1); return; }
+      await shot('lyrics-command');
       console.log('LYRIC VISIBILITY QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'lyricseek') {

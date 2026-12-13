@@ -911,6 +911,7 @@ async function submitCommand(run = window.notch.cmd) {
   if (!isOpen || view !== commandView) return;
   clearTimeout(closeT); stopSpeech();
   if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
+  if (r.lyrics) { isl.classList.remove('thinking', 'hasout'); out.replaceChildren(); layout(); return; }
   if (r.nook) { window.notch.openNook(r.nookTab); return; }
   if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }
   const sub = r.speak && r.text && speakOn && !r.card && !r.files;
