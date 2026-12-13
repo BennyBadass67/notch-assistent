@@ -86,7 +86,14 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (!await js(`speaking && out.textContent === 'Dette er hele svaret.'`)) { console.error('Timed subtitle did not render'); require('electron').app.exit(1); return; }
       await js(`(() => { out.focus({preventScroll:true}); const range = document.createRange(); range.selectNodeContents(out.querySelector('.sub')); getSelection().removeAllRanges(); getSelection().addRange(range); qaAudio.ended = true; qaAudio.onended(); })(); qaSpoken`);
       if (!await js(`!speaking && getSelection().toString() === 'Dette er hele svaret.'`)) { console.error('Completing timely speech cleared the selection'); require('electron').app.exit(1); return; }
-      await sleep(400); await shot('speech-synced-selection'); await js(`window.Audio = originalAudio; void 0;`);
+      await sleep(400); await shot('speech-synced-selection');
+      await js(`window.qaSpoken = speakSubtitled('Første del. Andre del.',{ok:true,text:'Første del. Andre del.'},{
+          ttsPieces: async () => ['Første del.'], ttsChunk: async () => ({ok:true,audio:new Uint8Array(1)})
+        }); void 0;`);
+      await sleep(400);
+      await js(`(() => { out.focus(); const box = out.querySelector('.sub'), range = document.createRange(); range.selectNodeContents(box.firstChild); getSelection().removeAllRanges(); getSelection().addRange(range); qaAudio.ended = true; qaAudio.onended(); })(); qaSpoken`);
+      if (!await js(`out.textContent === 'Første del. Andre del.' && getSelection().toString() === 'Første'`)) { console.error('Restoring unsaid suffix cleared the selected prefix'); require('electron').app.exit(1); return; }
+      await sleep(400); await shot('speech-suffix-selection'); await js(`window.Audio = originalAudio; void 0;`);
       console.log('SYNCED SPEECH SELECTION QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'speechslow' || process.env.NOTCH_ONLY === 'speechselect') {
