@@ -126,6 +126,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (!await js(`out.textContent === slowText && !speaking`)) { console.error('Failed audio erased answer'); require('electron').app.exit(1); return; }
       console.log('SPEECH SLOW QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'previewlifecycle') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(700);
+      await js(`showPreview(); inp.value = 'Kladd';`);
+      await sleep(5500);
+      if (!getOpen() || !await js(`!speaking && inp.value === 'Kladd'`)) { console.error('Settings preview closed an unsent draft'); require('electron').app.exit(1); return; }
+      await js(`showPreview();`); await sleep(250);
+      await js(`inp.value = 'test'; submitCommand(async () => ({ok:false,text:'Dette svaret skal bli stående.'})); void 0;`);
+      await sleep(5400);
+      if (!getOpen() || !await js(`out.textContent === 'Dette svaret skal bli stående.' && !speaking`)) { console.error('An old preview closed a newer answer'); require('electron').app.exit(1); return; }
+      await shot('preview-keeps-answer');
+      console.log('PREVIEW LIFECYCLE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'answerhold') {
       const js = text => win.webContents.executeJavaScript(text).catch(e => { console.error(e); require('electron').app.exit(1); throw e; });
       await sleep(650); setOpen(true); await sleep(880);

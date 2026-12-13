@@ -406,7 +406,8 @@ function newSpeechAudio(bytes) {
   releaseAudio(); audioUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
   audio = new Audio(audioUrl); return audio;
 }
-function stopSpeech() { subToken++; releaseAudio(); try { speechSynthesis.cancel(); } catch {} setSpeaking(false); }
+let previewTimer;
+function stopSpeech() { clearTimeout(previewTimer); subToken++; releaseAudio(); try { speechSynthesis.cancel(); } catch {} setSpeaking(false); }
 function setSpeaking(v) { speaking = v; isl.classList.toggle('speaking', v); }
 async function speak(text, tts = window.notch.tts) {
   stopSpeech(); if (!speakOn || !text) return;
@@ -506,7 +507,13 @@ let showIdle = true;
 function applyHidden() { isl.classList.toggle('hidden', !isOpen && !showIdle && !isl.classList.contains('wide') && !isl.classList.contains('mini') && !isl.classList.contains('forceshow') && !isl.classList.contains('pop') && !isl.classList.contains('livemode') && !speaking); }
 window.notch.on('look', (l) => applyLook(l));
 window.notch.on('idlepreview', () => { if (isOpen) return; isl.classList.add('forceshow'); clearTimeout(window.__ip); window.__ip = setTimeout(() => { isl.classList.remove('forceshow'); applyHidden(); }, 4000); applyHidden(); layout(); idleInfo(); });
-window.notch.on('preview', () => { clearTimeout(closeT); out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', ''); isl.classList.add('hasout', 'speaking'); isl.classList.remove('thinking'); layout(); clearTimeout(window.__pv); window.__pv = setTimeout(() => { isl.classList.remove('speaking'); if (!hover && !speaking) window.notch.close(); }, 5000); });
+function showPreview() {
+  clearTimeout(closeT); stopSpeech(); commandView++;
+  out.innerHTML = ''; words(out, 'Slik ser notchen ut. Dra i glidere og velg farger, så endrer den seg med en gang.', '');
+  isl.classList.add('hasout'); isl.classList.remove('thinking'); setSpeaking(true); layout();
+  previewTimer = setTimeout(() => { setSpeaking(false); scheduleClose(0); }, 5000);
+}
+window.notch.on('preview', showPreview);
 window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); syncMutePill(c.volume); if (c.customApps) { customApps = c.customApps; renderApps(); } showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
 window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
 function focusInputIfUnfocused() {
