@@ -164,7 +164,7 @@ function applyCfg(prev) {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
-const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, nowPlaying: () => lastMedia, ask: async (t, o) => {
+const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, nowPlaying: () => lastMedia, mediaCmd: (c) => { try { if (media) media.cmd(c); } catch {} }, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }
@@ -517,6 +517,7 @@ Promise.all([app.whenReady(), lockP]).then(() => {
   ipcMain.handle('suggest', (_e, q) => {
     q = String(q || '').toLowerCase().trim(); if (!q) return [];
     const cmds = require('./commands'); const all = [...(() => { const seen = new Set(); return Object.entries(cmds.APPS).filter(([k, v]) => !seen.has(v) && seen.add(v)).map(([k]) => 'åpne ' + k); })(), ...Object.keys(cmds.SITES || {}).map(s => 'gå til ' + s),
+      'neste låt', 'forrige låt', 'pause musikken', 'hva spilles',
       'timer 10 min', 'timer 25 min', 'nook', 'nook tray', 'nook apper', 'nook timere', 'nook speil', 'nook notater', 'volum 30', 'volum 60', 'skru opp', 'skru ned', 'demp', 'hva er klokka', 'hvilken dag er det', 'vær', 'fokus 25', 'dagen min', 'huskeliste', 'notater', 'utklippstavle', 'terning', 'kast mynt', 'oppdater', 'versjon', 'innstillinger', 'hva er på skjermen', 'lekser: ', 'oversett  til engelsk', '5 km til miles', 'finn filen ', 'søk etter '];
     const past = require('./cmdhistory').get().slice(-5);
     const hist = [...past, ...(history || []).filter(h => h.role === 'user').map(h => h.content)].slice(-5);

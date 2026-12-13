@@ -76,6 +76,17 @@ test('timein renders a time', async () => {
   const P = mockP(), st = { timers: [] }; P.now = () => new Date(2025, 11, 11, 12, 0).getTime();
   const r = await execute(parse('klokka i tokyo'), P, st); assert.match(r.text, /Klokka i tokyo er \d{2}:\d{2}/);
 });
+test('media commands control the player and answer honestly', async () => {
+  for (const [inp, cmd] of [['neste låt', 'next'], ['hopp over sangen', 'next'], ['forrige låt', 'prev'], ['pause musikken', 'toggle'], ['fortsett', 'toggle'], ['spill videre', 'toggle']])
+    assert.deepStrictEqual(parse(inp), { type: 'media', cmd }, inp);
+  const P = mockP(), st = { timers: [] }; const sent = [];
+  P.mediaCmd = (c) => sent.push(c);
+  P.nowPlaying = () => ({ title: 'Hjem', artist: 'Test', status: 'Playing' });
+  let r = await execute(parse('pause'), P, st); assert.match(r.text, /pause/); assert.deepStrictEqual(sent, ['toggle']);
+  r = await execute(parse('neste låt'), P, st); assert.strictEqual(r.text, 'Neste låt.');
+  P.nowPlaying = () => ({});
+  r = await execute(parse('neste låt'), P, st); assert.match(r.text, /Ingenting spilles/);
+});
 test('nowplaying', async () => {
   const P = mockP(), st = { timers: [] };
   P.nowPlaying = () => ({ title: 'Blinding Lights', artist: 'The Weeknd', status: 'Playing' });

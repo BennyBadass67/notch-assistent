@@ -170,6 +170,10 @@ function parse(input, now) {
 
   // --- now playing ---
   if (/^(?:hva (?:spilles|spiller du|er det som spilles)|hvilken (?:sang|låt)(?: spilles| er dette| er på)?)/.test(t)) return { type: 'nowplaying' };
+  if (/^(?:neste|hopp over)(?: (?:låt|låta|låten|sang|sangen))?$/.test(t)) return { type: 'media', cmd: 'next' };
+  if (/^forrige(?: (?:låt|låta|låten|sang|sangen))?$/.test(t)) return { type: 'media', cmd: 'prev' };
+  if (/^(?:pause|paus)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
+  if (/^(?:fortsett|spill (?:videre|igjen)|sett i gang)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
 
   // --- time/date ---
   if (/^(hva er )?(klokka|klokken|tiden)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
@@ -296,6 +300,16 @@ async function execute(intent, P, state) {
       const d = new Date(P.now());
       const title = d.toLocaleDateString('nb-NO', { month: 'long', year: 'numeric' });
       return { ok: true, text: title + '.', card: { kind: 'cal', year: d.getFullYear(), month: d.getMonth(), today: d.getDate(), title } };
+    }
+    case 'media': {
+      const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};
+      if (!np.title || np.status === 'none') return { ok: true, text: 'Ingenting spilles akkurat nå.' };
+      if (P.mediaCmd) P.mediaCmd(intent.cmd);
+      if (intent.cmd === 'next') return { ok: true, text: 'Neste låt.' };
+      if (intent.cmd === 'prev') return { ok: true, text: 'Tilbake til forrige låt.' };
+      return np.status === 'Playing'
+        ? { ok: true, text: 'Satte «' + np.title + '» på pause.' }
+        : { ok: true, text: 'Spiller «' + np.title + '» videre.' };
     }
     case 'nowplaying': {
       const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};
