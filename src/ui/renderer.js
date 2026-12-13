@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const isl = $('island'), inp = $('inp'), out = $('out'), content = $('content');
 let isOpen = false, speaking = false, closeT = null, hover = false, audio = null, timers = [], speakOn = true;
-const hist = []; let hi = -1, historyDraft = '';
+const hist = []; let hi = -1, historyDraft = null;
 let commandView = 0, suggestionView = 0, keyboardNook = false;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
@@ -500,7 +500,7 @@ window.notch.on('state', ({ open, speak: sp, nook, nookTab }) => {
   if (isOpen !== open) { commandView++; suggestionView++; }
   isOpen = open; composingCommand = false;
   cancelSeekPreview(); cancelMiniIntent();
-  if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); const inputView = commandView; setTimeout(() => { if (inputView === commandView) focusInputIfUnfocused(); }, 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
+  if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = null; clearTimeout(sugT); renderChips([]); layout(); const inputView = commandView; setTimeout(() => { if (inputView === commandView) focusInputIfUnfocused(); }, 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); const target = nookTabs.find(t => t.dataset.t === nookTab); if (target) selectNookTab(target); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
 });
 let showIdle = true;
@@ -844,7 +844,7 @@ function renderChips(list, showDefaults = !inp.value.trim()) {
   });
 }
 function acceptSuggestion(text) {
-  clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = '';
+  clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = null;
   inp.value = text; renderChips([]); inp.focus();
   inp.setSelectionRange(text.length, text.length);
 }
@@ -856,7 +856,7 @@ async function refreshSuggestions(suggest = window.notch.suggest) {
   if (isOpen && view === suggestionView && inp.value === q) renderChips(list || []);
 }
 function queueSuggestions() {
-  clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = ''; renderChips([]);
+  clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = null; renderChips([]);
   if (!composingCommand) sugT = setTimeout(() => refreshSuggestions(), 70);
 }
 inp.addEventListener('compositionstart', () => { composingCommand = true; queueSuggestions(); });
@@ -869,10 +869,15 @@ inp.addEventListener('keydown', async (e) => {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     if (e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
     e.preventDefault(); clearTimeout(sugT); suggestionView++; renderChips([]);
-    if (hi < 0) historyDraft = inp.value;
+    if (hi < 0) historyDraft = { text: inp.value, start: inp.selectionStart, end: inp.selectionEnd, direction: inp.selectionDirection };
     hi = Math.max(-1, Math.min(hist.length - 1, hi + (e.key === 'ArrowUp' ? 1 : -1)));
-    inp.value = hi < 0 ? historyDraft : hist[hist.length - 1 - hi];
-    inp.setSelectionRange(inp.value.length, inp.value.length);
+    if (hi < 0 && historyDraft) {
+      inp.value = historyDraft.text;
+      inp.setSelectionRange(historyDraft.start, historyDraft.end, historyDraft.direction);
+    } else {
+      inp.value = hist[hist.length - 1 - hi] || '';
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
     return;
   }
   if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && !e.repeat) { e.preventDefault(); submitCommand(); }
@@ -880,7 +885,7 @@ inp.addEventListener('keydown', async (e) => {
 async function submitCommand(run = window.notch.cmd) {
   const t = inp.value.trim(); if (!t) return;
   const view = ++commandView; suggestionView++;
-  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([], true); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = ''; inp.value = '';
+  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([], true); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = null; inp.value = '';
   out.innerHTML = '<div class="dots" role="status" aria-label="Notch tenker"><i></i><i></i><i></i></div>'; out.scrollTop = 0; isl.classList.add('hasout', 'thinking');
   let r;
   try { r = await run(t); } catch { r = null; }
