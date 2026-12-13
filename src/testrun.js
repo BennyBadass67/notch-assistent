@@ -652,9 +652,10 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true,cancelable:true}));
         if (inp.value !== 'minn meg på') throw new Error('Selection key replaced draft');
         inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true}));
-        inp.setSelectionRange(0,4,'backward');
-        key('ArrowUp'); if (inp.value !== 'timer 10 min') throw new Error('Up did not recall command');
+        inp.setSelectionRange(0,4,'backward'); renderChips(['minn meg på å lese']);
+        key('ArrowUp'); if (inp.value !== 'timer 10 min' || sugList.length) throw new Error('Up did not recall command or kept old suggestions');
         key('ArrowDown'); if (inp.value !== 'minn meg på' || inp.selectionStart !== 0 || inp.selectionEnd !== 4 || inp.selectionDirection !== 'backward') throw new Error('Down did not return draft and selection');
+        if (sugList[0] !== 'minn meg på å lese' || !$('chips').classList.contains('matches')) throw new Error('Down did not restore draft suggestions');
       })()`);
       await sleep(350); if (!getOpen()) throw new Error('Escape during text composition closed the island'); await shot('history-draft');
       console.log('HISTORY QA passed'); require('electron').app.exit(0); return;

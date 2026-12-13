@@ -868,15 +868,18 @@ inp.addEventListener('keydown', async (e) => {
   if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && sugList.length && inp.value.trim()) { e.preventDefault(); acceptSuggestion(sugList[0]); return; }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     if (e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
-    e.preventDefault(); clearTimeout(sugT); suggestionView++; renderChips([]);
-    if (hi < 0) historyDraft = { text: inp.value, start: inp.selectionStart, end: inp.selectionEnd, direction: inp.selectionDirection };
+    e.preventDefault(); clearTimeout(sugT); suggestionView++;
+    if (hi < 0) historyDraft = { text: inp.value, start: inp.selectionStart, end: inp.selectionEnd, direction: inp.selectionDirection, suggestions: [...sugList] };
     hi = Math.max(-1, Math.min(hist.length - 1, hi + (e.key === 'ArrowUp' ? 1 : -1)));
     if (hi < 0 && historyDraft) {
       inp.value = historyDraft.text;
       inp.setSelectionRange(historyDraft.start, historyDraft.end, historyDraft.direction);
+      renderChips(historyDraft.suggestions);
+      historyDraft = null;
     } else {
       inp.value = hist[hist.length - 1 - hi] || '';
       inp.setSelectionRange(inp.value.length, inp.value.length);
+      renderChips([]);
     }
     return;
   }
