@@ -504,8 +504,14 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
     if (process.env.NOTCH_ONLY === 'longtimer') {
       await sleep(650);
       await win.webContents.executeJavaScript(`if (fmtT(-1000) !== '0:00' || fmtT(3661000) !== '1:01:01') throw new Error('Wrong timer format');
-        timers = [{label:'Lang timer',due:Date.now()+4500000}]; refreshLive();
-        if ($('liveM').textContent !== 'Lang timer' || $('liveR').textContent !== '1:15:00') throw new Error('Long timer hours missing');`);
+        (() => { const now = Date.now(), clock = Date.now; Date.now = () => now;
+          try {
+            timers = [{label:'Ugyldig',due:NaN},{label:'Senere',due:now+7200000},{label:'Lang timer',due:now+4500000}]; refreshLive();
+            if ($('liveM').textContent !== 'Lang timer' || $('liveR').textContent !== '1:15:00') throw new Error('Wrong timer or hours missing');
+            const icon = $('liveL').firstChild, time = $('liveR').firstChild; refreshLive();
+            if (icon !== $('liveL').firstChild || time !== $('liveR').firstChild) throw new Error('Unchanged clock was redrawn');
+          } finally { Date.now = clock; }
+        })();`);
       await sleep(650); await shot('long-timer');
       await win.webContents.executeJavaScript(`timers = []; swStart = Date.now()-7263000; refreshLive();
         if ($('liveM').textContent !== 'Stoppeklokke' || $('liveR').textContent !== '2:01:03') throw new Error('Long stopwatch hours missing');`);

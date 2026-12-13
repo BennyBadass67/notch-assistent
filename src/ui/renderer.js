@@ -686,7 +686,8 @@ pbar.addEventListener('keydown', (e) => {
 });
 setInterval(() => { if ((isOpen || isl.classList.contains('mini') || isl.classList.contains('wide')) && hasMusic()) renderProgress(); }, 250);
 function refreshLive() {
-  const t = timers.slice().sort((a, b) => a.due - b.due)[0];
+  let t;
+  for (const timer of timers) if (Number.isFinite(timer.due) && (!t || timer.due < t.due)) t = timer;
   const mus = !t && musHold();
   const sw = !t && !mus && swStart;
   const live = !!(t || mus || sw);
@@ -694,10 +695,13 @@ function refreshLive() {
   isl.classList.toggle('livemode', live && !isOpen); isl.classList.toggle('musiclive', mus); isl.classList.toggle('timerlive', Boolean(t || sw));
   if (live) { isl.classList.remove('idleinfo'); delete $('liveR').dataset.mode; }
   else if (leaveLive || !isOpen) idleInfo();
-  if (t || sw) { if (isl.classList.contains('sneak')) clearSneak(); $('liveL').textContent = '⏱'; if ($('liveR').querySelector('.wv')) $('liveR').textContent = ''; }
-  if (t) { $('liveR').textContent = fmtT(t.due - Date.now()); }
-  else if (sw) { $('liveR').textContent = fmtT(Date.now() - swStart); }
-  else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
+  if (t || sw) {
+    if (isl.classList.contains('sneak')) clearSneak();
+    const icon = $('liveL'), clock = $('liveR'), now = Date.now();
+    const time = fmtT(t ? t.due - now : now - swStart);
+    if (icon.textContent !== '⏱') icon.textContent = '⏱';
+    if (clock.textContent !== time || clock.childElementCount) clock.textContent = time;
+  } else if (mus) { if (!$('liveL').querySelector('.mini-art')) { $('liveL').innerHTML = '<span class="mini-art"></span>'; setTimeout(() => applyArt(mediaNow), 0); $('liveR').innerHTML = '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>'; } const tt = short((mediaNow.title || '') + (mediaNow.artist ? ' · ' + mediaNow.artist : ''), 34); if ($('liveM').textContent !== tt) $('liveM').textContent = tt; }
   if (!mus) {
     const label = t ? (t.label || 'Timer') : sw ? 'Stoppeklokke' : '';
     if ($('liveM').textContent !== label) $('liveM').textContent = label;
