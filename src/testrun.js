@@ -353,6 +353,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('size-writes-mini');
       console.log('SIZE WRITES QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'progresstick') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      await js(`window.progressTrack = {status:'Paused',title:'Testspor',artist:'Notch',pos:4,dur:60};
+        applyMedia(progressTrack); miniSet(true); window.progressCalls = 0; window.renderOriginal = renderProgress;
+        renderProgress = () => { progressCalls++; renderOriginal(); }; void 0;`);
+      await sleep(610);
+      if (await js(`progressCalls`) !== 0) { console.error('Paused mini kept polling progress'); require('electron').app.exit(1); return; }
+      await js(`onMedia({...progressTrack,status:'Playing'}); progressCalls = 0;`); await sleep(610);
+      if (!await js(`progressCalls >= 2`)) { console.error('Playing mini did not tick'); require('electron').app.exit(1); return; }
+      setOpen(true); await sleep(280);
+      await js(`show({ok:true,text:'Et svar'}); progressCalls = 0;`); await sleep(610);
+      if (await js(`progressCalls`) !== 0) { console.error('Hidden media still ticked behind answer'); require('electron').app.exit(1); return; }
+      await js(`renderProgress = renderOriginal; void 0;`);
+      console.log('PROGRESS TICK QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'minialign') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);

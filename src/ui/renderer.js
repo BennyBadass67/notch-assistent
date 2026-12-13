@@ -684,7 +684,7 @@ pbar.addEventListener('keydown', (e) => {
   seekTo(e.key === 'Home' ? 0 : e.key === 'End' ? mediaNow.dur : curPos() + movement[e.key]);
   renderProgress();
 });
-setInterval(() => { if ((isOpen || isl.classList.contains('mini') || isl.classList.contains('wide')) && hasMusic()) renderProgress(); }, 250);
+setInterval(() => { if (!document.hidden && (isl.classList.contains('mini') || (isOpen && !isl.classList.contains('hasout'))) && mediaNow.status === 'Playing' && hasMusic()) renderProgress(); }, 250);
 function refreshLive() {
   let t;
   for (const timer of timers) if (Number.isFinite(timer.due) && (!t || timer.due < t.due)) t = timer;
