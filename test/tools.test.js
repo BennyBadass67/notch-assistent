@@ -4,3 +4,10 @@ test('history', () => { const h = new T.History(3); assert.ok(h.push('a')); asse
 test('parseTool', () => { assert.equal(T.parseTool('fokus 30').min, 30); assert.equal(T.parseTool('fokus').min, 25); assert.deepEqual(T.parseTool('oversett god morgen til engelsk'), { op: 'translate', text: 'god morgen', lang: 'engelsk' }); assert.equal(T.parseTool('notat kjøp melk').op, 'note-add'); assert.equal(T.parseTool('hva er klokka'), null); });
 test('screen parse', () => { assert.deepEqual(require('../src/tools').parseTool('hva er på skjermen'), { op: 'screen', q: '' }); assert.equal(require('../src/tools').parseTool('se på skjermen: hva betyr feilen?').q, 'hva betyr feilen'); });
 test('more tools', () => { const T = require('../src/tools'); assert.deepEqual(T.parseTool('vær i Bergen'), { op: 'weather', place: 'Bergen' }); assert.equal(T.parseTool('vær').place, ''); assert.equal(T.parseTool('terning').op, 'dice'); assert.deepEqual(T.parseTool('tilfeldig tall 5-20'), { op: 'random', a: 5, b: 20 }); assert.equal(T.parseTool('lekser: hva er pytagoras').op, 'homework'); });
+test('weatherCard parses wttr lines and tolerates junk', () => { const { weatherCard } = require('../src/tools');
+  assert.deepStrictEqual(weatherCard('Halden: Lett skyet, +3°C, vind 2 m/s'), { kind: 'big', big: '+3°', small: 'Halden · lett skyet, vind 2 m/s' });
+  assert.deepStrictEqual(weatherCard('Oslo: Delvis skyet, -5°C, vind 4 m/s'), { kind: 'big', big: '-5°', small: 'Oslo · delvis skyet, vind 4 m/s' });
+  assert.strictEqual(weatherCard('unknown location'), null);
+  assert.strictEqual(weatherCard(''), null);
+  assert.strictEqual(weatherCard(null), null);
+});

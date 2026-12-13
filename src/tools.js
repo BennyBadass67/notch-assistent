@@ -61,4 +61,10 @@ function parseTool(text) {
   if ((m = /^(?:hjelp meg med|forklar)\s+(.{3,300})$/i.exec(t))) return { op: 'explain', text: m[1] };
   return null;
 }
-module.exports = { countdown, convert, History, parseTool, fmt };
+// Build a compact weather card from a wttr.in one-liner ("Sted: Skyet, +3°C, vind 2 m/s"). Returns null when the format is unexpected.
+function weatherCard(tx) {
+  const m = /^(.{1,60}?): ([^,]+), ([+-]?\d+)°C, vind ([^,]+)$/.exec(String(tx || '').trim());
+  if (!m) return null;
+  return { kind: 'big', big: m[3] + '°', small: m[1] + ' · ' + m[2].charAt(0).toLowerCase() + m[2].slice(1) + ', vind ' + m[4] };
+}
+module.exports = { countdown, convert, History, parseTool, fmt, weatherCard };
