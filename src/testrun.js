@@ -141,6 +141,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await win.webContents.executeJavaScript(`showIdle = true; applyHidden(); applyLook({ishow:'clockdate',iw:100,ih:22}); idleInfo(new Date(2026,11,12,8,11));`);
       await sleep(900);
       await win.webContents.executeJavaScript(`if (!$('liveR').textContent.includes('08:11') || $('liveR').scrollWidth > $('liveR').clientWidth || isl.getBoundingClientRect().height < 30) throw new Error('Clock and date were clipped');`);
+      await win.webContents.executeJavaScript(`(() => {
+        const clock = $('liveR'), observer = new MutationObserver(() => {});
+        observer.observe(clock,{attributes:true,childList:true});
+        idleInfo(new Date(2026,11,12,8,11));
+        if (observer.takeRecords().length) throw new Error('Same minute rewrote clock');
+        idleInfo(new Date(2026,11,12,8,12));
+        if (!clock.textContent.includes('08:12') || observer.takeRecords().length !== 1) throw new Error('Changed minute did not update once');
+        observer.disconnect();
+      })()`);
       await shot('idle-clock-date');
       await win.webContents.executeJavaScript(`applyLook({ishow:'none'}); if (isl.style.getPropertyValue('--w') !== '100px') throw new Error('Normal idle width not restored');`);
       console.log('IDLE CLOCK DATE QA passed'); require('electron').app.exit(0); return;

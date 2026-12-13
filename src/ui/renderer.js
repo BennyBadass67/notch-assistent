@@ -23,17 +23,21 @@ function idleInfo(d = new Date()) {
     // Do not show the previous timer or clock while the battery API responds.
     t = 'Batteri';
     navigator.getBattery?.().then(b => {
-      if (request === idleInfoRequest && isl.classList.contains('idleinfo')) $('liveR').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : '');
+      if (request !== idleInfoRequest || !isl.classList.contains('idleinfo')) return;
+      const value = Math.round(b.level * 100) + '%' + (b.charging ? ' ⚡' : '');
+      const info = $('liveR'); if (info.textContent !== value) info.textContent = value;
     }).catch(() => {});
     if ($('liveR').dataset.mode === 'battery') return;
   } else if (mode === 'weather') { loadWx(); t = wx ? wx.temp + '°' : 'Vær'; }
-  $('liveL').textContent = '';
-  const info = $('liveR');
-  if (info.textContent !== t || info.dataset.mode !== mode) {
-    info.textContent = t; info.dataset.mode = mode; layout();
-  }
+  const icon = $('liveL'), info = $('liveR');
+  if (icon.hasChildNodes()) icon.replaceChildren();
+  const changed = info.textContent !== t || info.childElementCount !== 0;
+  const modeChanged = info.dataset.mode !== mode;
+  if (changed) info.textContent = t;
+  if (modeChanged) info.dataset.mode = mode;
+  if (changed || modeChanged) layout();
 }
-setInterval(() => { if (!document.hidden) idleInfo(); }, 5000);
+setInterval(() => { if (!document.hidden && !isOpen && look.ishow !== 'none' && !isl.classList.contains('livemode')) idleInfo(); }, 5000);
 let actx = null;
 function blip(f, d = .12, v = .05, f2) { if (!look.snd) return; try { actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, actx.currentTime); if (f2) o.frequency.exponentialRampToValueAtTime(f2, actx.currentTime + d); g.gain.setValueAtTime(0, actx.currentTime); g.gain.linearRampToValueAtTime(v, actx.currentTime + .01); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d + .02); } catch {} }
 function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); pulse[cls] = setTimeout(() => isl.classList.remove(cls), ms); }
