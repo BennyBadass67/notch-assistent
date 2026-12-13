@@ -603,6 +603,17 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (out.textContent !== 'Forrige svar') throw new Error('Modified Enter submitted a command');
       })()`);
       await sleep(750); await shot('command-suggestions');
+      await js(`(async () => {
+        inp.dispatchEvent(new CompositionEvent('compositionstart'));
+        let asked = false; await refreshSuggestions(async () => { asked = true; return ['timer 20 min']; });
+        inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+        inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+        if (asked || inp.value !== 'time' || $('chips').childElementCount) throw new Error('Unfinished composition triggered suggestions or submitted');
+        inp.dispatchEvent(new CompositionEvent('compositionend')); clearTimeout(sugT);
+        await refreshSuggestions(async () => ['timer 5 min', 'timer 10 min']);
+        if (!$('chips').firstElementChild) throw new Error('Suggestions did not resume after composition');
+      })()`);
+      if (!getOpen()) { console.error('Composing Escape closed the panel'); require('electron').app.exit(1); return; }
       await js(`$('chips').querySelector('button').click();
         if (document.activeElement !== inp || inp.value !== 'timer 5 min' || $('chips').childElementCount) throw new Error('Chip activation did not replace the draft cleanly');
         renderChips(['timer 10 min']); inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',cancelable:true}));

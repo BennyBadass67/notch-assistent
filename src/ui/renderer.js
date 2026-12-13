@@ -498,7 +498,7 @@ window.notch.on('state', ({ open, speak: sp, nook, nookTab }) => {
   if (open && isOpen) { focusInputIfUnfocused(); return; }
   const wasKeyboardNook = keyboardNook; keyboardNook = Boolean(nook);
   if (isOpen !== open) { commandView++; suggestionView++; }
-  isOpen = open;
+  isOpen = open; composingCommand = false;
   cancelSeekPreview(); cancelMiniIntent();
   if (open) { clearPop(); clearSneak(); wideSet(false); miniSet(false); blip(440, .14, .05, 660); isl.classList.remove('idle', 'hidden', 'idleinfo', 'peek'); isl.classList.add('open'); out.innerHTML = ''; isl.classList.remove('hasout'); inp.value = ''; hi = -1; historyDraft = ''; clearTimeout(sugT); renderChips([]); layout(); const inputView = commandView; setTimeout(() => { if (inputView === commandView) focusInputIfUnfocused(); }, 40); if (updActive || updInfo) updCard(updActive || { ...updInfo, phase: 'ready' }); }
   else { stopSpeech(); clearTimeout(closeT); isl.classList.remove('open', 'thinking', 'hasout'); isl.classList.add('idle'); setInteractive(false); inp.blur(); refreshLive(); layout(); applyHidden(); if (keyboardNook) { wideSet(true); const target = nookTabs.find(t => t.dataset.t === nookTab); if (target) selectNookTab(target); setInteractive(true); (nookTabs.find(t => t.classList.contains('on')) || nookTabs[0]).focus({ preventScroll: true }); } else if (wasKeyboardNook) wideSet(false); }
@@ -832,6 +832,7 @@ setInterval(() => { if ((timers.length || swStart) && !document.hidden) refreshL
 
 // --- input ---
 const DEFAULT_CHIPS = $('chips').innerHTML; let sugT = null, sugList = [];
+let composingCommand = false;
 function renderChips(list, showDefaults = !inp.value.trim()) {
   const chips = $('chips'); sugList = list;
   chips.classList.toggle('matches', list.length > 0);
@@ -849,14 +850,21 @@ function acceptSuggestion(text) {
 }
 async function refreshSuggestions(suggest = window.notch.suggest) {
   const q = inp.value, view = ++suggestionView;
-  if (!q.trim()) { renderChips([]); return; }
+  if (composingCommand || !q.trim()) { renderChips([]); return; }
   let list;
   try { list = await suggest(q); } catch { list = []; }
   if (isOpen && view === suggestionView && inp.value === q) renderChips(list || []);
 }
-inp.addEventListener('input', () => { clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = ''; renderChips([]); sugT = setTimeout(() => refreshSuggestions(), 70); });
+function queueSuggestions() {
+  clearTimeout(sugT); suggestionView++; hi = -1; historyDraft = ''; renderChips([]);
+  if (!composingCommand) sugT = setTimeout(() => refreshSuggestions(), 70);
+}
+inp.addEventListener('compositionstart', () => { composingCommand = true; queueSuggestions(); });
+inp.addEventListener('compositionend', () => { composingCommand = false; queueSuggestions(); });
+inp.addEventListener('input', queueSuggestions);
 inp.addEventListener('input', () => { pulse('typing', 220); blip(520 + Math.random() * 120, .05, .02); });
 inp.addEventListener('keydown', async (e) => {
+  if (composingCommand || e.isComposing) return;
   if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && sugList.length && inp.value.trim()) { e.preventDefault(); acceptSuggestion(sugList[0]); return; }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     if (e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !hist.length || (hi < 0 && e.key === 'ArrowDown')) return;
@@ -891,7 +899,7 @@ async function submitCommand(run = window.notch.cmd) {
 }
 $('closecmd').addEventListener('click', () => { commandView++; suggestionView++; stopSpeech(); window.notch.close(); });
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || e.repeat) return;
+  if (e.key !== 'Escape' || composingCommand || e.isComposing || e.defaultPrevented || e.repeat) return;
   if (scrub) { e.preventDefault(); cancelSeekPreview(); return; }
   if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; }
   commandView++; suggestionView++; stopSpeech(); window.notch.close();
