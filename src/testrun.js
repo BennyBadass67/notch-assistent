@@ -596,6 +596,11 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (getComputedStyle($('chips')).display === 'none') throw new Error('Previous response hid current suggestions');
         const event = new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,cancelable:true}); inp.dispatchEvent(event);
         if (event.defaultPrevented || inp.value !== 'time') throw new Error('Shift+Tab accepted a suggestion');
+        for (const mod of ['ctrlKey','metaKey','altKey']) for (const key of ['Tab','Enter']) {
+          const modified = new KeyboardEvent('keydown',{key,[mod]:true,cancelable:true}); inp.dispatchEvent(modified);
+          if (modified.defaultPrevented || inp.value !== 'time') throw new Error('Modified key changed the draft: ' + mod + ' ' + key);
+        }
+        if (out.textContent !== 'Forrige svar') throw new Error('Modified Enter submitted a command');
       })()`);
       await sleep(750); await shot('command-suggestions');
       await js(`$('chips').querySelector('button').click();
