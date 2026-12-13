@@ -837,9 +837,14 @@ let composingCommand = false;
 function renderChips(list, showDefaults = !inp.value.trim()) {
   const chips = $('chips'); sugList = list;
   chips.classList.toggle('matches', list.length > 0);
+  // Rebuilding the chips replays their rise animation, so identical content stays untouched.
+  const sig = (showDefaults && !list.length ? 'D' : 'M') + list.join('\u0001');
+  if (chips.dataset.sig === sig) return;
+  chips.dataset.sig = sig;
   chips.innerHTML = showDefaults && !list.length ? DEFAULT_CHIPS : '';
   list.forEach((s, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+    b.style.setProperty('--i', i);
     if (i === 0) b.className = 'first';
     chips.appendChild(b);
   });

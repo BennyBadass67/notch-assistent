@@ -618,6 +618,17 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (document.activeElement !== inp || inp.value !== 'timer 5 min' || $('chips').childElementCount) throw new Error('Chip activation did not replace the draft cleanly');
         renderChips(['timer 10 min']); inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',cancelable:true}));
         if (inp.value !== 'timer 10 min' || inp.selectionStart !== inp.value.length) throw new Error('Tab did not complete the draft correctly');`);
+      await js(`(async () => {
+        inp.value = 'time';
+        await refreshSuggestions(async () => ['timer 5 min', 'timer 10 min']);
+        const first = $('chips').firstElementChild, second = first.nextElementSibling;
+        if (first.style.getPropertyValue('--i') !== '0' || second.style.getPropertyValue('--i') !== '1') throw new Error('Chips lost their stagger index');
+        if (getComputedStyle(second).animationDelay === getComputedStyle(first).animationDelay) throw new Error('Chip stagger does not animate');
+        await refreshSuggestions(async () => ['timer 5 min', 'timer 10 min']);
+        if ($('chips').firstElementChild !== first) throw new Error('Identical suggestions rebuilt the chips');
+        await refreshSuggestions(async () => ['timer 10 min', 'timer 5 min']);
+        if ($('chips').firstElementChild === first) throw new Error('Changed suggestions kept stale chips');
+      })()`);
       console.log('SUGGESTIONS UI QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'popstate') {
