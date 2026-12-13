@@ -634,15 +634,26 @@ setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
 const pbar = $('pbar'), pfill = $('pfill');
 const ptip = pbar.querySelector('.ptip');
-function tipAt(clientX) {
-  const d = seekDuration(), r = pbar.getBoundingClientRect();
-  if (!d || !r.width) return;
-  const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-  ptip.textContent = mm(ratio * d);
+function renderSeekTip(position, duration, rect = pbar.getBoundingClientRect()) {
+  if (!duration || !rect.width) return;
+  const label = mm(position);
+  if (ptip.textContent !== label) ptip.textContent = label;
   const half = ptip.offsetWidth / 2 + 3;
-  ptip.style.left = Math.max(half, Math.min(r.width - half, ratio * r.width)) + 'px';
+  const left = Math.max(half, Math.min(rect.width - half, position / duration * rect.width)) + 'px';
+  if (ptip.style.left !== left) ptip.style.left = left;
 }
-pbar.addEventListener('pointermove', (e) => tipAt(e.clientX));
+let seekHoverX = null;
+function hoverSeekTip(e) {
+  if (e.pointerType === 'touch') return;
+  seekHoverX = e.clientX;
+  if (scrub) return;
+  const d = seekDuration(), rect = pbar.getBoundingClientRect();
+  if (d && rect.width) renderSeekTip(Math.max(0, Math.min(1, (seekHoverX - rect.left) / rect.width)) * d, d, rect);
+}
+pbar.addEventListener('pointerenter', hoverSeekTip);
+pbar.addEventListener('pointermove', hoverSeekTip);
+pbar.addEventListener('pointerleave', () => { seekHoverX = null; if (document.activeElement === pbar) renderProgress(); });
+pbar.addEventListener('focus', renderProgress);
 $('lyr').addEventListener('click', (e) => {
   const el = e.target.closest('[data-lt]');
   if (!el || !ly.lines) return;
@@ -677,10 +688,11 @@ function renderProgress() {
   if (pfill.style.width !== width) pfill.style.width = width;
   if (mediaElapsed.textContent !== elapsed) mediaElapsed.textContent = elapsed;
   if (mediaRemaining.textContent !== endLabel) mediaRemaining.textContent = endLabel;
-  if (document.activeElement === pbar && !scrub && d) {
-    ptip.textContent = elapsed;
-    const r = pbar.getBoundingClientRect(), half = ptip.offsetWidth / 2 + 3;
-    if (r.width) ptip.style.left = Math.max(half, Math.min(r.width - half, p / d * r.width)) + 'px';
+  if (d && (scrub || seekHoverX !== null || document.activeElement === pbar)) {
+    const rect = pbar.getBoundingClientRect();
+    const hovered = !scrub && seekHoverX !== null && rect.width;
+    const tipPosition = hovered ? Math.max(0, Math.min(1, (seekHoverX - rect.left) / rect.width)) * d : p;
+    renderSeekTip(tipPosition, d, rect);
   }
 }
 function scrubAt(clientX) {
@@ -700,6 +712,7 @@ function endScrub(commit) {
 pbar.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || scrub || !seekDuration()) return;
   e.preventDefault(); cancelMiniIntent();
+  seekHoverX = e.pointerType === 'touch' ? null : e.clientX;
   scrub = { id: e.pointerId, position: 0 }; pbar.setPointerCapture(e.pointerId);
   pbar.classList.add('scrubbing'); scrubAt(e.clientX);
 });

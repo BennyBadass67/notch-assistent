@@ -832,7 +832,9 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       const { left, top, width, height } = await js("pbar.getBoundingClientRect().toJSON()");
       const pointer = (type, fraction) => win.webContents.sendInputEvent({ type, x: Math.round(left + width * fraction), y: Math.round(top + height / 2), button: 'left', clickCount: 1 });
       const rest = await js(`getComputedStyle(pfill).backgroundColor`);
-      pointer('mouseDown', .25); await sleep(100); pointer('mouseMove', .75); await sleep(400);
+      pointer('mouseDown', .25); await sleep(100);
+      await js(`if (Math.abs(scrub?.position - 50) > 1 || ptip.textContent !== mm(scrub.position)) throw new Error('Initial press did not show scrub time');`);
+      pointer('mouseMove', .75); await sleep(400);
       await js(`if (Math.abs(scrub?.position-150) > 2 || !scrub || mediaNow.pos !== 15 || !$('pbar').classList.contains('scrubbing')) throw new Error('Expected seek preview without committing');`);
       if (!await js(`getComputedStyle(pfill).backgroundColor !== ${JSON.stringify(rest)} && Math.abs(pbar.getBoundingClientRect().height - ${height}) < .25`)) {
         console.error('Seek drag changed geometry or lacked highlight'); require('electron').app.exit(1); return;
@@ -858,6 +860,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('seek-hover-tip');
       win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(left), y: Math.round(top + 90), button: 'none' }); await sleep(350);
       await js(`if (getComputedStyle(pbar.querySelector('.ptip')).opacity !== '0') throw new Error('Hover tip stayed visible after leaving');`);
+      setOpen(true); await sleep(850);
+      const focusState = await js(`pbar.focus(); [document.activeElement === pbar, ptip.textContent, mm(curPos())]`);
+      if (!focusState[0] || focusState[1] !== focusState[2]) { console.error('Keyboard focus did not show paused position', focusState); require('electron').app.exit(1); return; }
+      await sleep(300);
+      if (!await js(`getComputedStyle(ptip).opacity === '1'`)) { console.error('Keyboard tip not visible'); require('electron').app.exit(1); return; }
+      await shot('keyboard-seek-tip');
       console.log('SCRUB QA: preview, release, cancel, keyboard and hover tip passed');
       require('electron').app.exit(0); return;
     }
