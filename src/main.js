@@ -6,7 +6,7 @@ const platform = require('./platform');
 const ai = require('./ai');
 const tts = require('./tts');
 const { Updater } = require('./updater');
-const { islandBounds } = require('./island-display');
+const { islandBounds, islandPointer } = require('./island-display');
 
 const TEST = process.env.NOTCH_TEST === '1';
 const WIN_W = 700, WIN_H = 470;
@@ -126,9 +126,22 @@ function createWindow() {
         if (cfg.alwaysOnTop) top(n % 3 === 0);   // every 3rd tick drop and retake the topmost band to climb above other topmost windows
       } catch (e) { log('watchdog error', e.message); }
     }, 350); }
-  if (!ptrOn) { ptrOn = { t: 0 }; let lx = -1, ly = -1; setInterval(() => { try { if (TEST || !win || win.isDestroyed() || !(cfg.look && cfg.look.eyes)) return; const p = screen.getCursorScreenPoint(), b = win.getBounds(); if (p.x === lx && p.y === ly) return; lx = p.x; ly = p.y; win.webContents.send('pointer', { x: p.x - b.x, y: p.y - b.y }); const nw = Date.now(); if (nw - (ptrOn.t || 0) > 5000) { ptrOn.t = nw; const dd = screen.getDisplayNearestPoint(p); log('eyes pointer', p.x + ',' + p.y, 'win', b.x + ',' + b.y, 'scale', dd.scaleFactor); } } catch (e) { log('eyes pointer err', e.message); } }, 40); }
+  if (!ptrOn) {
+    ptrOn = true;
+    let target, previous;
+    setInterval(() => {
+      if (TEST || quitting || !win || win.isDestroyed() || !cfg.look?.eyes) { previous = null; return; }
+      try {
+        if (target !== win) { target = win; previous = null; }
+        const point = islandPointer(screen.getCursorScreenPoint(), win.getBounds(), previous);
+        if (!point) return;
+        win.webContents.send('pointer', point);
+        previous = point;
+      } catch (e) { log('eyes pointer err', e.message); }
+    }, 40);
+  }
 }
-var ptrOn = false;
+let ptrOn = false;
 let watchdogOn = false;
 
 function openSettings() {

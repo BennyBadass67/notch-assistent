@@ -10,4 +10,10 @@ function islandBounds(screen, heldDisplayId, width, height) {
   return { x: Math.round(x + (displayWidth - width) / 2), y, width, height };
 }
 
-module.exports = { islandBounds };
+// A stationary screen pointer still moves relative to a window that changed displays.
+function islandPointer(point, bounds, previous) {
+  const x = point.x - bounds.x, y = point.y - bounds.y;
+  return previous && previous.x === x && previous.y === y ? null : { x, y };
+}
+
+module.exports = { islandBounds, islandPointer };
