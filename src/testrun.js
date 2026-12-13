@@ -351,6 +351,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (!await js(`!$('lyr').firstChild`)) { console.error('Seeking before the first line did not clear lyrics'); require('electron').app.exit(1); return; }
       await js(`mediaNow.pos = 95; lyTick();`);
       if (!await js(`$('lyr').querySelector('.cl')?.textContent === 'Siste'`)) { console.error('Seeking past the last timestamp lost the last line'); require('electron').app.exit(1); return; }
+      await js(`window.__setLyrics([{t:0,s:'En to tre fire'},{t:9,s:'Neste linje'}],6); lyTick();
+        window.litCount = () => $('lyr').querySelectorAll('.cl .on').length;
+        const before = litCount(); if (before < 3) throw new Error('Lyrics did not highlight words');
+        mediaNow.pos = 0; lyTick(); if (litCount() !== 1) throw new Error('Backward seek did not unhighlight words');
+        mediaNow.pos = 6; lyTick(); if (litCount() !== before) throw new Error('Forward seek did not restore highlighting');`);
+      await sleep(450); await shot('lyrics-word-seek');
       console.log('LYRIC VISIBILITY QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'lyricseek') {

@@ -564,7 +564,7 @@ function applyArt(m) {
   }
 }
 // --- synced lyrics (LRCLIB via main), word by word ---
-let ly = { k: '', lines: null }, lyIdx = -2, lyWords = [];
+let ly = { k: '', lines: null }, lyIdx = -2, lyWords = [], lySpans = [], lyLit = 0;
 function loadLyrics(m) {
   const k = m.title ? (m.title || '') + '|' + (m.artist || '') : ''; if (k === ly.k) return;
   const pending = ly = { k, lines: null }; setLy(-1);
@@ -572,7 +572,7 @@ function loadLyrics(m) {
 }
 window.__setLyrics = (lines, pos) => { ly = { k: (mediaNow.title || '') + '|' + (mediaNow.artist || ''), lines }; lyIdx = -2; if (pos != null) { mediaNow.pos = pos; mediaNow.posAt = Date.now(); } };
 function setLy(i) {
-  const box = $('lyr'); if (!box) return; lyIdx = i; lyWords = []; const L = ly.lines;
+  const box = $('lyr'); if (!box) return; lyIdx = i; lyWords = []; lySpans = []; lyLit = 0; const L = ly.lines;
   const focusedLine = box.contains(document.activeElement) ? document.activeElement.dataset.lt : undefined;
   if (!L || i < 0 || !L[i] || !L[i].s) {
     box.classList.toggle('has', !!(L && i >= 0)); box.replaceChildren();
@@ -585,6 +585,7 @@ function setLy(i) {
     : '<div class="' + cls + '"></div>';
   const words = ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ');
   box.innerHTML = line(i - 1, 'pl', esc(L[i - 1]?.s || '')) + line(i, 'cl', words) + line(i + 1, 'nl', esc(L[i + 1]?.s || ''));
+  lySpans = [...box.querySelectorAll('.cl span')];
   if (focusedLine !== undefined) {
     const replacement = [...box.querySelectorAll('button')].find(button => button.dataset.lt === focusedLine) || box.querySelector('.cl');
     (replacement.disabled ? inp : replacement).focus({ preventScroll: true });
@@ -602,7 +603,11 @@ function lyTick() {
   }
   const i = lo - 1;
   if (i !== lyIdx) setLy(i);
-  if (i >= 0 && L[i]) { const dur = Math.min(Math.max(((L[i + 1] ? L[i + 1].t : L[i].t + 5) - L[i].t) * 0.85, 0.8), 7), f = (t - L[i].t) / dur; const sp = $('lyr').querySelectorAll('.cl span'); sp.forEach((e, n) => e.classList.toggle('on', f >= lyWords[n])); }
+  if (!lySpans.length) return;
+  const duration = Math.min(7, Math.max(.8, ((L[i + 1]?.t ?? (L[i].t + 5)) - L[i].t) * .85));
+  const fraction = (t - L[i].t) / duration;
+  while (lyLit < lySpans.length && fraction >= lyWords[lyLit]) lySpans[lyLit++].classList.add('on');
+  while (lyLit > 0 && fraction < lyWords[lyLit - 1]) lySpans[--lyLit].classList.remove('on');
 }
 setInterval(lyTick, 120);
 let coverEntranceTimer;
