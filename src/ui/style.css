@@ -226,6 +226,8 @@ kbd{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)
 #lyr .cl{font-size:21px;font-weight:750;letter-spacing:-.02em;margin:3px 0;min-height:27px}
 #lyr .cl span{color:rgba(255,255,255,.3);transition:color .28s ease,text-shadow .3s ease}
 #lyr .cl span.on{color:#fff;text-shadow:0 0 18px var(--mc,var(--c2))}
+#lyr button{display:block;width:100%;text-align:inherit;line-height:inherit;font-family:inherit;background:none;border:0;color:inherit;border-radius:4px}
+#lyr button:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
 #lyr.can-seek [data-lt]{cursor:pointer}
 #lyr.can-seek :is(.pl,.nl):hover,#lyr.can-seek .cl:hover span:not(.on){color:rgba(255,255,255,.75)}
 

@@ -353,6 +353,14 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(250);
       if (!await js(`mediaNow.pos === 30 && pbar.getAttribute('aria-valuenow') === '30' && document.querySelector('#music .t1').textContent === '0:30' && $('lyr').querySelector('.cl')?.textContent === 'Midt i sangen her'`)) { console.error('Lyric click did not seek'); require('electron').app.exit(1); return; }
       await shot('lyric-seek');
+      await js(`$('lyr').querySelector('.nl').focus(); void 0;`);
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Space'});
+      win.webContents.sendInputEvent({type:'keyUp',keyCode:'Space'});
+      await sleep(400);
+      if (!await js(`mediaNow.pos === 60 && document.activeElement === $('lyr').querySelector('.cl') && document.activeElement.textContent === 'Siste linje'`)) { console.error('Keyboard seek or lyric focus restoration failed', await js(`[mediaNow.pos,document.activeElement.outerHTML.slice(0,150),document.hasFocus()]`)); require('electron').app.exit(1); return; }
+      await shot('lyric-keyboard');
+      await js(`onMedia({status:'Paused',title:'Testspor',artist:'Notch',pos:60,dur:0});`);
+      if (!await js(`document.activeElement === inp && [...$('lyr').querySelectorAll('button')].every(button => button.disabled)`)) { console.error('Unknown duration did not disable lyric seeking'); require('electron').app.exit(1); return; }
       console.log('LYRIC SEEK QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'sizewrites') {

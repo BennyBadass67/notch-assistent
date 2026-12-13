@@ -573,9 +573,22 @@ function loadLyrics(m) {
 window.__setLyrics = (lines, pos) => { ly = { k: (mediaNow.title || '') + '|' + (mediaNow.artist || ''), lines }; lyIdx = -2; if (pos != null) { mediaNow.pos = pos; mediaNow.posAt = Date.now(); } };
 function setLy(i) {
   const box = $('lyr'); if (!box) return; lyIdx = i; lyWords = []; const L = ly.lines;
-  if (!L || i < 0 || !L[i] || !L[i].s) { box.classList.toggle('has', !!(L && i >= 0)); box.innerHTML = ''; return; }
+  const focusedLine = box.contains(document.activeElement) ? document.activeElement.dataset.lt : undefined;
+  if (!L || i < 0 || !L[i] || !L[i].s) {
+    box.classList.toggle('has', !!(L && i >= 0)); box.replaceChildren();
+    if (focusedLine !== undefined) (pbar.tabIndex >= 0 ? pbar : inp).focus({ preventScroll: true });
+    return;
+  }
   box.classList.add('has'); const ws = L[i].s.split(/\s+/); const tot = ws.reduce((a, w) => a + w.length + 1, 0); let cum = 0;
-  box.innerHTML = '<div class="pl"' + (L[i - 1] && L[i - 1].s ? ' data-lt="' + (i - 1) + '"' : '') + '>' + (L[i - 1] && L[i - 1].s ? esc(L[i - 1].s) : '') + '</div><div class="cl" data-lt="' + i + '">' + ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ') + '</div><div class="nl"' + (L[i + 1] && L[i + 1].s ? ' data-lt="' + (i + 1) + '"' : '') + '>' + (L[i + 1] && L[i + 1].s ? esc(L[i + 1].s) : '') + '</div>';
+  const line = (index, cls, text) => L[index]?.s
+    ? '<button type="button" class="' + cls + '" data-lt="' + index + '"' + (seekDuration() ? '' : ' disabled') + '>' + text + '</button>'
+    : '<div class="' + cls + '"></div>';
+  const words = ws.map((w) => { const f = cum / tot; cum += w.length + 1; lyWords.push(f); return '<span>' + esc(w) + '</span>'; }).join(' ');
+  box.innerHTML = line(i - 1, 'pl', esc(L[i - 1]?.s || '')) + line(i, 'cl', words) + line(i + 1, 'nl', esc(L[i + 1]?.s || ''));
+  if (focusedLine !== undefined) {
+    const replacement = [...box.querySelectorAll('button')].find(button => button.dataset.lt === focusedLine) || box.querySelector('.cl');
+    (replacement.disabled ? inp : replacement).focus({ preventScroll: true });
+  }
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function lyTick() {
@@ -664,7 +677,10 @@ let scrub = null;
 const seekButtons = [...document.querySelectorAll('#music [data-c=back],#music [data-c=fwd]')];
 function syncSeekControls() {
   const enabled = Boolean(seekDuration());
-  $('lyr').classList.toggle('can-seek', enabled);
+  const lyrics = $('lyr');
+  lyrics.classList.toggle('can-seek', enabled);
+  if (!enabled && lyrics.contains(document.activeElement)) inp.focus({ preventScroll: true });
+  for (const button of lyrics.querySelectorAll('button')) if (button.disabled === enabled) button.disabled = !enabled;
   if (!enabled) endScrub(false);
   for (const btn of seekButtons) { btn.disabled = !enabled; btn.title = enabled ? '' : 'Kan ikke spole: ukjent lengde'; }
   pbar.tabIndex = enabled ? 0 : -1;
