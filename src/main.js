@@ -483,6 +483,7 @@ app.on('second-instance', () => { if (win) setOpen(true); });
 Promise.all([app.whenReady(), lockP]).then(() => {
   cfgPath = path.join(app.getPath('userData'), 'config.json'); loadCfg();
   require('./notes').init(app.getPath('userData'));
+  require('./cmdhistory').init(app.getPath('userData'));
   try { session.defaultSession.setDisplayMediaRequestHandler((req, cb) => { desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).then((src) => cb({ video: src[0], audio: 'loopback' })).catch(() => cb({})); }); } catch (e) { log('displaymedia', e.message); }
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media'));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media');
@@ -517,7 +518,8 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     q = String(q || '').toLowerCase().trim(); if (!q) return [];
     const cmds = require('./commands'); const all = [...(() => { const seen = new Set(); return Object.entries(cmds.APPS).filter(([k, v]) => !seen.has(v) && seen.add(v)).map(([k]) => 'åpne ' + k); })(), ...Object.keys(cmds.SITES || {}).map(s => 'gå til ' + s),
       'timer 10 min', 'timer 25 min', 'nook', 'nook tray', 'nook apper', 'nook timere', 'nook speil', 'nook notater', 'volum 30', 'volum 60', 'skru opp', 'skru ned', 'demp', 'hva er klokka', 'hvilken dag er det', 'vær', 'fokus 25', 'dagen min', 'huskeliste', 'notater', 'utklippstavle', 'terning', 'kast mynt', 'oppdater', 'versjon', 'innstillinger', 'hva er på skjermen', 'lekser: ', 'oversett  til engelsk', '5 km til miles', 'finn filen ', 'søk etter '];
-    const hist = (history || []).filter(h => h.role === 'user').map(h => h.content).slice(-5);
+    const past = require('./cmdhistory').get().slice(-5);
+    const hist = [...past, ...(history || []).filter(h => h.role === 'user').map(h => h.content)].slice(-5);
     const uniq = [...new Set([...hist, ...all])]; const starts = uniq.filter(x => x.toLowerCase().startsWith(q) && x.toLowerCase() !== q); const incl = uniq.filter(x => !x.toLowerCase().startsWith(q) && x.toLowerCase().includes(q));
     return [...starts, ...incl].slice(0, 4);
   });
@@ -530,6 +532,8 @@ Promise.all([app.whenReady(), lockP]).then(() => {
     if (!Number.isFinite(id)) return { ok: false, text: 'Ugyldig timer.' };
     const r = await execute({ type: 'timer-cancel', id }, P, state); pushTimers(); return r;
   });
+  ipcMain.handle('history:get', () => require('./cmdhistory').get());
+  ipcMain.handle('history:add', (_e, t) => require('./cmdhistory').add(t));
   ipcMain.handle('notes:get', () => require('./notes').get());
   ipcMain.handle('notes:set', (_e, t) => require('./notes').set(t));
   ipcMain.handle('tray:list', () => trayItems);

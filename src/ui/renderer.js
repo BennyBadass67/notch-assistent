@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const isl = $('island'), inp = $('inp'), out = $('out'), content = $('content');
 let isOpen = false, speaking = false, closeT = null, hover = false, audio = null, timers = [], speakOn = true;
 const hist = []; let hi = -1, historyDraft = null;
+window.notch.historyGet?.().then((saved) => { if (!hist.length && Array.isArray(saved)) hist.push(...saved.slice(-50)); }).catch(() => {});
 let commandView = 0, suggestionView = 0, keyboardNook = false;
 
 // --- sizing: island size is driven by CSS vars and animated with transform-friendly spring easing ---
@@ -889,7 +890,7 @@ inp.addEventListener('keydown', async (e) => {
 async function submitCommand(run = window.notch.cmd) {
   const t = inp.value.trim(); if (!t) return;
   const view = ++commandView; suggestionView++;
-  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([], true); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); } hi = -1; historyDraft = null; inp.value = '';
+  clearTimeout(sugT); clearTimeout(closeT); stopSpeech(); renderChips([], true); if (hist.at(-1) !== t) { hist.push(t); if (hist.length > 50) hist.shift(); window.notch.historyAdd?.(t); } hi = -1; historyDraft = null; inp.value = '';
   out.innerHTML = '<div class="dots" role="status" aria-label="Notch tenker"><i></i><i></i><i></i></div>'; out.scrollTop = 0; isl.classList.add('hasout', 'thinking');
   let r;
   try { r = await run(t); } catch { r = null; }

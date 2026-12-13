@@ -664,6 +664,20 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(450);
       if (!await win.webContents.executeJavaScript(`inp.value === 'time' && inp.selectionStart === 2 && sugList.includes('timer 10 min')`)) { console.error('Returning to a draft with no cached suggestions did not refresh them'); require('electron').app.exit(1); return; }
       await shot('history-refresh');
+      await win.webContents.executeJavaScript(`window.notch.historyAdd('fra forrige økt')`);
+      win.webContents.reload();
+      let reloaded = false;
+      for (let i = 0; i < 40 && !reloaded; i++) { await sleep(250); reloaded = await win.webContents.executeJavaScript(`document.readyState === 'complete' && !!window.notch`).catch(() => false); }
+      if (!reloaded) { console.error('Reload did not finish'); require('electron').app.exit(1); return; }
+      await sleep(400);
+      setOpen(true); await sleep(250);
+      const persisted = await win.webContents.executeJavaScript(`(inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',cancelable:true})), inp.value)`);
+      if (persisted !== 'fra forrige økt') { console.error('History did not survive reload: ' + persisted); require('electron').app.exit(1); return; }
+      const older = await win.webContents.executeJavaScript(`(inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',cancelable:true})), inp.value)`);
+      if (older !== 'timer 10 min') { console.error('Older persisted command missing after reload: ' + older); require('electron').app.exit(1); return; }
+      const backToDraft = await win.webContents.executeJavaScript(`(inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',cancelable:true})), inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',cancelable:true})), inp.value)`);
+      if (backToDraft !== '') { console.error('Reloaded draft was not empty after browsing history: ' + backToDraft); require('electron').app.exit(1); return; }
+      await shot('history-persist');
       console.log('HISTORY QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'calendarread') {
