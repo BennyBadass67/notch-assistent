@@ -948,6 +948,13 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       const hit = await js(`pbar.getBoundingClientRect().toJSON()`);
       const clickAt = (type) => win.webContents.sendInputEvent({ type, x: Math.round(hit.left + hit.width * .6), y: Math.round(hit.top + hit.height / 2), button: 'left', clickCount: 1 });
       clickAt('mouseDown'); await sleep(80);
+      await js(`if (!scrub) throw new Error('Expected drag before Escape');
+        const cancel = new KeyboardEvent('keydown', {key:'Escape',bubbles:true,cancelable:true}); pbar.dispatchEvent(cancel);
+        if (!cancel.defaultPrevented || scrub || mediaNow.pos !== 0) throw new Error('Escape did not cancel the seek');
+        pbar.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',repeat:true,bubbles:true,cancelable:true}));`);
+      clickAt('mouseUp'); await sleep(100);
+      if (!getOpen()) { console.error('Held Escape closed the panel after canceling seek'); require('electron').app.exit(1); return; }
+      clickAt('mouseDown'); await sleep(80);
       await js(`if (!scrub) throw new Error('Expected drag before window blur'); window.dispatchEvent(new Event('blur')); if (scrub || mediaNow.pos !== 0) throw new Error('Window blur did not cancel drag');`);
       clickAt('mouseUp'); await sleep(80);
       clickAt('mouseDown'); await sleep(80);

@@ -865,7 +865,12 @@ async function submitCommand(run = window.notch.cmd) {
   }
 }
 $('closecmd').addEventListener('click', () => { commandView++; suggestionView++; stopSpeech(); window.notch.close(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) { if (scrub) { endScrub(false); return; } if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; } commandView++; suggestionView++; stopSpeech(); window.notch.close(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || e.repeat) return;
+  if (scrub) { e.preventDefault(); cancelSeekPreview(); return; }
+  if (isl.classList.contains('wide')) { if (keyboardNook) window.notch.close(); else wideSet(false); return; }
+  commandView++; suggestionView++; stopSpeech(); window.notch.close();
+});
 $('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && isOpen) acceptSuggestion(b.textContent); });
 layout();
 
