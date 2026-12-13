@@ -637,7 +637,7 @@ function applyMedia(m) {
   updatePauseHold(wasPlaying, playing, on);
   isl.classList.toggle('music', on); isl.classList.toggle('playing', playing);
   document.querySelector('#music [data-c=toggle]').setAttribute('aria-label', playing ? 'Sett på pause' : 'Spill av');
-  if (!on || prevKey !== newKey) cancelSeekPreview();
+  if (!on || prevKey !== newKey) { snapSeekProgress(); cancelSeekPreview(); }
   if (!on) { miniSet(false); clearSneak(); }
   for (const [selector, text] of [['#music .mtt', m.title], ['#music .mta', m.artist]]) {
     const node = document.querySelector(selector); if (node.textContent !== (text || '')) node.textContent = text || '';
@@ -695,7 +695,14 @@ $('lyr').addEventListener('click', (e) => {
   const line = ly.lines[+el.dataset.lt];
   if (line && Number.isFinite(line.t) && seekDuration()) seekTo(line.t);
 });
-let scrub = null;
+let scrub = null, seekSnapFrame = 0;
+function snapSeekProgress() {
+  pbar.classList.add('track-reset');
+  cancelAnimationFrame(seekSnapFrame);
+  seekSnapFrame = requestAnimationFrame(() => {
+    seekSnapFrame = requestAnimationFrame(() => pbar.classList.remove('track-reset'));
+  });
+}
 const seekButtons = [...document.querySelectorAll('#music [data-c=back],#music [data-c=fwd]')];
 function syncSeekControls() {
   const enabled = Boolean(seekDuration());

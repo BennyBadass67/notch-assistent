@@ -493,7 +493,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 /* Seek: extend the hit area without changing mini player geometry. */
 #pbar{touch-action:none}
 #pbar::before{content:"";position:absolute;inset:-7px 0}
-#pbar.scrubbing i{transition:none}
+#pbar:is(.scrubbing,.track-reset) i{transition:none}
 #pbar:focus-visible{outline:2px solid var(--c1);outline-offset:4px}
 #pbar[aria-disabled=true]{cursor:default}
 #pbar .ptip{position:absolute;left:50%;bottom:calc(100% + 9px);transform:translate(-50%,3px) scale(.92);padding:3px 8px;border-radius:8px;background:rgba(22,22,28,.94);box-shadow:0 4px 14px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.09);color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1.2;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .22s var(--spring);z-index:5}
