@@ -354,6 +354,15 @@ function card(c, text) {
     today.onclick = () => { offset = 0; draw(); next.focus({ preventScroll:true }); };
     draw(); return n;
   }
+  if (c.kind === 'np') {
+    const n = el('<div class="card"><div class="npc"><span class="npart"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="#fff" fill-opacity=".92" d="M9 17.5V7l10-2v10.5a2.5 2.5 0 11-1.5-2.3V8.2L10.5 9.5v8a2.5 2.5 0 11-1.5-2.3z"/></svg></span><div class="npt"><div class="nps"></div><div class="nptt"></div><div class="npta"></div></div></div></div>');
+    const art = n.querySelector('.npart');
+    if (c.art) { art.style.backgroundImage = 'url("data:image/jpeg;base64,' + c.art + '")'; art.classList.add('hasart'); }
+    n.querySelector('.nps').textContent = c.status || '';
+    n.querySelector('.nptt').textContent = c.title || '';
+    const artist = c.artist || ''; n.querySelector('.npta').textContent = artist; n.querySelector('.npta').hidden = !artist;
+    return n;
+  }
   if (c.kind === 'big') { const n = el('<div class="card"><div><div class="big"></div><div class="cap"></div></div></div>'); n.querySelector('.big').textContent = c.big; n.querySelector('.cap').textContent = c.small || ''; return n; }
   return null;
 }

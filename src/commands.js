@@ -315,7 +315,7 @@ async function execute(intent, P, state) {
       const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};
       if (!np.title) return { ok: true, text: 'Ingenting spilles akkurat nå.' };
       const st = np.status === 'Playing' ? 'Spiller nå' : np.status === 'Paused' ? 'Pauset' : 'Sist spilt';
-      return { ok: true, text: `${st}: ${np.title}${np.artist ? ' av ' + np.artist : ''}.` };
+      return { ok: true, text: `${st}: ${np.title}${np.artist ? ' av ' + np.artist : ''}.`, card: { kind: 'np', title: np.title, artist: np.artist || '', status: st, art: np.art || '' } };
     }
     case 'countdown': {
       const days = Math.ceil((intent.at - P.now()) / 86400000);

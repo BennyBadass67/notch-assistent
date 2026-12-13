@@ -89,8 +89,9 @@ test('media commands control the player and answer honestly', async () => {
 });
 test('nowplaying', async () => {
   const P = mockP(), st = { timers: [] };
-  P.nowPlaying = () => ({ title: 'Blinding Lights', artist: 'The Weeknd', status: 'Playing' });
+  P.nowPlaying = () => ({ title: 'Blinding Lights', artist: 'The Weeknd', status: 'Playing', art: 'QUJD' });
   let r = await execute(parse('hva spilles'), P, st); assert.match(r.text, /Spiller nå: Blinding Lights av The Weeknd/);
+  assert.deepStrictEqual(r.card, { kind: 'np', title: 'Blinding Lights', artist: 'The Weeknd', status: 'Spiller nå', art: 'QUJD' });
   P.nowPlaying = () => ({});
   r = await execute(parse('hva spilles'), P, st); assert.match(r.text, /Ingenting spilles/);
 });
