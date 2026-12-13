@@ -45,6 +45,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await sleep(700); if (!getFull() || getFull().isDestroyed()) { console.log('Cover did not open full player'); require('electron').app.exit(1); return; }
       console.log('ART BUTTON QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'panelfocus') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650);
+      if (!await js(`inp.focus(); content.inert && document.activeElement !== inp`)) { console.error('Collapsed panel still accepts focus'); require('electron').app.exit(1); return; }
+      setOpen(true); await sleep(800);
+      if (!await js(`!content.inert && document.activeElement === inp`)) { console.error('Open panel did not get command focus'); require('electron').app.exit(1); return; }
+      await shot('panel-focus-open');
+      setOpen(false,true,'note'); await sleep(700);
+      if (!await js(`!content.inert && document.activeElement.dataset.t === 'note'`)) { console.error('Keyboard Nook lost tab focus'); require('electron').app.exit(1); return; }
+      setOpen(false); await sleep(650);
+      if (!await js(`inp.focus(); content.inert && document.activeElement !== inp`)) { console.error('Closed panel regained focus'); require('electron').app.exit(1); return; }
+      console.log('PANEL FOCUS QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'focusretry') {
       await sleep(650);
       const originalFocus = win.webContents.focus, originalIsFocused = win.isFocused;

@@ -48,6 +48,8 @@ function setSize(w, h, r) {
   if (r !== sizeRadius) { sizeRadius = r; isl.style.setProperty('--r', r + 'px'); }
 }
 function layout() {
+  const inert = !isOpen && !isl.classList.contains('mini') && !isl.classList.contains('wide');
+  if (content.inert !== inert) content.inert = inert;
   if (isl.classList.contains('pop') && !isOpen) setSize(250, Math.max(40, look.ih + 8), 22);
   else if (isOpen) setSize(look.width, Math.min(430, content.offsetHeight), look.radius);
   else if (isl.classList.contains('sneak')) setSize(290, Math.min(120, content.offsetHeight + 6), 22);
