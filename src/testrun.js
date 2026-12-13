@@ -831,7 +831,17 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`pbar.dispatchEvent(new PointerEvent('pointercancel'));
         if (scrub || mediaNow.pos !== 0) throw new Error('Canceled drag changed playback');`);
       pointer('mouseUp', .25);
-      console.log('SCRUB QA: preview, release, cancel and keyboard passed');
+      const hover = (fraction) => win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(left + width * fraction), y: Math.round(top + height / 2), button: 'none' });
+      hover(.5); await sleep(350);
+      await js(`const tip = pbar.querySelector('.ptip');
+        if (tip.textContent !== '1:40') throw new Error('Hover tip time wrong: ' + tip.textContent);
+        if (getComputedStyle(tip).opacity !== '1') throw new Error('Hover tip not visible');
+        const br = pbar.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+        if (Math.abs(tr.left + tr.width / 2 - (br.left + br.width / 2)) > 6) throw new Error('Hover tip not centered over cursor');`);
+      await shot('seek-hover-tip');
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(left), y: Math.round(top + 90), button: 'none' }); await sleep(350);
+      await js(`if (getComputedStyle(pbar.querySelector('.ptip')).opacity !== '0') throw new Error('Hover tip stayed visible after leaving');`);
+      console.log('SCRUB QA: preview, release, cancel, keyboard and hover tip passed');
       require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'musicgap') {

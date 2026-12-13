@@ -624,6 +624,16 @@ function mixState() { document.querySelector('#music .mx[data-c=shuffle]').class
 setInterval(mixState, 600);
 document.querySelector('#music .art').addEventListener('click', (e) => { e.stopPropagation(); window.notch.fullOpen(); });
 const pbar = $('pbar'), pfill = $('pfill');
+const ptip = pbar.querySelector('.ptip');
+function tipAt(clientX) {
+  const d = seekDuration(), r = pbar.getBoundingClientRect();
+  if (!d || !r.width) return;
+  const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+  ptip.textContent = mm(ratio * d);
+  const half = ptip.offsetWidth / 2 + 3;
+  ptip.style.left = Math.max(half, Math.min(r.width - half, ratio * r.width)) + 'px';
+}
+pbar.addEventListener('pointermove', (e) => tipAt(e.clientX));
 let scrub = null;
 const seekButtons = [...document.querySelectorAll('#music [data-c=back],#music [data-c=fwd]')];
 function syncSeekControls() {
@@ -651,6 +661,11 @@ function renderProgress() {
   if (pfill.style.width !== width) pfill.style.width = width;
   if (mediaElapsed.textContent !== elapsed) mediaElapsed.textContent = elapsed;
   if (mediaRemaining.textContent !== endLabel) mediaRemaining.textContent = endLabel;
+  if (document.activeElement === pbar && !scrub && d) {
+    ptip.textContent = elapsed;
+    const r = pbar.getBoundingClientRect(), half = ptip.offsetWidth / 2 + 3;
+    if (r.width) ptip.style.left = Math.max(half, Math.min(r.width - half, p / d * r.width)) + 'px';
+  }
 }
 function scrubAt(clientX) {
   const r = pbar.getBoundingClientRect();
