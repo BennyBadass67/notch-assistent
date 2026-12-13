@@ -658,6 +658,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (sugList[0] !== 'minn meg på å lese' || !$('chips').classList.contains('matches')) throw new Error('Down did not restore draft suggestions');
       })()`);
       await sleep(350); if (!getOpen()) throw new Error('Escape during text composition closed the island'); await shot('history-draft');
+      await win.webContents.executeJavaScript(`inp.value = 'time'; renderChips([]); inp.setSelectionRange(2,2);
+        inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',cancelable:true}));
+        inp.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',cancelable:true}));`);
+      await sleep(450);
+      if (!await win.webContents.executeJavaScript(`inp.value === 'time' && inp.selectionStart === 2 && sugList.includes('timer 10 min')`)) { console.error('Returning to a draft with no cached suggestions did not refresh them'); require('electron').app.exit(1); return; }
+      await shot('history-refresh');
       console.log('HISTORY QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'calendarread') {

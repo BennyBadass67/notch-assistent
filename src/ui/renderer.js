@@ -876,6 +876,7 @@ inp.addEventListener('keydown', async (e) => {
       inp.setSelectionRange(historyDraft.start, historyDraft.end, historyDraft.direction);
       renderChips(historyDraft.suggestions);
       historyDraft = null;
+      if (!sugList.length && inp.value.trim()) sugT = setTimeout(() => refreshSuggestions(), 70);
     } else {
       inp.value = hist[hist.length - 1 - hi] || '';
       inp.setSelectionRange(inp.value.length, inp.value.length);
