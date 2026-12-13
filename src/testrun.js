@@ -74,6 +74,21 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       win.webContents.focus = originalFocus; win.isFocused = originalIsFocused;
       console.log('FOCUS RETRY QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'speechsyncedselection') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(800);
+      await js(`window.originalAudio = Audio;
+        window.Audio = class { constructor() { window.qaAudio = this; this.currentTime = 1; this.duration = 2; } play() { return Promise.resolve(); } pause() {} };
+        window.qaSpoken = speakSubtitled('Dette er hele svaret.',{ok:true,text:'Dette er hele svaret.'},{
+          ttsPieces: async text => [text], ttsChunk: async () => ({ok:true,audio:new Uint8Array(1),words:[{t:0,text:'Dette'},{t:10,text:'er'},{t:20,text:'hele'},{t:30,text:'svaret.'}]})
+        }); void 0;`);
+      await sleep(450);
+      if (!await js(`speaking && out.textContent === 'Dette er hele svaret.'`)) { console.error('Timed subtitle did not render'); require('electron').app.exit(1); return; }
+      await js(`(() => { out.focus({preventScroll:true}); const range = document.createRange(); range.selectNodeContents(out.querySelector('.sub')); getSelection().removeAllRanges(); getSelection().addRange(range); qaAudio.ended = true; qaAudio.onended(); })(); qaSpoken`);
+      if (!await js(`!speaking && getSelection().toString() === 'Dette er hele svaret.'`)) { console.error('Completing timely speech cleared the selection'); require('electron').app.exit(1); return; }
+      await sleep(400); await shot('speech-synced-selection'); await js(`window.Audio = originalAudio; void 0;`);
+      console.log('SYNCED SPEECH SELECTION QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'speechslow' || process.env.NOTCH_ONLY === 'speechselect') {
       const withAudio = process.env.NOTCH_ONLY === 'speechselect';
       const js = text => win.webContents.executeJavaScript(text);
