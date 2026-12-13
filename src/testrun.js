@@ -807,6 +807,8 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('scrub-preview');
       pointer('mouseUp', .75); await sleep(150);
       await js(`if (scrub || Math.abs(mediaNow.pos-150) > 2) throw new Error('Mouse release did not commit seek');
+        const ctrlHome = new KeyboardEvent('keydown',{key:'Home',ctrlKey:true,cancelable:true}); pbar.dispatchEvent(ctrlHome);
+        if (ctrlHome.defaultPrevented || Math.abs(mediaNow.pos-150) > 2) throw new Error('Modifier shortcut changed playback');
         pbar.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}));
         if (mediaNow.pos !== 0 || pbar.getAttribute('aria-valuenow') !== '0') throw new Error('Keyboard seek failed');`);
       pointer('mouseDown', .25); await sleep(100);

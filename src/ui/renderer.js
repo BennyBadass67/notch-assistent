@@ -679,7 +679,7 @@ pbar.addEventListener('lostpointercapture', () => endScrub(false));
 pbar.addEventListener('click', (e) => e.stopPropagation());
 pbar.addEventListener('keydown', (e) => {
   const movement = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
-  if (!seekDuration() || !(e.key in movement || e.key === 'Home' || e.key === 'End')) return;
+  if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !seekDuration() || !(Object.hasOwn(movement, e.key) || e.key === 'Home' || e.key === 'End')) return;
   e.preventDefault();
   seekTo(e.key === 'Home' ? 0 : e.key === 'End' ? mediaNow.dur : curPos() + movement[e.key]);
   renderProgress();
