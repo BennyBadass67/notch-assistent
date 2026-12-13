@@ -515,7 +515,18 @@ function showPreview() {
 }
 window.notch.on('preview', showPreview);
 window.notch.on('config', (c) => { if (c.look) applyLook(c.look); if (c.media) window.__media(c.media); syncMutePill(c.volume); if (c.customApps) { customApps = c.customApps; renderApps(); } showIdle = c.showIdle; speakOn = c.speak; applyHidden(); });
-window.notch.on('toast', ({ title, body, speak: sp, ms, hello }) => { out.innerHTML = ''; if (hello) { out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>'; const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast'); } else words(out, title + ': ' + body, 'toast'); isl.classList.add('hasout'); if (sp) speak(body); scheduleClose(ms || 6000); });
+function showToast({ title, body, speak: sp, ms, hello }) {
+  stopSpeech();
+  out.innerHTML = ''; out.scrollTop = 0;
+  if (hello) {
+    out.innerHTML = '<div class="hello">hello</div><div class="hs">Velkommen til Notch</div>';
+    const d = document.createElement('div'); d.className = 'hb'; out.appendChild(d); words(d, body, 'toast');
+  } else words(out, title + ': ' + body, 'toast');
+  isl.classList.remove('thinking'); isl.classList.add('hasout');
+  if (sp) speak(body);
+  scheduleClose(ms || 6000);
+}
+window.notch.on('toast', showToast);
 function focusInputIfUnfocused() {
   if (isOpen && (!document.activeElement || document.activeElement === document.body)) inp.focus({ preventScroll: true });
 }
@@ -866,6 +877,7 @@ async function submitCommand(run = window.notch.cmd) {
   let r;
   try { r = await run(t); } catch { r = null; }
   if (!isOpen || view !== commandView) return;
+  clearTimeout(closeT);
   if (!r) r = { ok: false, text: 'Fikk ikke svar fra Notch. Prøv igjen.' };
   if (r.nook) { window.notch.openNook(r.nookTab); return; }
   if (r.updating && updActive) { isl.classList.remove('thinking'); updCard(updActive); return; }

@@ -126,6 +126,18 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (!await js(`out.textContent === slowText && !speaking`)) { console.error('Failed audio erased answer'); require('electron').app.exit(1); return; }
       console.log('SPEECH SLOW QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'toastlifecycle') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(650); setOpen(true); await sleep(700);
+      await js(`inp.value = 'test'; window.qaPending = submitCommand(() => new Promise(done => window.qaAnswer = done)); void 0;`);
+      await js(`showToast({title:'Timer',body:'Ferdig',ms:450});
+        if (isl.classList.contains('thinking') || out.textContent !== 'Timer: Ferdig') throw new Error('Toast left the island in thinking state');
+        qaAnswer({ok:false,text:'Det nye svaret.'}); qaPending`);
+      await sleep(650);
+      if (!getOpen() || !await js(`out.textContent === 'Det nye svaret.'`)) { console.error('Timer toast closed a newer answer'); require('electron').app.exit(1); return; }
+      await shot('toast-keeps-answer');
+      console.log('TOAST LIFECYCLE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'previewlifecycle') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650); setOpen(true); await sleep(700);
