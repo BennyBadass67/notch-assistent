@@ -608,7 +608,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #island #pbar:not([aria-disabled=true]):is(:hover,.scrubbing){background:rgba(255,255,255,.27)}
 #island.mini #pbar:not([aria-disabled=true]):is(:hover,.scrubbing) i{background:rgba(255,255,255,.84)}
 
-.npc{display:flex;align-items:center;gap:14px;padding:4px 0}
+.npc{display:flex;align-items:center;gap:14px;padding:4px 6px;margin:0 -6px;border-radius:14px;cursor:pointer;transition:background .18s}
+.npc:hover{background:rgba(255,255,255,.06)}
+.npc:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
 .npc .npart{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,var(--c1),var(--c2) 55%,var(--c3));box-shadow:0 10px 26px -8px var(--c2),inset 0 1px 0 rgba(255,255,255,.4)}
 .npc .npart.hasart{background-color:#111;background-size:cover;background-position:center;box-shadow:0 12px 30px -8px var(--c2),inset 0 0 0 1px rgba(255,255,255,.12)}
 .npc .npart.hasart svg{display:none}

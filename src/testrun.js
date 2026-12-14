@@ -1111,6 +1111,16 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
         if (card.querySelector('.nptt').textContent !== 'Hjem' || card.querySelector('.npta').textContent !== 'Testartist B' || card.querySelector('.nps').textContent !== 'Spiller nå') throw new Error('Card fields wrong');
       })()`);
       await sleep(400); await shot('nowplaying-card');
+      await js(`out.querySelector('.npc').click();`);
+      await sleep(250);
+      if (!await js(`!isl.classList.contains('hasout') && !out.firstChild && getComputedStyle(document.querySelector('#music')).display !== 'none'`)) { console.error('Now-playing card did not open the player view'); require('electron').app.exit(1); return; }
+      await shot('nowplaying-card-open');
+      await js(`(async () => { inp.value = 'hva spilles';
+        await submitCommand(async () => ({ ok: true, text: 'Spiller nå: Hjem av Testartist B.', card: { kind: 'np', title: 'Hjem', artist: 'Testartist B', status: 'Spiller nå', art: '' } }));
+        const box = out.querySelector('.npc');
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+        if (isl.classList.contains('hasout')) throw new Error('Keyboard activation did not open the player view');
+      })()`);
       await js(`(async () => { inp.value = 'hva spilles';
         await submitCommand(async () => ({ ok: true, text: 'Sist spilt: Hjem.', card: { kind: 'np', title: 'Hjem', artist: '', status: 'Sist spilt', art: '' } }));
         const card = out.querySelector('.npc');

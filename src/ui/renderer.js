@@ -356,6 +356,11 @@ function card(c, text) {
   }
   if (c.kind === 'np') {
     const n = el('<div class="card"><div class="npc"><span class="npart"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="#fff" fill-opacity=".92" d="M9 17.5V7l10-2v10.5a2.5 2.5 0 11-1.5-2.3V8.2L10.5 9.5v8a2.5 2.5 0 11-1.5-2.3z"/></svg></span><div class="npt"><div class="nps"></div><div class="nptt"></div><div class="npta"></div></div></div></div>');
+    const box = n.querySelector('.npc');
+    box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', 'Vis spilleren');
+    const reveal = () => { isl.classList.remove('thinking', 'hasout'); out.replaceChildren(); layout(); };
+    box.addEventListener('click', reveal);
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reveal(); } });
     const art = n.querySelector('.npart');
     if (c.art) { art.style.backgroundImage = 'url("data:image/jpeg;base64,' + c.art + '")'; art.classList.add('hasart'); }
     n.querySelector('.nps').textContent = c.status || '';
