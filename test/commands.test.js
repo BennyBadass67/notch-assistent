@@ -275,3 +275,15 @@ test('shuffle and repeat commands toggle with honest state replies', async () =>
   r = await execute(parse('bland'), P, st); assert.match(r.text, /Ingenting spilles/);
   assert.deepStrictEqual(sent, ['shuffle', 'repeat', 'shuffle', 'repeat']);
 });
+
+test('small talk answers instantly without AI', async () => {
+  assert.deepStrictEqual(parse('hei'), { type: 'greet', g: 'hei' });
+  assert.deepStrictEqual(parse('hei notch'), { type: 'greet', g: 'hei' });
+  assert.deepStrictEqual(parse('tusen takk'), { type: 'greet', g: 'takk' });
+  assert.deepStrictEqual(parse('god natt'), { type: 'greet', g: 'natt' });
+  const P = mockP(), st = { timers: [] }; let asked = 0; P.ask = async () => { asked++; return { ok: true, text: 'ai' }; };
+  let r = await execute(parse('hei'), P, st); assert.strictEqual(r.text, 'Hei! Hva kan jeg hjelpe deg med?'); assert.strictEqual(r.speak, true);
+  r = await execute(parse('takk'), P, st); assert.strictEqual(r.text, 'Bare hyggelig!');
+  r = await execute(parse('god natt'), P, st); assert.strictEqual(r.text, 'God natt! Sov godt.');
+  assert.strictEqual(asked, 0);
+});

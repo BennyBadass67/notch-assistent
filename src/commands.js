@@ -220,6 +220,11 @@ function parse(input, now) {
   { const sq = mathExpr.match(/^kvadratrotaav([\d.]+)$/); if (sq) return { type: 'math', expr: '(' + sq[1] + ')**0.5' }; }
   if (/^[\d+\-*/().%^]+$/.test(mathExpr) && /\d\s*[+\-*/%^]\s*[\d(]/.test(mathExpr)) return { type: 'math', expr: mathExpr.replace(/\^/g, '**') };
 
+  // --- fast local small talk (no AI round trip) ---
+  if (/^(hei|hallo|yo|halla|heisann|hey|hi|god morgen|god kveld|god dag)( notch)?$/.test(t)) return { type: 'greet', g: 'hei' };
+  if (/^(takk|tusen takk|mange takk|thanks|thank you)( notch)?$/.test(t)) return { type: 'greet', g: 'takk' };
+  if (/^god natt( notch)?$/.test(t)) return { type: 'greet', g: 'natt' };
+
   return { type: 'ask', text: raw };
 }
 
@@ -390,6 +395,10 @@ async function execute(intent, P, state) {
       return { ok: true, text: disp + ' = ' + s, card: { kind: 'big', big: s, small: disp } };
     }
     case 'control': return P.control ? await P.control(intent) : { ok: false, text: 'Skjermstyring er ikke tilgjengelig.' };
+    case 'greet': {
+      const text = { hei: 'Hei! Hva kan jeg hjelpe deg med?', takk: 'Bare hyggelig!', natt: 'God natt! Sov godt.' }[intent.g] || 'Hei!';
+      return { ok: true, text, speak: true };
+    }
     case 'say': return { ok: true, text: intent.text, speak: true };
     case 'ask': return await P.ask(intent.text);
   }
