@@ -186,8 +186,8 @@ function parse(input, now) {
   if (/^(?:fortsett|spill (?:videre|igjen|av)|sett i gang)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
 
   // --- time/date ---
-  if (/^(hva er )?(klokka|klokken|tiden)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
-  if (/^(hvilken dag|hva er datoen|dato|hvilken dato|hva er det for dag)/.test(t) || /^(hva|hvilken) dag er det/.test(t)) return { type: 'date' };
+  if (/^(hva er )?(klokka|klokken|tiden|klokkeslett|klokkeslettet)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
+  if (/^(hvilken dag|hva er datoen|dato|hvilken dato|hva er det for dag|hva er dagen i dag|hvilken dag er det i dag)/.test(t) || /^(hva|hvilken) dag er det/.test(t)) return { type: 'date' };
 
   // --- find files ---
   if ((m = t.match(/^(?:finn|søk etter|let etter|hvor er)(?: filen| filer| fil| mappen| mappe)?(?: som heter| med navn| som inneholder)?\s+(.+?)(?: på pc(?:-?en)?(?: min)?)?$/)) &&
