@@ -1,10 +1,10 @@
 {
  "name": "notch-assistent",
- "version": "0.99.84",
+ "version": "0.99.85",
  "description": "Notch assistent",
  "main": "src/main.js",
  "scripts": {
-  "test": "node --test test/*.test.js",
+  "test": "node --test test/*.test.js && node --check src/main.js && node --check src/testrun.js && node --check src/ui/renderer.js && node --check src/preload.js",
   "start": "electron .",
   "dist": "electron-builder --win --x64 --publish never"
  },
