@@ -217,3 +217,15 @@ test('canceling a timer by label matches exactly, fuzzily and honestly', async (
   r = await execute(parse('avbryt timeren for ovnen'), P, state);
   assert.match(r.text, /Fant ingen aktiv timer/);
 });
+
+test('screenshot command saves, copies and shows the file', async () => {
+  assert.deepStrictEqual(parse('ta skjermbilde'), { type: 'screenshot' });
+  assert.deepStrictEqual(parse('ta et skjermbilde'), { type: 'screenshot' });
+  const P = mockP(), st = { timers: [] };
+  P.screenshot = async () => 'C:\\\\Bilder\\\\skjermbilde-1.png';
+  let r = await execute(parse('ta skjermbilde'), P, st);
+  assert.match(r.text, /lagret og kopiert/); assert.deepStrictEqual(r.files, ['C:\\\\Bilder\\\\skjermbilde-1.png']);
+  P.screenshot = async () => null;
+  r = await execute(parse('ta skjermbilde'), P, st);
+  assert.match(r.text, /Fikk ikke tatt skjermbilde/);
+});

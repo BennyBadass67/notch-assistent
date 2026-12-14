@@ -204,6 +204,7 @@ function parse(input, now) {
     return { type: 'app-guess', name: target };
   }
   if ((m = t.match(/^(?:lås|lås pc(?:-?en)?|lås skjermen)$/))) return { type: 'lock' };
+  if (/^(ta( et| en)? (skjermbilde|skjermdump)|skjermbilde|skjermdump)$/.test(t)) return { type: 'screenshot' };
 
   // --- math ---
   const mathExpr = t.replace(/,/g, '.').replace(/\bganger\b|×/g, '*').replace(/\bdelt på\b|÷/g, '/').replace(/\bpluss\b/g, '+').replace(/\bminus\b/g, '-').replace(/^hva er |^regn ut |^= ?/g, '').replace(/\s+/g, '');
@@ -352,6 +353,12 @@ async function execute(intent, P, state) {
       return { ok: true, text: `Fant ${files.length} treff:`, files: files.slice(0, 6) };
     }
     case 'lock': await P.lock(); return { ok: true, text: 'Låser PC-en.' };
+    case 'screenshot': {
+      if (!P.screenshot) return { ok: false, text: 'Skjermbilde er ikke tilgjengelig.' };
+      const file = await P.screenshot();
+      if (!file) return { ok: false, text: 'Fikk ikke tatt skjermbilde.' };
+      return { ok: true, text: 'Skjermbilde lagret og kopiert til utklippstavlen.', files: [file] };
+    }
     case 'math': {
       const v = safeMath(intent.expr);
       if (v == null) return { ok: false, text: 'Fikk ikke regnet ut det.' };

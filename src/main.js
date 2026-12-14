@@ -164,7 +164,21 @@ function applyCfg(prev) {
   if (tray) tray.setContextMenu(buildMenu());
 }
 
-const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, nowPlaying: () => lastMedia, mediaCmd: (c) => { try { if (media) media.cmd(c); } catch {} }, ask: async (t, o) => {
+const P = Object.assign({}, platform, { openFull: () => openFull(), portal: async () => { const r = await showPair(); return r ? { url: r.url, pin: r.pin } : null; }, notify, nowPlaying: () => lastMedia,
+  screenshot: async () => {
+    try {
+      const d = screen.getPrimaryDisplay(); const scale = d.scaleFactor || 1;
+      const srcs = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.max(640, Math.round(d.size.width * scale)), height: Math.max(360, Math.round(d.size.height * scale)) } });
+      const s = srcs.find(x => String(x.display_id) === String(d.id)) || srcs[0];
+      if (!s || s.thumbnail.isEmpty()) return null;
+      const dir = path.join(app.getPath('pictures'), 'Notch-skjermbilder'); fs.mkdirSync(dir, { recursive: true });
+      const file = path.join(dir, 'skjermbilde-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png');
+      fs.writeFileSync(file, s.thumbnail.toPNG());
+      try { clipboard.writeImage(s.thumbnail); } catch {}
+      log('screenshot saved', file);
+      return file;
+    } catch (e) { log('screenshot failed', e.message); return null; }
+  }, mediaCmd: (c) => { try { if (media) media.cmd(c); } catch {} }, ask: async (t, o) => {
   if (!cfg.aiEnabled) return { ok: false, text: 'AI er slått av i innstillinger. Faste kommandoer virker fortsatt.' };
   const d = new Date(); const ctxParts = ['Brukeren heter Benjamin, 15 år, fra Norge.', 'Nå: ' + d.toLocaleString('nb-NO', { dateStyle: 'full', timeStyle: 'short' }) + '.'];
   if (memory) { const o = memory.open().slice(0, 6).map(n => n.text); const nb = (memory.d.nb || []).slice(-6).map(n => n.t); if (o.length) ctxParts.push('Ting han vil huske: ' + o.join('; ') + '.'); if (nb.length) ctxParts.push('Notater: ' + nb.join('; ') + '.'); }

@@ -1260,6 +1260,16 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (!await js(`inp.placeholder.startsWith('Prøv «') || inp.placeholder === 'Spør Notch om hva som helst'`)) { console.error('Placeholder broke after clearing'); require('electron').app.exit(1); return; }
       console.log('PLACEHOLDER QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'screenshotcmd') {
+      await sleep(650); setOpen(true); await sleep(300);
+      const js = (t) => win.webContents.executeJavaScript(t);
+      await js(`inp.value = 'ta skjermbilde';`);
+      await js(`submitCommand()`); await sleep(2500);
+      const state = await js(`({ text: out.textContent, file: !!out.querySelector('.file') })`);
+      if (!state.text.includes('lagret og kopiert') || !state.file) { console.error('Screenshot command failed: ' + state.text); require('electron').app.exit(1); return; }
+      await shot('screenshot-cmd');
+      console.log('SCREENSHOT QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'overview') {
       await sleep(600); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`inp.value = 'dagen min';`);
