@@ -7,6 +7,8 @@ const cases = [
   ['gå til vg.no', { type: 'url', url: 'https://vg.no' }],
   ['åpne kalkulator', { type: 'app', app: 'calc' }],
   ['åpne roblox studio', { type: 'app', app: 'roblox-studio' }],
+  ['åpne teams', { type: 'app', app: 'msteams:' }],
+  ['gå til classroom', { type: 'url', url: 'https://classroom.google.com' }],
   ['åpne noe rart', { type: 'app-guess', name: 'noe rart' }],
   ['volum 40', { type: 'volume', op: 'set', value: 40 }],
   ['sett volumet til 25%', { type: 'volume', op: 'set', value: 25 }],

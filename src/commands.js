@@ -16,6 +16,7 @@ const APPS = {
   'minecraft': 'minecraft-launcher:', 'epic games': 'com.epicgames.launcher:', obs: 'obs64', 'task view': 'explorer',
   roblox: 'roblox', 'roblox studio': 'roblox-studio',
   word: 'winword', excel: 'excel', powerpoint: 'powerpnt',
+  teams: 'msteams:', onenote: 'onenote:', whatsapp: 'whatsapp:', zoom: 'zoommtg:',
   kamera: 'microsoft.windows.camera:', klokke: 'ms-clock:',
 };
 
@@ -25,6 +26,7 @@ const SITES = {
   vg: 'https://www.vg.no', nrk: 'https://www.nrk.no', finn: 'https://www.finn.no', chatgpt: 'https://chatgpt.com',
   instagram: 'https://www.instagram.com', twitch: 'https://www.twitch.tv', netflix: 'https://www.netflix.com',
   wikipedia: 'https://no.wikipedia.org', kart: 'https://maps.google.com', maps: 'https://maps.google.com',
+  classroom: 'https://classroom.google.com', 'google classroom': 'https://classroom.google.com', fronter: 'https://fronter.com',
   yr: 'https://www.yr.no', snapchat: 'https://web.snapchat.com', discord: 'https://discord.com/app',
 };
 
