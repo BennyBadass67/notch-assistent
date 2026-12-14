@@ -138,6 +138,7 @@ function parse(input, now) {
     const mm = m[1].match(/^(.+?)\s+om\s+(.+)$/);
     if (mm) { const d = parseDuration(mm[2]); if (d) return { type: 'timer', ms: d, label: mm[1].replace(/^å /, '') }; }
   }
+  { const m = /^(?:avbryt|stopp|slett)(?: (?:timeren|timer|påminnelsen|påminnelse))?(?: (?:om|for|på)) (.+)$/.exec(t); if (m) return { type: 'timer-cancel', label: m[1].replace(/^å /, '') }; }
   if (/^(avbryt|stopp|slett) (alle )?(timere|timeren|timer|påminnelser)$/.test(t)) return { type: 'timer-cancel' };
   // --- stopwatch ---
   if (/^(?:start|sett i gang)(?: en)? stoppeklokke[na]?$/.test(t)) return { type: 'sw-start' };
@@ -251,11 +252,11 @@ async function execute(intent, P, state) {
       return { ok: true, text: txt, card: { kind: 'timer', ms: intent.ms, label: intent.label || '' } };
     }
     case 'timer-cancel': {
-      const hit = intent.id !== undefined ? state.timers.filter(x => x.id === intent.id) : intent.label ? state.timers.filter(x => String(x.label).toLowerCase() === intent.label.toLowerCase()) : state.timers;
+      const hit = intent.id !== undefined ? state.timers.filter(x => x.id === intent.id) : intent.label ? (() => { const want = intent.label.toLowerCase(); const exact = state.timers.filter(x => String(x.label).toLowerCase() === want); if (exact.length) return exact; return state.timers.filter(x => { const l = String(x.label).toLowerCase(); return l.includes(want) || want.includes(l); }); })() : state.timers;
       if (!hit.length && intent.id !== undefined) return { ok: false, text: 'Timeren er ikke lenger aktiv.' };
-      if (!hit.length) return { ok: true, text: intent.label ? 'Ingen aktiv fokusøkt.' : 'Ingen aktive timere.' };
+      if (!hit.length) return { ok: true, text: intent.label === 'Fokus' ? 'Ingen aktiv fokusøkt.' : intent.label ? `Fant ingen aktiv timer for «${intent.label}».` : 'Ingen aktive timere.' };
       hit.forEach(x => P.clearTimer(x.handle)); state.timers = state.timers.filter(x => !hit.includes(x));
-      return { ok: true, text: intent.label ? 'Fokusøkten er avbrutt.' : `Avbrøt ${hit.length} timer${hit.length === 1 ? '' : 'e'}.` };
+      return { ok: true, text: intent.label === 'Fokus' ? 'Fokusøkten er avbrutt.' : intent.label ? `Avbrøt «${hit[0].label}».` : `Avbrøt ${hit.length} timer${hit.length === 1 ? '' : 'e'}.` };
     }
     case 'timer-list': {
       if (!state.timers.length) return { ok: true, text: 'Ingen aktive timere.' };

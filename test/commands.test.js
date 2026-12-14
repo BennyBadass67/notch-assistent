@@ -202,3 +202,18 @@ test('canceling a timer by id leaves any timer with the same label running', asy
   assert.deepEqual(cleared, [a.handle]);
   assert.equal((await execute({type:'timer-cancel', id:a.id}, P, state)).ok, false);
 });
+
+test('canceling a timer by label matches exactly, fuzzily and honestly', async () => {
+  assert.deepStrictEqual(parse('avbryt timeren for ovnen'), { type: 'timer-cancel', label: 'ovnen' });
+  assert.deepStrictEqual(parse('stopp påminnelsen om å drikke vann'), { type: 'timer-cancel', label: 'drikke vann' });
+  const P = mockP(), state = { timers: [] }, cleared = [];
+  P.clearTimer = id => cleared.push(id);
+  await execute({type:'timer', ms:600000, label:'drikke vann'}, P, state);
+  await execute({type:'timer', ms:900000, label:'ovnen'}, P, state);
+  let r = await execute(parse('avbryt timeren for ovnen'), P, state);
+  assert.strictEqual(r.text, 'Avbrøt «ovnen».'); assert.strictEqual(state.timers.length, 1);
+  r = await execute(parse('stopp påminnelsen om å drikke vann'), P, state);
+  assert.strictEqual(r.text, 'Avbrøt «drikke vann».'); assert.strictEqual(state.timers.length, 0);
+  r = await execute(parse('avbryt timeren for ovnen'), P, state);
+  assert.match(r.text, /Fant ingen aktiv timer/);
+});
