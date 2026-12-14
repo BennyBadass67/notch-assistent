@@ -445,6 +445,8 @@ async function handle(text) {
   { const cm = /^(?:slå|skru)\s+(på|av)\s+(?:avrundede\s+)?(?:skjerm)?hjørner$|^(?:avrundede\s+)?(?:skjerm)?hjørner\s+(på|av)$/.exec(tl); if (cm) { cfg.corners = (cm[1] || cm[2]) === 'på'; saveCfg(); applyCorners(); return { ok: true, text: cfg.corners ? 'Avrundede nedre skjermhjørner er på.' : 'Avrundede skjermhjørner er av.' }; } }
   if (/^(\/)?kopier feillogg$/.test(tl)) { const n = copyUpdateLog(); return { ok: true, text: `Feillogg kopiert (${n} tegn).` }; }
   if (/^(\/)?(versjon|hvilken versjon)$/.test(tl)) return { ok: true, text: 'Notch v' + app.getVersion() + (updater ? ' · ' + describe(updater.snapshot()) : '') };
+  if (/^(\/)?(avslutt notch|avslutt appen|lukk notch|slå av notch|quit notch)$/.test(tl)) { setTimeout(() => app.quit(), 600); return { ok: true, text: 'Avslutter Notch. Start den igjen fra Start-menyen.' }; }
+  if (/^(\/)?(start notch på nytt|restart notch|start på nytt|omstart)$/.test(tl)) { setTimeout(() => { app.relaunch(); app.quit(); }, 600); return { ok: true, text: 'Starter Notch på nytt.' }; }
   if (/^(\/)?(innstillinger|settings|åpne innstillinger|åpne innstillinger for notch)$/.test(tl)) { openSettings(); return { ok: true, text: 'Åpner innstillinger.' }; }
   const intent = parse(text);
   if (!intent) return { ok: false, text: '' };

@@ -1306,6 +1306,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       if (t3 === t2) { console.error('Pupils did not track a third pointer position'); require('electron').app.exit(1); return; }
       console.log('EYES QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'quitcmd') {
+      await sleep(650); setOpen(true); await sleep(300);
+      await win.webContents.executeJavaScript(`inp.value = 'avslutt notch'; submitCommand();`);
+      await sleep(400);
+      const text = await win.webContents.executeJavaScript(`out.textContent`).catch(() => '');
+      if (!String(text).includes('Avslutter')) { console.error('Quit command did not answer first'); require('electron').app.exit(1); return; }
+      await sleep(2500);
+      console.error('App did not quit after avslutt notch'); require('electron').app.exit(1);
+    }
     if (process.env.NOTCH_ONLY === 'overview') {
       await sleep(600); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`inp.value = 'dagen min';`);
