@@ -5,13 +5,13 @@ function parse(lrc) {
   const out = [];
   for (const ln of String(lrc || '').split(/\r?\n/)) {
     const m = ln.match(/^((?:\[\d+:\d+(?:\.\d+)?\])+)\s*(.*)$/); if (!m) continue;
-    for (const t of m[1].matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)) out.push({ t: +t[1] * 60 + parseFloat(t[2]), s: m[2].trim() });
+    for (const t of m[1].matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)) { const text = m[2].trim(); if (text) out.push({ t: +t[1] * 60 + parseFloat(t[2]), s: text }); }
   }
   return out.sort((a, b) => a.t - b.t);
 }
 const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+-\s+.*$/, ' ').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 const firstArtist = (a) => norm(String(a || '').split(/,|&| feat\.? | x /i)[0]);
-async function j(url) { const c = new AbortController(); const to = setTimeout(() => c.abort(), 6000); try { const r = await fetch(url, { signal: c.signal, headers: { 'User-Agent': 'Notch/0.40 (https://github.com/BennyBadass67/notch-assistent)' } }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(to); } }
+async function j(url) { const c = new AbortController(); const to = setTimeout(() => c.abort(), 6000); try { const r = await fetch(url, { signal: c.signal, headers: { 'User-Agent': 'Notch/' + require('../package.json').version + ' (https://github.com/BennyBadass67/notch-assistent)' } }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(to); } }
 // Decide whether a LRCLIB record is the same song. dur = playing duration in seconds (0 if unknown).
 function accept(x, title, artist, dur) {
   if (!x || !x.syncedLyrics) return false;
