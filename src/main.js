@@ -419,7 +419,7 @@ async function handle(text) {
   if (tl === 'senere' && autoTimer) { clearTimeout(autoTimer); autoTimer = null; return { ok: true, text: 'Greit, oppdateringen installeres neste gang du lukker appen.' }; }
   const pm = memory && parseMemory(text);
   if (pm) {
-    if (pm.op === 'add') { memory.add(pm.text); return { ok: true, text: cfg.proactive ? `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` : `Greit, jeg husker: ${pm.text}. Skriv «huskeliste» for å se alt jeg husker.` }; }
+    if (pm.op === 'add') { const dupe = memory.open().find(n => n.text.toLowerCase() === pm.text.toLowerCase()); if (dupe) return { ok: true, text: `Det står allerede på huskelisten: ${dupe.text}.` }; memory.add(pm.text); return { ok: true, text: cfg.proactive ? `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` : `Greit, jeg husker: ${pm.text}. Skriv «huskeliste» for å se alt jeg husker.` }; }
     if (pm.op === 'list') { const o = memory.open(); return { ok: true, text: o.length ? 'Jeg husker:\n' + o.map((n, i) => `${i + 1}. ${n.text}`).join('\n') : 'Huskelisten er tom.' }; }
     if (pm.op === 'done') { const open = memory.open(); const n = Number.isInteger(pm.index) ? open[pm.index] : (memory.last() || open[0]); if (!n) return { ok: true, text: Number.isInteger(pm.index) ? `Det finnes ingen ting nummer ${pm.index + 1} på huskelisten.` : 'Ingenting å krysse av.' }; memory.done(n); return { ok: true, text: `Krysset av: ${n.text}. Bra jobba!` }; }
     if (pm.op === 'snooze') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Greit.' }; memory.snooze(n, 3 * 3600e3); return { ok: true, text: cfg.proactive ? 'Greit, jeg spør igjen senere.' : 'Greit, den blir liggende på huskelisten.' }; }
@@ -434,7 +434,7 @@ async function handle(text) {
   const intent = parse(text);
   if (!intent) return { ok: false, text: '' };
   // AI-always: AI gets the first look at everything except exact, safe commands (timer, volume) and the 'ask' fallback itself.
-  if (cfg.aiMode !== 'hybrid' && cfg.aiEnabled && (intent.type === 'app-guess' || intent.type === 'ask' && false)) {   // unambiguous commands (app, url, timer, volume, search, file, time...) run directly; only guesses go to AI first
+  if (cfg.aiMode !== 'hybrid' && cfg.aiEnabled && intent.type === 'app-guess') {   // unambiguous commands (app, url, timer, volume, search, file, time...) run directly; only guesses go to AI first
     try { const r = await P.ask(text, { quiet: true }); if (r && !(r.ok === false && (/ikke kontakt|Forstod ikke/.test(r.text || '')))) return r; log('ai-first gave nothing, using fixed command', intent.type); } catch (e) { log('ai-first failed', e.message); }
   }
   try { const res = await execute(intent, P, state); pushTimers(); return res; } catch (e) { log('exec error', e.message); return { ok: false, text: 'Noe gikk galt: ' + e.message }; }

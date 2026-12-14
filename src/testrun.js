@@ -1302,6 +1302,12 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`inp.value = 'slett notat 9';`);
       await js(`submitCommand()`); await sleep(900);
       if (!await js(`out.textContent.includes('ikke noe notat nummer 9')`)) { console.error('Out-of-range note delete not honest'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'husk at jeg skal levere lekser';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('allerede på huskelisten')`)) { console.error('Duplicate husk was added silently'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'huskeliste';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (await js(`(out.textContent.match(/levere lekser/g) || []).length`) !== 1) { console.error('Duplicate husk item was stored'); require('electron').app.exit(1); return; }
       console.log('MEMADD QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'cd') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'13 dager igjen til julaften.',card:{kind:'big',big:'13',small:'dager til julaften'}});"); await sleep(1300); await shot('z-cd'); require('electron').app.exit(0); return; }
