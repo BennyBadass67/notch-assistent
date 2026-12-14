@@ -10,3 +10,11 @@ test('proactive gates', () => { const m = mk(); const base = { cfg: { proactive:
   assert.equal(P.decide({ ...base, now: noon, idleSec: 5 }).why, 'active'); assert.equal(P.decide({ ...base, now: noon, idleSec: 9999 }).why, 'away');
   assert.equal(P.decide({ ...base, now: noon, cfg: { ...base.cfg, proactive: false } }).why, 'off');
   P.mark(m, noon); assert.equal(P.decide({ ...base, now: new Date('2026-11-28T14:20:00') }).why, 'gap'); });
+
+test('parseMemory: numbered done and plain commands', () => {
+  const { parseMemory } = require('../src/memory');
+  assert.deepStrictEqual(parseMemory('ferdig 2'), { op: 'done', index: 1 });
+  assert.deepStrictEqual(parseMemory('gjort med nummer 1'), { op: 'done', index: 0 });
+  assert.deepStrictEqual(parseMemory('ferdig'), { op: 'done' });
+  assert.deepStrictEqual(parseMemory('senere'), { op: 'snooze' });
+});

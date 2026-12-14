@@ -415,12 +415,13 @@ async function handle(text) {
     if (tt.op === 'explain') return P.ask(`Forklar kort og enkelt på norsk, for en 15-åring, maks 4 setninger: ${tt.text}`);
   }
   if (cfg.control) { const ds = control.parseDirect(text); if (ds) return P.control({ steps: ds }); }
+  if (tl === 'senere' && autoTimer) { clearTimeout(autoTimer); autoTimer = null; return { ok: true, text: 'Greit, oppdateringen installeres neste gang du lukker appen.' }; }
   const pm = memory && parseMemory(text);
   if (pm) {
     if (pm.op === 'add') { memory.add(pm.text); return { ok: true, text: cfg.proactive ? `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` : `Greit, jeg husker: ${pm.text}. Skriv «huskeliste» for å se alt jeg husker.` }; }
     if (pm.op === 'list') { const o = memory.open(); return { ok: true, text: o.length ? 'Jeg husker:\n' + o.map((n, i) => `${i + 1}. ${n.text}`).join('\n') : 'Huskelisten er tom.' }; }
-    if (pm.op === 'done') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Ingenting å krysse av.' }; memory.done(n); return { ok: true, text: `Krysset av: ${n.text}. Bra jobba!` }; }
-    if (pm.op === 'snooze') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Greit.' }; memory.snooze(n, 3 * 3600e3); return { ok: true, text: 'Greit, jeg spør igjen senere.' }; }
+    if (pm.op === 'done') { const open = memory.open(); const n = Number.isInteger(pm.index) ? open[pm.index] : (memory.last() || open[0]); if (!n) return { ok: true, text: Number.isInteger(pm.index) ? `Det finnes ingen ting nummer ${pm.index + 1} på huskelisten.` : 'Ingenting å krysse av.' }; memory.done(n); return { ok: true, text: `Krysset av: ${n.text}. Bra jobba!` }; }
+    if (pm.op === 'snooze') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Greit.' }; memory.snooze(n, 3 * 3600e3); return { ok: true, text: cfg.proactive ? 'Greit, jeg spør igjen senere.' : 'Greit, den blir liggende på huskelisten.' }; }
     if (pm.op === 'clear') { memory.clear(); return { ok: true, text: 'Huskelisten er tømt.' }; }
   }
   if (/^(\/)?(oppdater( nå)?|se etter oppdatering(er)?|sjekk oppdatering(er)?|update)$/.test(tl)) return doUpdate();
@@ -429,7 +430,6 @@ async function handle(text) {
   if (/^(\/)?kopier feillogg$/.test(tl)) { const n = copyUpdateLog(); return { ok: true, text: `Feillogg kopiert (${n} tegn).` }; }
   if (/^(\/)?(versjon|hvilken versjon)$/.test(tl)) return { ok: true, text: 'Notch v' + app.getVersion() + (updater ? ' · ' + describe(updater.snapshot()) : '') };
   if (/^(\/)?(innstillinger|settings|åpne innstillinger|åpne innstillinger for notch)$/.test(tl)) { openSettings(); return { ok: true, text: 'Åpner innstillinger.' }; }
-  if (tl === 'senere' && autoTimer) { clearTimeout(autoTimer); autoTimer = null; return { ok: true, text: 'Greit, oppdateringen installeres neste gang du lukker appen.' }; }
   const intent = parse(text);
   if (!intent) return { ok: false, text: '' };
   // AI-always: AI gets the first look at everything except exact, safe commands (timer, volume) and the 'ask' fallback itself.

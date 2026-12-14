@@ -1267,6 +1267,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`submitCommand()`); await sleep(900);
       if (!await js(`out.textContent.includes('minner deg på det senere')`)) { console.error('Husk reply did not promise reminders with proactive on'); require('electron').app.exit(1); return; }
       await js(`(async () => { await window.notch.settings.set({ proactive: false }); })()`);
+      await js(`inp.value = 'senere';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('blir liggende på huskelisten')`)) { console.error('Snooze promised a follow-up with proactive off'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'ferdig 2';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('Krysset av: jeg skal vanne plantene')`)) { console.error('Numbered done did not complete item 2'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'ferdig 7';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('ingen ting nummer 7')`)) { console.error('Out-of-range numbered done not honest'); require('electron').app.exit(1); return; }
       console.log('MEMADD QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'cd') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'13 dager igjen til julaften.',card:{kind:'big',big:'13',small:'dager til julaften'}});"); await sleep(1300); await shot('z-cd'); require('electron').app.exit(0); return; }

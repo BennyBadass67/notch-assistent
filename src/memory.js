@@ -20,6 +20,7 @@ function parseMemory(text) {
   let m;
   if ((m = /^(?:husk|minn meg på|huskelapp:?)\s+(?:at\s+)?(.{3,})$/i.exec(t)) && !/\b(om|etter)\s+\d+\s*(min|minutt|sek|time|t)\b/i.test(t)) return { op: 'add', text: m[1] };
   if (/^(huskeliste|hva husker du|hva har jeg glemt|oppfølging|oppfølgingsliste)$/.test(l)) return { op: 'list' };
+  if ((m = /^(?:ferdig|gjort)(?: med)?(?: nummer)? (\d+)$/.exec(l))) return { op: 'done', index: parseInt(m[1], 10) - 1 };
   if (/^(ferdig|gjort|det er gjort|fikset|ja ferdig)$/.test(l)) return { op: 'done' };
   if (/^(ikke nå|senere|ikke i dag|påminn meg senere)$/.test(l)) return { op: 'snooze' };
   if (/^(glem alt|tøm huskelisten|slett huskelisten)$/.test(l)) return { op: 'clear' };
