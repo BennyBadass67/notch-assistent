@@ -128,6 +128,8 @@ function parse(input, now) {
   if ((m = t.match(/^(?:sett |start |lag )?(?:en |et )?(?:timer|nedtelling|alarm)(?: på| for| til)?\s+(.+)$/))) {
     const d = parseDuration(m[1]);
     if (d) return { type: 'timer', ms: d, label: '' };
+    const bare = /^(\d{1,3})$/.exec(m[1].trim());
+    if (bare && +bare[1] >= 1 && +bare[1] <= 240) return { type: 'timer', ms: +bare[1] * 60000, label: '' };
   }
   if ((m = t.match(/^(?:minn meg på|påminn meg om|minn meg om|påminnelse om|påminnelse)\s+(.+?)\s+om\s+(.+)$/))) {
     const d = parseDuration(m[2]); if (d) return { type: 'timer', ms: d, label: m[1].replace(/^å /, '') };

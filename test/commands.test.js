@@ -17,6 +17,8 @@ const cases = [
   ['timer 5 min', { type: 'timer', ms: 300000 }],
   ['sett en timer på 1 time og 30 minutter', { type: 'timer', ms: 5400000 }],
   ['timer 90 sekunder', { type: 'timer', ms: 90000 }],
+  ['timer 10', { type: 'timer', ms: 600000 }],
+  ['sett en timer på 10', { type: 'timer', ms: 600000 }],
   ['minn meg på å drikke vann om 10 min', { type: 'timer', ms: 600000, label: 'drikke vann' }],
   ['påminn meg om ovnen om 20 minutter', { type: 'timer', ms: 1200000, label: 'ovnen' }],
   ['hva er klokka', { type: 'time' }],
