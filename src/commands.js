@@ -176,6 +176,8 @@ function parse(input, now) {
   // --- now playing ---
   if (/^(?:hva (?:spilles|spiller du|er det som spilles)|hvilken (?:sang|låt)(?: spilles| er dette| er på)?)/.test(t)) return { type: 'nowplaying' };
   if (/^(?:sangtekst(?:en)?|vis sangteksten|lyrics)(?: til (?:låta|låten|sangen))?$/.test(t)) return { type: 'lyrics-show' };
+  if (/^(?:bland|shuffle)(?: (?:sanger|sangene|låter|låtene|musikken))?$/.test(t)) return { type: 'media-toggle-mode', mode: 'shuffle' };
+  if (/^(?:gjenta|repeat)(?: (?:sangen|låta|låten|sangene|låtene|musikken))?$/.test(t)) return { type: 'media-toggle-mode', mode: 'repeat' };
   if (/^(?:neste|hopp over)(?: (?:låt|låta|låten|sang|sangen))?$/.test(t)) return { type: 'media', cmd: 'next' };
   if (/^forrige(?: (?:låt|låta|låten|sang|sangen))?$/.test(t)) return { type: 'media', cmd: 'prev' };
   if (/^(?:pause|paus)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
@@ -314,6 +316,14 @@ async function execute(intent, P, state) {
       const d = new Date(P.now());
       const title = d.toLocaleDateString('nb-NO', { month: 'long', year: 'numeric' });
       return { ok: true, text: title + '.', card: { kind: 'cal', year: d.getFullYear(), month: d.getMonth(), today: d.getDate(), title } };
+    }
+    case 'media-toggle-mode': {
+      const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};
+      if (!np.title || np.status === 'none') return { ok: true, text: 'Ingenting spilles akkurat nå.' };
+      if (P.mediaCmd) P.mediaCmd(intent.mode);
+      if (intent.mode === 'shuffle') return { ok: true, text: np.shuf ? 'Blanding av.' : 'Blanding på.' };
+      const next = { 0: 'Gjentar alle låter.', 2: 'Gjentar denne låta.', 1: 'Gjentak av.' };
+      return { ok: true, text: next[np.rep] || 'Gjentemodus endret.' };
     }
     case 'lyrics-show': {
       const np = (await Promise.resolve(P.nowPlaying ? P.nowPlaying() : null)) || {};

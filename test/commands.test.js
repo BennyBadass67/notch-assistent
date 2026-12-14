@@ -253,3 +253,21 @@ test('per-app mute parses and answers honestly', async () => {
   r = await execute(parse('demp spotify'), P, st);
   assert.match(r.text, /Fant ikke spotify/);
 });
+
+test('shuffle and repeat commands toggle with honest state replies', async () => {
+  assert.deepStrictEqual(parse('bland'), { type: 'media-toggle-mode', mode: 'shuffle' });
+  assert.deepStrictEqual(parse('gjenta låta'), { type: 'media-toggle-mode', mode: 'repeat' });
+  const P = mockP(), st = { timers: [] }; const sent = [];
+  P.mediaCmd = (c) => sent.push(c);
+  P.nowPlaying = () => ({ title: 'Hjem', artist: 'Test', status: 'Playing', shuf: false, rep: 0 });
+  let r = await execute(parse('bland'), P, st);
+  assert.strictEqual(r.text, 'Blanding på.');
+  r = await execute(parse('gjenta'), P, st);
+  assert.strictEqual(r.text, 'Gjentar alle låter.');
+  P.nowPlaying = () => ({ title: 'Hjem', status: 'Playing', shuf: true, rep: 2 });
+  r = await execute(parse('bland'), P, st); assert.strictEqual(r.text, 'Blanding av.');
+  r = await execute(parse('gjenta'), P, st); assert.strictEqual(r.text, 'Gjentar denne låta.');
+  P.nowPlaying = () => ({});
+  r = await execute(parse('bland'), P, st); assert.match(r.text, /Ingenting spilles/);
+  assert.deepStrictEqual(sent, ['shuffle', 'repeat', 'shuffle', 'repeat']);
+});
