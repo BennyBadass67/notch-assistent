@@ -77,7 +77,7 @@ test('timein renders a time', async () => {
   const r = await execute(parse('klokka i tokyo'), P, st); assert.match(r.text, /Klokka i Tokyo er \d{2}:\d{2}/); assert.deepStrictEqual(r.card, { kind: 'big', big: r.card.big, small: 'Tokyo' }); assert.match(r.card.big, /^\d{2}:\d{2}$/);
 });
 test('media commands control the player and answer honestly', async () => {
-  for (const [inp, cmd] of [['neste låt', 'next'], ['hopp over sangen', 'next'], ['forrige låt', 'prev'], ['pause musikken', 'toggle'], ['fortsett', 'toggle'], ['spill videre', 'toggle']])
+  for (const [inp, cmd] of [['neste låt', 'next'], ['hopp over sangen', 'next'], ['forrige låt', 'prev'], ['pause musikken', 'toggle'], ['fortsett', 'toggle'], ['spill videre', 'toggle'], ['spill av', 'toggle'], ['spill av musikken', 'toggle']])
     assert.deepStrictEqual(parse(inp), { type: 'media', cmd }, inp);
   const P = mockP(), st = { timers: [] }; const sent = [];
   P.mediaCmd = (c) => sent.push(c);

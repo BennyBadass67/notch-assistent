@@ -175,7 +175,7 @@ function parse(input, now) {
   if (/^(?:neste|hopp over)(?: (?:låt|låta|låten|sang|sangen))?$/.test(t)) return { type: 'media', cmd: 'next' };
   if (/^forrige(?: (?:låt|låta|låten|sang|sangen))?$/.test(t)) return { type: 'media', cmd: 'prev' };
   if (/^(?:pause|paus)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
-  if (/^(?:fortsett|spill (?:videre|igjen)|sett i gang)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
+  if (/^(?:fortsett|spill (?:videre|igjen|av)|sett i gang)(?: (?:musikk|musikken|låta|låten|sangen))?$/.test(t)) return { type: 'media', cmd: 'toggle' };
 
   // --- time/date ---
   if (/^(hva er )?(klokka|klokken|tiden)( nå)?$/.test(t) || /hva er klokka|hvor mye er klokka/.test(t)) return { type: 'time' };
