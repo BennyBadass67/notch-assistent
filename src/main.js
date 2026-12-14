@@ -232,7 +232,7 @@ async function startPortal() {
     onText: (t, tr) => { trayPush({ kind: 'text', v: String(t).slice(0, 2000), name: String(t).slice(0, 40) }); clipboard.writeText(String(t).slice(0, 100000)); showPortal({ tr, label: String(t).slice(0, 120), note: 'Utklippstavle fra iPhone' }); } });
   return portalSrv;
 }
-const NEWS = 'Hold musen over notchen mens musikk spiller: mini-spiller med spoling. Klikk for Nook med kalender, vær, Tray og Apper. Ctrl+Alt+L åpner fullskjerm. Nytt: snarvei-knapper i Nook (demp, timer 5/10 min, stopp timere), valg av medie-kilde i Innstillinger (Auto/Spotify/Windows Media), volum-HUD, Bluetooth-pop, volum per app («sett spotify volum til 30»). Skriv «kom i gang» for en rask guide.';
+const NEWS = 'Nytt: styr musikken med «neste låt», «forrige låt», «pause» og «sangtekst». «hva spilles» viser cover-kort som åpner spilleren. «ta skjermbilde» lagrer bildet og legger det på utklippstavlen. Kommandofeltet husker historikken etter omstart (pil opp) og viser små tips mens det er tomt. Skriv «hjelp» for alt jeg kan.';
 let volW = null, lastVolume = null;
 function startVol() {
   if (volW || TEST) return;
