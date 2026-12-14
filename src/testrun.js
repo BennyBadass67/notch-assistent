@@ -1247,6 +1247,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
     if (process.env.NOTCH_ONLY === 'probe') { await sleep(600); setOpen(true); await sleep(900); const g = await win.webContents.executeJavaScript("JSON.stringify({iw:innerWidth,isl:document.getElementById('island').getBoundingClientRect().toJSON(),cw:getComputedStyle(document.documentElement).getPropertyValue('--cw'),w:getComputedStyle(document.getElementById('island')).getPropertyValue('--w')})"); console.log('PROBE', g, JSON.stringify(win.getBounds())); await sleep(600); await shot('z-probe'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'dice') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'Terningene viser 4 + 6 = 10.',card:{kind:'big',big:'4  6',small:'Sum: 10'}});"); await sleep(1300); await shot('z-dice'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'bcard') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'Lysstyrke satt til 65%.',card:{kind:'bright',value:65}});"); await sleep(1300); await shot('z-bcard'); require('electron').app.exit(0); return; }
+    if (process.env.NOTCH_ONLY === 'placeholder') {
+      await sleep(650); setOpen(true); await sleep(300);
+      const js = (t) => win.webContents.executeJavaScript(t);
+      const first = await js(`window.__cycleHint(), inp.placeholder`);
+      if (first === 'Spør Notch om hva som helst' || !first.startsWith('Prøv «')) { console.error('Placeholder did not rotate to a hint: ' + first); require('electron').app.exit(1); return; }
+      const second = await js(`window.__cycleHint(), inp.placeholder`);
+      if (second === first) { console.error('Placeholder hint did not advance'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'noe'; window.__cycleHint();`);
+      if (await js(`inp.placeholder`) !== second) { console.error('Placeholder changed while typing'); require('electron').app.exit(1); return; }
+      await js(`inp.value = ''; window.__cycleHint();`);
+      if (!await js(`inp.placeholder.startsWith('Prøv «') || inp.placeholder === 'Spør Notch om hva som helst'`)) { console.error('Placeholder broke after clearing'); require('electron').app.exit(1); return; }
+      console.log('PLACEHOLDER QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'overview') {
       await sleep(600); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`inp.value = 'dagen min';`);

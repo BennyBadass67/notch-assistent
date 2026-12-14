@@ -845,6 +845,21 @@ function refreshLive() {
 }
 setInterval(() => { if ((timers.length || swStart) && !document.hidden) refreshLive(); }, 1000);
 
+// --- rotating placeholder hints (only while open, empty and focused) ---
+const PLACEHOLDER_DEFAULT = 'Spør Notch om hva som helst';
+const PLACEHOLDER_HINTS = ['Prøv «vær»', 'Prøv «timer 10 min»', 'Prøv «hva spilles»', 'Prøv «neste låt»', 'Prøv «sangtekst»', 'Prøv «klokka i Tokyo»', 'Prøv «dagen min»'];
+let hintIdx = 0;
+function cycleHint() {
+  if (!isOpen || inp.value || document.activeElement !== inp) {
+    if (!isOpen && inp.placeholder !== PLACEHOLDER_DEFAULT) inp.placeholder = PLACEHOLDER_DEFAULT;
+    return;
+  }
+  hintIdx = (hintIdx + 1) % (PLACEHOLDER_HINTS.length + 1);
+  inp.placeholder = hintIdx === 0 ? PLACEHOLDER_DEFAULT : PLACEHOLDER_HINTS[hintIdx - 1];
+}
+setInterval(cycleHint, 4000);
+window.__cycleHint = cycleHint;
+
 // --- input ---
 const DEFAULT_CHIPS = $('chips').innerHTML; let sugT = null, sugList = [];
 let composingCommand = false;
