@@ -74,7 +74,7 @@ test('coin/dice shapes', async () => {
 });
 test('timein renders a time', async () => {
   const P = mockP(), st = { timers: [] }; P.now = () => new Date(2025, 11, 11, 12, 0).getTime();
-  const r = await execute(parse('klokka i tokyo'), P, st); assert.match(r.text, /Klokka i tokyo er \d{2}:\d{2}/);
+  const r = await execute(parse('klokka i tokyo'), P, st); assert.match(r.text, /Klokka i Tokyo er \d{2}:\d{2}/); assert.deepStrictEqual(r.card, { kind: 'big', big: r.card.big, small: 'Tokyo' }); assert.match(r.card.big, /^\d{2}:\d{2}$/);
 });
 test('media commands control the player and answer honestly', async () => {
   for (const [inp, cmd] of [['neste låt', 'next'], ['hopp over sangen', 'next'], ['forrige låt', 'prev'], ['pause musikken', 'toggle'], ['fortsett', 'toggle'], ['spill videre', 'toggle']])

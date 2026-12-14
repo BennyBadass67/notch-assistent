@@ -296,7 +296,8 @@ async function execute(intent, P, state) {
     }
     case 'timein': {
       const s = new Date(P.now()).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: intent.zone });
-      return { ok: true, text: `Klokka i ${intent.city} er ${s}.` };
+      const city = intent.city.charAt(0).toUpperCase() + intent.city.slice(1);
+      return { ok: true, text: `Klokka i ${city} er ${s}.`, card: { kind: 'big', big: s, small: city } };
     }
     case 'calendar': {
       const d = new Date(P.now());
