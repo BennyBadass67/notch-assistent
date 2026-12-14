@@ -49,6 +49,7 @@ function parseTool(text) {
   if ((m = /^(?:været|vær|hvordan er været|hva er været)(?:\s+(?:i|på)\s+(.{2,40}))?$/i.exec(t))) return { op: 'weather', place: (m[1] || '').trim() };
   if ((m = /^(?:hvor lenge|hvor mange dager|dager)\s+(?:er det\s+)?til\s+(.{2,25})$/i.exec(t))) { const c = countdown(m[1]); if (c) return { op: 'countdown', c }; }
   if ((m = /^(?:spill|søk opp|finn|vis meg)\s+(.{2,100}?)\s+(?:på|i)\s+youtube$/i.exec(t))) return { op: 'youtube', q: m[1] };
+  if ((m = /^(?:spill|hør|lytt til)\s+(.{2,100}?)\s+(?:på|i)\s+spotify$/i.exec(t))) return { op: 'spotify', q: m[1] };
   if ((m = /^snarvei\s+(.{1,30}?)\s*=\s*(.{2,200})$/i.exec(t))) return { op: 'sc-add', name: m[1].trim().toLowerCase(), target: m[2].trim() };
   if ((m = /^(?:fjern|slett)\s+snarvei\s+(.{1,30})$/i.exec(t))) return { op: 'sc-del', name: m[1].trim().toLowerCase() };
   if (/^(snarveier|mine snarveier)$/.test(l)) return { op: 'sc-list' };

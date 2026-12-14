@@ -6,3 +6,8 @@ test('note delete parses with the displayed numbering', () => {
   assert.deepStrictEqual(T.parseTool('slett notat 1'), { op: 'note-del', index: 0 });
   assert.deepStrictEqual(T.parseTool('fjern notat nummer 3'), { op: 'note-del', index: 2 });
 });
+
+test('spotify play parses like youtube play', () => {
+  assert.deepStrictEqual(T.parseTool('spill kaizers orchestra på spotify'), { op: 'spotify', q: 'kaizers orchestra' });
+  assert.deepStrictEqual(T.parseTool('hør lofi i spotify'), { op: 'spotify', q: 'lofi' });
+});
