@@ -236,3 +236,18 @@ test('date answer includes a weekday card', async () => {
   assert.match(r.text, /mandag 14. desember 2026/);
   assert.deepStrictEqual(r.card, { kind: 'big', big: 'Mandag', small: '14. desember 2026' });
 });
+
+test('per-app mute parses and answers honestly', async () => {
+  assert.deepStrictEqual(parse('demp spotify'), { type: 'appmute', app: 'spotify', mute: true });
+  assert.deepStrictEqual(parse('slå av lyden på roblox'), { type: 'appmute', app: 'roblox', mute: true });
+  assert.deepStrictEqual(parse('slå på lyden på discord'), { type: 'appmute', app: 'discord', mute: false });
+  const P = mockP(), st = { timers: [] }; const calls = [];
+  P.appMute = async (app, mute) => { calls.push([app, mute]); return 'ok spotify'; };
+  let r = await execute(parse('demp spotify'), P, st);
+  assert.strictEqual(r.text, 'Demper spotify.'); assert.deepStrictEqual(calls, [['spotify', true]]);
+  r = await execute(parse('slå på lyden på discord'), P, st);
+  assert.strictEqual(r.text, 'Lyd på for discord.');
+  P.appMute = async () => 'none';
+  r = await execute(parse('demp spotify'), P, st);
+  assert.match(r.text, /Fant ikke spotify/);
+});

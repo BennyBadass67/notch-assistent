@@ -23,9 +23,18 @@ public static class AV { public static string Set(string name, float vol) { try 
   for (int i = 0; i < n; i++) { IAudioSessionControl2 s; en.GetSession(i, out s); uint pid; s.GetProcessId(out pid); if (pid == 0) continue;
     string pn = ""; try { pn = Process.GetProcessById((int)pid).ProcessName; } catch { continue; }
     if (pn.ToLower().Contains(name.ToLower())) { ((ISimpleAudioVolume)s).SetMasterVolume(vol, Guid.Empty); if (!hit.Contains(pn)) hit.Add(pn); } }
+  return hit.Count == 0 ? "none" : "ok " + string.Join(",", hit); } catch (Exception ex) { return "err " + ex.Message; } }
+  public static string Mute(string name, bool mute) { try {
+  var e = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject()); IMMDevice d; e.GetDefaultAudioEndpoint(0, 1, out d);
+  Guid g = typeof(IAudioSessionManager2).GUID; object o; d.Activate(ref g, 23, IntPtr.Zero, out o);
+  var m = (IAudioSessionManager2)o; IAudioSessionEnumerator en; m.GetSessionEnumerator(out en); int n; en.GetCount(out n);
+  var hit = new List<string>();
+  for (int i = 0; i < n; i++) { IAudioSessionControl2 s; en.GetSession(i, out s); uint pid; s.GetProcessId(out pid); if (pid == 0) continue;
+    string pn = ""; try { pn = Process.GetProcessById((int)pid).ProcessName; } catch { continue; }
+    if (pn.ToLower().Contains(name.ToLower())) { ((ISimpleAudioVolume)s).SetMute(mute, Guid.Empty); if (!hit.Contains(pn)) hit.Add(pn); } }
   return hit.Count == 0 ? "none" : "ok " + string.Join(",", hit); } catch (Exception ex) { return "err " + ex.Message; } } }
 "@
-$r=[AV]::Set($env:NOTCH_APP,[float]($env:NOTCH_VOL)/100); Write-Output $r
+$r = $env:NOTCH_MUTE ? [AV]::Mute($env:NOTCH_APP, $env:NOTCH_MUTE -eq '1') : [AV]::Set($env:NOTCH_APP, [float]($env:NOTCH_VOL)/100); Write-Output $r
 `;
 const ALIAS = { 'chrome': 'chrome', 'google chrome': 'chrome', 'spotify': 'spotify', 'discord': 'discord', 'edge': 'msedge', 'firefox': 'firefox', 'youtube': 'chrome', 'netflix': 'msedge', 'vlc': 'vlc', 'steam': 'steam', 'minecraft': 'javaw', 'roblox': 'robloxplayerbeta' };
 function appKey(n) { n = String(n || '').toLowerCase().trim(); return (ALIAS[n] || n.replace(/[^a-z0-9æøå]/g, '')) || ''; }

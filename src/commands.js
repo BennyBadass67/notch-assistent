@@ -108,6 +108,8 @@ function parse(input, now) {
   if (/^(?:åpne |start |slå på )?(?:portal|iphone[- ]?portal|send fra iphone)$/.test(t)) return { type: 'portal' };
   // --- volume ---
   { const av = require('./appvol').parseAppVol(t); if (av) return { type: 'appvolume', app: av.app, value: av.value }; }
+  { const dm = t.match(/^(?:demp|slå av lyden (?:på|til|for|i)) ([a-zæøå0-9 ]+)$/); if (dm && !/^(volum|lyd)( |$)/.test(dm[1])) return { type: 'appmute', app: dm[1].trim(), mute: true }; }
+  { const um = t.match(/^(?:slå på lyden (?:på|til|for|i)) ([a-zæøå0-9 ]+)$/); if (um) return { type: 'appmute', app: um[1].trim(), mute: false }; }
   if (/^(demp|mute|slå av lyd(en)?|skru av lyd(en)?|lyd av)$/.test(t)) return { type: 'volume', op: 'mute' };
   if (/^(slå på lyd(en)?|skru på lyd(en)?|unmute|lyd på)$/.test(t)) return { type: 'volume', op: 'unmute' };
   if ((m = t.match(/^(?:sett |skru |still )?(?:volum(?:et)?|lyd(?:en)?)(?: til| på)? (\d{1,3}) ?(?:%|prosent)?$/)) ||
@@ -229,6 +231,12 @@ async function execute(intent, P, state) {
   switch (intent.type) {
     case 'portal': { const r = P.portal && await P.portal(); return r ? { ok: true, text: 'Portal er på. Skann QR-koden i vinduet som åpnet seg med iPhone-kameraet. Der står hele oppskriften (hjemskjerm-app og Del-meny).' } : { ok: false, text: 'Kunne ikke starte Portal (port opptatt?).' }; }
     case 'full': { P.openFull && P.openFull(); return { ok: true, text: 'Åpner fullskjerm. Trykk Esc for å lukke.' }; }
+    case 'appmute': {
+      const r = P.appMute ? await P.appMute(intent.app, intent.mute) : 'err';
+      if (/^ok/.test(r)) return { ok: true, text: intent.mute ? `Demper ${intent.app}.` : `Lyd på for ${intent.app}.` };
+      if (r === 'none') return { ok: true, text: `Fant ikke ${intent.app} blant appene som spiller lyd akkurat nå. Start lyden først.` };
+      return { ok: true, text: 'Klarte ikke å endre lyden til den appen.' };
+    }
     case 'appvolume': {
       const r = P.appVolume ? await P.appVolume(intent.app, intent.value) : 'err';
       if (/^ok/.test(r)) return { ok: true, text: `${intent.app} satt til ${intent.value}%.` };
