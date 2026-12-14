@@ -31,7 +31,9 @@ function idleInfo(d = new Date()) {
     if ($('liveR').dataset.mode === 'battery') return;
   } else if (mode === 'weather') { loadWx(); t = wx ? wx.temp + '°' : 'Vær'; }
   const icon = $('liveL'), info = $('liveR');
-  if (icon.hasChildNodes()) icon.replaceChildren();
+  const wk = mode === 'weather' && wx && Object.hasOwn(weatherLabels, wx.kind) ? wx.kind : '';
+  if (icon.dataset.wx !== wk) { icon.dataset.wx = wk; icon.replaceChildren(); if (wk) icon.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">' + WXI[wk] + '</svg>'; }
+  icon.classList.toggle('wx', !!wk);
   const changed = info.textContent !== t || info.childElementCount !== 0;
   const modeChanged = info.dataset.mode !== mode;
   if (changed) info.textContent = t;
@@ -74,7 +76,7 @@ const nookFullDate = new Intl.DateTimeFormat('nb-NO', {dateStyle:'full'});
 const nookTime = new Intl.DateTimeFormat('nb-NO', {hour:'2-digit', minute:'2-digit'});
 const WD = ['sø','ma','ti','on','to','fr','lø'];
 let nookCalMarkup = '';
-let wx = null, wxAt = 0;
+let wx = null, wxAt = 0, wxReq = 0;
 const WXI = { sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd060"/><path stroke="#ffd060" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', partly: '<circle cx="9" cy="9" r="3.6" fill="#ffd060"/><path fill="#e8eef7" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.2A3.4 3.4 0 0117 19z"/>', cloud: '<path fill="#cfd8e6" d="M7 19a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 19z"/>', rain: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path stroke="#5aa0ff" stroke-width="2" stroke-linecap="round" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', snow: '<path fill="#cfd8e6" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><circle cx="8" cy="19" r="1.2" fill="#fff"/><circle cx="12" cy="20" r="1.2" fill="#fff"/><circle cx="16" cy="19" r="1.2" fill="#fff"/>', storm: '<path fill="#9aa6bb" d="M7 15a4.5 4.5 0 010-9 6 6 0 0111.4 1.4A3.8 3.8 0 0118 15z"/><path fill="#ffd060" d="M12.5 13l-3 5h2.5l-1 4 4-6h-2.5z"/>' };
 const weatherLabels = { sun: 'Sol', partly: 'Delvis skyet', cloud: 'Skyet', rain: 'Regn', snow: 'Snø', storm: 'Torden' };
 function wxHtml() {
@@ -82,8 +84,8 @@ function wxHtml() {
   const kind = Object.hasOwn(weatherLabels, wx.kind) ? wx.kind : 'cloud';
   return '<span class="wx" role="img" aria-label="' + weatherLabels[kind] + ', ' + wx.temp + ' grader"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">' + WXI[kind] + '</svg>' + wx.temp + '°</span>';
 }
-function loadWx() { if (Date.now() - wxAt < 600000) return; wxAt = Date.now(); window.notch.weather().then((w) => { if (w) { wx = w; if (isl.classList.contains('wide')) fillNook(); if (isl.classList.contains('idleinfo')) idleInfo(); } }).catch(() => {}); }
-window.__setWx = (w) => { wx = w; wxAt = Date.now(); };
+function loadWx() { if (Date.now() - wxAt < 600000) return; wxAt = Date.now(); const stamp = ++wxReq; window.notch.weather().then((w) => { if (w && wxReq === stamp) { wx = w; if (isl.classList.contains('wide')) fillNook(); if (isl.classList.contains('idleinfo')) idleInfo(); } }).catch(() => {}); }
+window.__setWx = (w) => { wx = w; wxAt = Date.now(); wxReq++; };
 function fillNook(n = new Date()) {
   loadWx();
   const box = $('cal'), monday = (n.getDay() + 6) % 7;
