@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const B = document.body; let m = { status: 'none' }, ly = { k: '', lines: null }, idx = -2, words = [], artData = '';
+const B = document.body; let m = { status: 'none' }, ly = { k: '', lines: null }, words = [], artData = '';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mm = (x) => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 const DAYS = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'], MON = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];

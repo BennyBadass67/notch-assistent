@@ -1291,6 +1291,21 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       const img = await fw.webContents.capturePage(); fs.writeFileSync(`${out}/fullplayer.png`, img.toPNG());
       console.log('FULL PLAYER QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'eyes') {
+      await sleep(800);
+      const js = (t) => win.webContents.executeJavaScript(t);
+      if (!await js(`!!document.querySelector('#eyes .eye b')`)) { console.error('Eyes missing'); require('electron').app.exit(1); return; }
+      await js(`window.__lookAt(80, 60);`);
+      const t1 = await js(`document.querySelector('#eyes .eye b').style.transform`);
+      if (!t1.includes('translate')) { console.error('Pupils did not react to pointer'); require('electron').app.exit(1); return; }
+      await js(`window.__lookAt(620, 420);`);
+      const t2 = await js(`document.querySelector('#eyes .eye b').style.transform`);
+      if (t2 === t1) { console.error('Pupils did not follow the pointer'); require('electron').app.exit(1); return; }
+      await js(`window.__lookAt(80, 420);`);
+      const t3 = await js(`document.querySelector('#eyes .eye b').style.transform`);
+      if (t3 === t2) { console.error('Pupils did not track a third pointer position'); require('electron').app.exit(1); return; }
+      console.log('EYES QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'overview') {
       await sleep(600); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`inp.value = 'dagen min';`);
