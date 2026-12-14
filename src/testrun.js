@@ -1276,6 +1276,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await js(`inp.value = 'ferdig 7';`);
       await js(`submitCommand()`); await sleep(900);
       if (!await js(`out.textContent.includes('ingen ting nummer 7')`)) { console.error('Out-of-range numbered done not honest'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'notat kjøpe melk';`);
+      await js(`submitCommand()`); await sleep(900);
+      await js(`inp.value = 'notat levere lekser';`);
+      await js(`submitCommand()`); await sleep(900);
+      await js(`inp.value = 'slett notat 1';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('Slettet notatet: kjøpe melk')`)) { console.error('Note delete did not remove item 1'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'notater';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('levere lekser') && !out.textContent.includes('kjøpe melk')`)) { console.error('Deleted note still listed'); require('electron').app.exit(1); return; }
+      await js(`inp.value = 'slett notat 9';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('ikke noe notat nummer 9')`)) { console.error('Out-of-range note delete not honest'); require('electron').app.exit(1); return; }
       console.log('MEMADD QA passed'); require('electron').app.exit(0); return;
     }
     if (process.env.NOTCH_ONLY === 'cd') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'13 dager igjen til julaften.',card:{kind:'big',big:'13',small:'dager til julaften'}});"); await sleep(1300); await shot('z-cd'); require('electron').app.exit(0); return; }
