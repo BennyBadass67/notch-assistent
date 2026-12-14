@@ -417,7 +417,7 @@ async function handle(text) {
   if (cfg.control) { const ds = control.parseDirect(text); if (ds) return P.control({ steps: ds }); }
   const pm = memory && parseMemory(text);
   if (pm) {
-    if (pm.op === 'add') { memory.add(pm.text); return { ok: true, text: `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` }; }
+    if (pm.op === 'add') { memory.add(pm.text); return { ok: true, text: cfg.proactive ? `Greit, jeg husker: ${pm.text}. Jeg minner deg på det senere.` : `Greit, jeg husker: ${pm.text}. Skriv «huskeliste» for å se alt jeg husker.` }; }
     if (pm.op === 'list') { const o = memory.open(); return { ok: true, text: o.length ? 'Jeg husker:\n' + o.map((n, i) => `${i + 1}. ${n.text}`).join('\n') : 'Huskelisten er tom.' }; }
     if (pm.op === 'done') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Ingenting å krysse av.' }; memory.done(n); return { ok: true, text: `Krysset av: ${n.text}. Bra jobba!` }; }
     if (pm.op === 'snooze') { const n = memory.last() || memory.open()[0]; if (!n) return { ok: true, text: 'Greit.' }; memory.snooze(n, 3 * 3600e3); return { ok: true, text: 'Greit, jeg spør igjen senere.' }; }

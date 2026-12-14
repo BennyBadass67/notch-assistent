@@ -1256,6 +1256,19 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('overview-card');
       console.log('OVERVIEW QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'memadd') {
+      await sleep(600); setOpen(true); await sleep(300);
+      const js = (t) => win.webContents.executeJavaScript(t);
+      await js(`inp.value = 'husk at jeg skal levere lekser';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('huskeliste') && !out.textContent.includes('minner deg på')`)) { console.error('Husk reply promised reminders with proactive off'); require('electron').app.exit(1); return; }
+      await js(`(async () => { await window.notch.settings.set({ proactive: true }); })()`);
+      await js(`inp.value = 'husk at jeg skal vanne plantene';`);
+      await js(`submitCommand()`); await sleep(900);
+      if (!await js(`out.textContent.includes('minner deg på det senere')`)) { console.error('Husk reply did not promise reminders with proactive on'); require('electron').app.exit(1); return; }
+      await js(`(async () => { await window.notch.settings.set({ proactive: false }); })()`);
+      console.log('MEMADD QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'cd') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'13 dager igjen til julaften.',card:{kind:'big',big:'13',small:'dager til julaften'}});"); await sleep(1300); await shot('z-cd'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'cal') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("const d=new Date(); window.__show({ok:true,text:'',card:{kind:'cal',year:d.getFullYear(),month:d.getMonth(),today:d.getDate(),title:d.toLocaleDateString('nb-NO',{month:'long',year:'numeric'})}});"); await sleep(1300); await shot('z-cal'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'idlecd') { await sleep(800); await win.webContents.executeJavaScript("applyLook({ishow:'clockdate'}); idleInfo();"); await sleep(1200); await shot('z-idlecd'); require('electron').app.exit(0); return; }
