@@ -1270,6 +1270,27 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('screenshot-cmd');
       console.log('SCREENSHOT QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'fullplayer') {
+      await sleep(650); openFull(); await sleep(1400);
+      const fw = getFull();
+      if (!fw || fw.isDestroyed()) { console.error('Full player window did not open'); require('electron').app.exit(1); return; }
+      const art = fs.readFileSync(require('path').join(__dirname, '../assets/icon.png')).toString('base64');
+      await fw.webContents.executeJavaScript(`window.__setMedia({title:'Hjem',artist:'Testartist',status:'Playing',pos:34,dur:185,art:${JSON.stringify(art)}});
+        window.__setLyrics([{t:0,s:'Første linje'},{t:30,s:'Andre linje her'},{t:60,s:'Siste linje'}],34);`);
+      await sleep(900);
+      const state = await fw.webContents.executeJavaScript(`({
+        playing: document.body.classList.contains('playing'),
+        title: document.getElementById('tt').textContent,
+        artist: document.getElementById('ar').textContent,
+        clock: /^\\d{1,2}$/.test(document.getElementById('hh').textContent),
+        cover: document.getElementById('cover').style.backgroundImage.includes('data:image/jpeg'),
+        lyric: (document.querySelector('#ly .cl') || {}).textContent || '',
+        prev: (document.querySelector('#ly .pl') || {}).textContent || ''
+      })`);
+      if (!state.playing || state.title !== 'Hjem' || state.artist !== 'Testartist' || !state.clock || !state.cover || !state.lyric.includes('Andre linje her') || !state.prev.includes('Første linje')) { console.error('Full player state wrong: ' + JSON.stringify(state)); require('electron').app.exit(1); return; }
+      const img = await fw.webContents.capturePage(); fs.writeFileSync(`${out}/fullplayer.png`, img.toPNG());
+      console.log('FULL PLAYER QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'overview') {
       await sleep(600); setOpen(true); await sleep(300);
       await win.webContents.executeJavaScript(`inp.value = 'dagen min';`);
