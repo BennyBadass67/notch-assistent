@@ -1247,6 +1247,15 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
     if (process.env.NOTCH_ONLY === 'probe') { await sleep(600); setOpen(true); await sleep(900); const g = await win.webContents.executeJavaScript("JSON.stringify({iw:innerWidth,isl:document.getElementById('island').getBoundingClientRect().toJSON(),cw:getComputedStyle(document.documentElement).getPropertyValue('--cw'),w:getComputedStyle(document.getElementById('island')).getPropertyValue('--w')})"); console.log('PROBE', g, JSON.stringify(win.getBounds())); await sleep(600); await shot('z-probe'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'dice') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'Terningene viser 4 + 6 = 10.',card:{kind:'big',big:'4  6',small:'Sum: 10'}});"); await sleep(1300); await shot('z-dice'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'bcard') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'Lysstyrke satt til 65%.',card:{kind:'bright',value:65}});"); await sleep(1300); await shot('z-bcard'); require('electron').app.exit(0); return; }
+    if (process.env.NOTCH_ONLY === 'overview') {
+      await sleep(600); setOpen(true); await sleep(300);
+      await win.webContents.executeJavaScript(`inp.value = 'dagen min';`);
+      await win.webContents.executeJavaScript(`submitCommand()`);
+      await sleep(900);
+      if (!await win.webContents.executeJavaScript(`!!out.querySelector('.card .big') && /^\\d{2}:\\d{2}$/.test(out.querySelector('.card .big').textContent) && /dag/.test(out.querySelector('.card .cap').textContent)`)) { console.error('Overview did not render a clock card'); require('electron').app.exit(1); return; }
+      await shot('overview-card');
+      console.log('OVERVIEW QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'cd') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("window.__show({ok:true,text:'13 dager igjen til julaften.',card:{kind:'big',big:'13',small:'dager til julaften'}});"); await sleep(1300); await shot('z-cd'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'cal') { await sleep(600); setOpen(true); await sleep(300); await win.webContents.executeJavaScript("const d=new Date(); window.__show({ok:true,text:'',card:{kind:'cal',year:d.getFullYear(),month:d.getMonth(),today:d.getDate(),title:d.toLocaleDateString('nb-NO',{month:'long',year:'numeric'})}});"); await sleep(1300); await shot('z-cal'); require('electron').app.exit(0); return; }
     if (process.env.NOTCH_ONLY === 'idlecd') { await sleep(800); await win.webContents.executeJavaScript("applyLook({ishow:'clockdate'}); idleInfo();"); await sleep(1200); await shot('z-idlecd'); require('electron').app.exit(0); return; }
