@@ -337,7 +337,8 @@ async function execute(intent, P, state) {
     }
     case 'date': {
       const d = new Date(P.now());
-      return { ok: true, text: 'I dag er det ' + d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.' };
+      const wd = d.toLocaleDateString('nb-NO', { weekday: 'long' });
+      return { ok: true, text: 'I dag er det ' + d.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.', card: { kind: 'big', big: wd.charAt(0).toUpperCase() + wd.slice(1), small: d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) } };
     }
     case 'app': { const r = await P.openApp(intent.app); return r === false ? { ok: false, text: `Fant ikke ${intent.label}.` } : { ok: true, text: `Åpner ${intent.label}.`, card: { kind: 'open', label: intent.label } }; }
     case 'app-guess': {

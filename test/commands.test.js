@@ -229,3 +229,10 @@ test('screenshot command saves, copies and shows the file', async () => {
   r = await execute(parse('ta skjermbilde'), P, st);
   assert.match(r.text, /Fikk ikke tatt skjermbilde/);
 });
+
+test('date answer includes a weekday card', async () => {
+  const P = mockP(), st = { timers: [] }; P.now = () => new Date(2026, 11, 14, 10, 0).getTime();
+  const r = await execute(parse('hvilken dag er det'), P, st);
+  assert.match(r.text, /mandag 14. desember 2026/);
+  assert.deepStrictEqual(r.card, { kind: 'big', big: 'Mandag', small: '14. desember 2026' });
+});
