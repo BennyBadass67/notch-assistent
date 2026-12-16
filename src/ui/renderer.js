@@ -46,6 +46,8 @@ function blip(f, d = .12, v = .05, f2) { if (!look.snd) return; try { actx = act
 function pulse(cls, ms) { isl.classList.add(cls); clearTimeout(pulse[cls]); pulse[cls] = setTimeout(() => isl.classList.remove(cls), ms); }
 let sizeWidth, sizeHeight, sizeRadius;
 function setSize(w, h, r) {
+  if (sizeWidth !== undefined && w !== sizeWidth) isl.classList.toggle('shrinkw', w < sizeWidth);
+  if (sizeHeight !== undefined && h !== sizeHeight) isl.classList.toggle('shrinkh', h < sizeHeight);
   if (w !== sizeWidth) { sizeWidth = w; isl.style.setProperty('--w', w + 'px'); }
   if (h !== sizeHeight) { sizeHeight = h; isl.style.setProperty('--h', h + 'px'); }
   if (r !== sizeRadius) { sizeRadius = r; isl.style.setProperty('--r', r + 'px'); }

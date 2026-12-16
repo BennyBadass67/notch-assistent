@@ -381,6 +381,32 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('cover-entrance-settled');
       console.log('COVER ENTRANCE QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'sizejump') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(900);
+      await js(`window.rects=[]; window.sample=(tag)=>{const r=isl.getBoundingClientRect();rects.push({tag,w:r.width,h:r.height,t:r.top,x:r.left+r.width/2});}; window.rec=true;
+        (function f(){ if(window.rec) sample(window.curTag||''); requestAnimationFrame(f); })();`);
+      const step = async (tag, code, ms) => { await js(`window.curTag=${JSON.stringify(tag)};${code}`); await sleep(ms); };
+      await step('play', `applyMedia({status:'Playing',title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149});`, 1200);
+      await step('mini', `miniSet(true);`, 1200);
+      const miniFit = await js(`({ih:isl.getBoundingClientRect().height, ch:content.scrollHeight, cb:content.getBoundingClientRect().bottom, ib:isl.getBoundingClientRect().bottom})`);
+      await step('lyrics', `window.__setLyrics([{t:0,s:'Her er en linje med sangtekst'},{t:200,s:'Neste linje'}],46); setTimeout(layout,100);`, 900);
+      const lyrFit = await js(`({ih:isl.getBoundingClientRect().height, ch:content.scrollHeight, cb:content.getBoundingClientRect().bottom, ib:isl.getBoundingClientRect().bottom})`);
+      await step('mini-off', `miniSet(false);`, 1200);
+      await step('pause', `applyMedia({status:'Paused',title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149});`, 1500);
+      await js(`window.rec=false`);
+      const rects = await js(`rects`);
+      console.log('MINIFIT', JSON.stringify(miniFit), 'LYRFIT', JSON.stringify(lyrFit));
+      let prev = null, worst = {d:0}, tops = new Set();
+      for (const r of rects) { tops.add(Math.round(r.t)); if (prev && prev.tag === r.tag) { const d = Math.max(Math.abs(r.w-prev.w), Math.abs(r.h-prev.h)); if (d > worst.d) worst = {d, tag:r.tag, from:[prev.w,prev.h], to:[r.w,r.h]}; } prev = r; }
+      const sizes = []; let last=''; for (const r of rects) { const k=Math.round(r.w)+'x'+Math.round(r.h); if (k!==last) { sizes.push(r.tag+':'+k); last=k; } }
+      console.log('SIZES', sizes.filter((_, i) => i % 6 === 0 || i === sizes.length-1).join(' '));
+      console.log('WORST step per frame', JSON.stringify(worst), 'tops', [...tops].join(','));
+      const dip = rects.filter(r => r.tag === 'mini-off' || r.tag === 'pause').reduce((m, r) => Math.min(m, r.h), 1e9);
+      if (dip < 31) { console.error('Collapse dipped below resting height: ' + dip); require('electron').app.exit(1); return; }
+      console.log('SIZEJUMP QA passed, min collapse height ' + dip);
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'miniwave') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(650);
