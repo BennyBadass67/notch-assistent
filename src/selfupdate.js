@@ -79,13 +79,13 @@ finally { Remove-Item -LiteralPath $PSCommandPath,($PSCommandPath+'.ready') -For
 async function runHelper(installer, pid, app, logf, { spawnProcess = spawn, tempDir = os.tmpdir() } = {}) {
   const f = path.join(tempDir, 'notch-update-' + crypto.randomUUID() + '.ps1');
   await fs.promises.writeFile(f, '\ufeff' + HELPER, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
-  let child, ended = false;
+  let child, ended = false, exitCode;
   const marker = f + '.ready';
   try {
     await new Promise((resolve, reject) => {
-      child = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
+      child = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f, String(pid), installer, app, logf], { stdio: 'ignore', windowsHide: true });
       child.once('error', reject);
-      child.once('exit', () => { ended = true; });
+      child.once('exit', (code) => { ended = true; exitCode = code; });
       child.once('spawn', resolve);
     });
     // A spawned shell is not yet a running helper. Keep Notch open unless the script confirms it loaded.
@@ -96,7 +96,8 @@ async function runHelper(installer, pid, app, logf, { spawnProcess = spawn, temp
       }
       await new Promise(r => setTimeout(r, 100));
     }
-    throw new Error('Den skjulte oppdateringshjelperen svarte ikke. Notch er fortsatt åpen.');
+    const reason = ended ? ` (PowerShell avsluttet med kode ${exitCode})` : '';
+    throw new Error('Den skjulte oppdateringshjelperen svarte ikke' + reason + '. Notch er fortsatt åpen.');
   } catch (e) {
     if (child && !ended && child.pid) child.kill();
     await Promise.all([f, marker].map(file => fs.promises.rm(file, { force: true }).catch(() => {})));

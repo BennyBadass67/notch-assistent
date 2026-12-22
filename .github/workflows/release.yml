@@ -1,6 +1,7 @@
 name: release
 on:
   push:
+    branches: ['main']
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -15,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Build and publish installer + latest.yml
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: npx electron-builder --win --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
