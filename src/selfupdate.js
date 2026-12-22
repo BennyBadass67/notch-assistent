@@ -47,7 +47,9 @@ async function download(y, base = BASE, onProgress, fetchFn = fetch, dir) {
 // shortcut, file association or a second competing relaunch from the installer.
 const HELPER = String.raw`param([int]$procId,$installer,$app,$logf)
 $ErrorActionPreference = 'Stop'
-function L($m){ try { Add-Content -LiteralPath $logf -Value ((Get-Date -Format s)+' helper: '+$m) } catch {} }
+function Write-UpdateLog($message) {
+  try { [IO.File]::AppendAllText($logf, ((Get-Date -Format s)+' helper: '+$message+[Environment]::NewLine)) } catch {}
+}
 function Start-Direct($exe, $argsLine) {
   $info = New-Object System.Diagnostics.ProcessStartInfo
   $info.FileName = $exe
@@ -58,31 +60,46 @@ function Start-Direct($exe, $argsLine) {
   [System.Diagnostics.Process]::Start($info)
 }
 try {
-  L ('waiting for Notch pid '+$procId)
+  [IO.File]::WriteAllText($PSCommandPath+'.ready', 'ready')
+  Write-UpdateLog ('waiting for Notch pid '+$procId)
   $old = Get-Process -Id $procId -ErrorAction SilentlyContinue
   if ($old -and -not $old.WaitForExit(40000)) { throw 'Notch did not exit; installer not started' }
   try {
-    L 'starting silent installer'
+    Write-UpdateLog 'starting silent installer'
     $setup = Start-Direct $installer '/S --updated'
     $setup.WaitForExit()
-    L ('installer exit code '+$setup.ExitCode)
-  } catch { L ('installer failed: '+$_.Exception.Message) }
+    Write-UpdateLog ('installer exit code '+$setup.ExitCode)
+  } catch { Write-UpdateLog ('installer failed: '+$_.Exception.Message) }
   # Also try to restore the previous app if setup failed or was blocked.
   $reopened = Start-Direct $app ''
-  L ('Notch started with pid '+$reopened.Id)
-} catch { L ('update stopped: '+$_.Exception.Message) }
-finally { Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue }
+  Write-UpdateLog ('Notch started with pid '+$reopened.Id)
+} catch { Write-UpdateLog ('update stopped: '+$_.Exception.Message) }
+finally { Remove-Item -LiteralPath $PSCommandPath,($PSCommandPath+'.ready') -Force -ErrorAction SilentlyContinue }
 `;
 async function runHelper(installer, pid, app, logf, { spawnProcess = spawn, tempDir = os.tmpdir() } = {}) {
   const f = path.join(tempDir, 'notch-update-' + crypto.randomUUID() + '.ps1');
   await fs.promises.writeFile(f, '\ufeff' + HELPER, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+  let child, ended = false;
+  const marker = f + '.ready';
   try {
     await new Promise((resolve, reject) => {
-      const c = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
-      c.once('error', reject); c.once('spawn', () => { c.unref(); resolve(); });
+      child = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once('error', reject);
+      child.once('exit', () => { ended = true; });
+      child.once('spawn', resolve);
     });
+    // A spawned shell is not yet a running helper. Keep Notch open unless the script confirms it loaded.
+    for (let i = 0; i < 150 && !ended; i++) {
+      if (await fs.promises.access(marker).then(() => true, () => false)) {
+        child.unref();
+        return;
+      }
+      await new Promise(r => setTimeout(r, 100));
+    }
+    throw new Error('Den skjulte oppdateringshjelperen svarte ikke. Notch er fortsatt åpen.');
   } catch (e) {
-    await fs.promises.rm(f, { force: true }).catch(() => {});
+    if (child && !ended && child.pid) child.kill();
+    await Promise.all([f, marker].map(file => fs.promises.rm(file, { force: true }).catch(() => {})));
     throw e;
   }
 }

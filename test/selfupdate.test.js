@@ -50,7 +50,7 @@ test('silent helper is hidden, uses separate arguments and cleans up if spawning
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
 
-test('Windows helper waits for the old PID, installs quietly, then launches the app once', { skip: process.platform !== 'win32', timeout: 30000 }, async () => {
+test('Windows helper waits for the old PID, installs quietly, then launches the app once', { skip: process.platform !== 'win32', timeout: 55000 }, async () => {
   const fs = require('fs/promises'), os = require('os'), path = require('path'), { spawn, execFileSync } = require('child_process');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'notch helper test '));
   let old;
@@ -68,10 +68,17 @@ public class Launcher {
 }
 '@
 `);
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, setup], { windowsHide: true, timeout: 12000 });
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, setup], { windowsHide: true, timeout: 20000 });
     await fs.copyFile(setup, app);
     old = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { windowsHide: true, stdio: 'ignore' });
-    await su.runHelper(setup, old.pid, app, log, { tempDir: dir });
+    let shellOutput = '';
+    try {
+      await su.runHelper(setup, old.pid, app, log, { tempDir: dir, spawnProcess(exe, args, options) {
+        const child = spawn(exe, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+        for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { shellOutput += chunk.toString(); });
+        return child;
+      } });
+    } catch (e) { throw new Error(e.message + '\n' + shellOutput); }
     const orderFile = path.join(dir, 'order.txt');
     const waitFor = async (check) => {
       for (let i = 0; i < 80; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 100)); }
@@ -89,4 +96,17 @@ public class Launcher {
     if (old) old.kill();
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a shell that exits without the ready marker does not authorize app shutdown', async () => {
+  const fs = require('fs/promises'), os = require('os'), path = require('path'), { EventEmitter } = require('events');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'notch helper early exit '));
+  try {
+    await assert.rejects(su.runHelper('setup.exe', 123, 'app.exe', 'update.log', { tempDir: dir, spawnProcess() {
+      const child = new EventEmitter();
+      queueMicrotask(() => { child.emit('spawn'); child.emit('exit', 1); });
+      return child;
+    } }), /Notch er fortsatt åpen/);
+    assert.deepEqual(await fs.readdir(dir), []);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
