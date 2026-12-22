@@ -31,3 +31,8 @@ test('stop cancels both scheduled update checks', () => {
     assert.notStrictEqual(u.timer, timer);
   } finally { u.stop(); }
 });
+
+test('normal app quit cannot trigger the background downloader’s installer', () => {
+  const { f } = mk();
+  assert.strictEqual(f.autoInstallOnAppQuit, false);
+});

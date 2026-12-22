@@ -31,3 +31,62 @@ test('interrupted update removes partial data and preserves the existing install
     assert.deepEqual(fs.readdirSync(dir), ['NotchUpdate-9.0.0.exe']);
   } finally { fs.rmSync(dir, { recursive:true, force:true }); }
 });
+
+test('silent helper is hidden, uses separate arguments and cleans up if spawning fails', async () => {
+  const fs = require('fs/promises'), os = require('os'), path = require('path'), { EventEmitter } = require('events');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'notch helper test '));
+  try {
+    const setup = path.join(dir, 'Notch Setup.exe'), app = path.join(dir, 'Notch App.exe'), log = path.join(dir, 'update [1].log');
+    await assert.rejects(su.runHelper(setup, 123, app, log, { tempDir: dir, spawnProcess(exe, args, opts) {
+      assert.equal(exe, 'powershell.exe');
+      assert.deepEqual(args.slice(-4), ['123', setup, app, log]);
+      assert.equal(opts.windowsHide, true);
+      assert.equal(opts.detached, true);
+      const child = new EventEmitter();
+      queueMicrotask(() => child.emit('error', new Error('could not start helper')));
+      return child;
+    } }), /could not start helper/);
+    assert.deepEqual(await fs.readdir(dir), []);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('Windows helper waits for the old PID, installs quietly, then launches the app once', { skip: process.platform !== 'win32', timeout: 30000 }, async () => {
+  const fs = require('fs/promises'), os = require('os'), path = require('path'), { spawn, execFileSync } = require('child_process');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'notch helper test '));
+  let old;
+  try {
+    const setup = path.join(dir, 'Notch Setup.exe'), app = path.join(dir, 'Notch App.exe');
+    const log = path.join(dir, 'update [1].log'), script = path.join(dir, 'build.ps1');
+    await fs.writeFile(script, `param($outFile)
+$ErrorActionPreference = 'Stop'
+Add-Type -OutputType ConsoleApplication -OutputAssembly $outFile -TypeDefinition @'
+using System.IO;
+public class Launcher {
+  public static void Main(string[] args) {
+    File.AppendAllText("order.txt", (args.Length == 0 ? "app" : string.Join(" ", args)) + "\\n");
+  }
+}
+'@
+`);
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, setup], { windowsHide: true, timeout: 12000 });
+    await fs.copyFile(setup, app);
+    old = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { windowsHide: true, stdio: 'ignore' });
+    await su.runHelper(setup, old.pid, app, log, { tempDir: dir });
+    const orderFile = path.join(dir, 'order.txt');
+    const waitFor = async (check) => {
+      for (let i = 0; i < 80; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 100)); }
+      assert.fail('Updater log: ' + await fs.readFile(log, 'utf8').catch(() => '(missing)'));
+    };
+    await waitFor(async () => (await fs.readFile(log, 'utf8').catch(() => '')).includes('waiting for Notch pid'));
+    await new Promise(r => setTimeout(r, 350));
+    await assert.rejects(fs.access(orderFile), { code: 'ENOENT' });
+    old.kill();
+    await waitFor(async () => !(await fs.readdir(dir)).some(n => n.startsWith('notch-update-'))
+      && (await fs.readFile(orderFile, 'utf8').catch(() => '')).endsWith('app\n'));
+    assert.equal(await fs.readFile(orderFile, 'utf8'), '/S --updated\napp\n');
+    assert.match(await fs.readFile(log, 'utf8'), /installer exit code 0[\s\S]*Notch started with pid/);
+  } finally {
+    if (old) old.kill();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

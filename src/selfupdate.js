@@ -43,26 +43,49 @@ async function download(y, base = BASE, onProgress, fetchFn = fetch, dir) {
   } finally { await fs.promises.rm(partialDir, { recursive: true, force: true }).catch(() => {}); }
   return dest;
 }
-const HELPER = String.raw`param($procId,$installer,$app,$logf)
-function L($m){ Add-Content -Path $logf -Value ((Get-Date -Format s)+' helper: '+$m) }
-L "start, waiting for Notch pid $procId"
-try { Wait-Process -Id $procId -Timeout 20 -ErrorAction SilentlyContinue } catch {}
-Get-Process -Name Notch -ErrorAction SilentlyContinue | ForEach-Object { L ('killing leftover Notch '+$_.Id); Stop-Process -Id $_.Id -Force }
-Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*notch-media.ps1*' } | ForEach-Object { L ('killing media child '+$_.ProcessId); Stop-Process -Id $_.ProcessId -Force }
-Start-Sleep -Seconds 2
-L "running installer $installer"
-try { $p = Start-Process -FilePath $installer -ArgumentList '/S','--updated','--force-run' -Wait -PassThru; L ('installer exit code '+$p.ExitCode) } catch { L ('installer failed: '+$_.Exception.Message) }
-Start-Sleep -Seconds 3
-if (-not (Get-Process -Name Notch -ErrorAction SilentlyContinue)) { L 'Notch not running after install, starting it'; try { Start-Process -FilePath $app } catch { L ('start failed: '+$_.Exception.Message) } } else { L 'Notch is running' }
-`;
-function runHelper(installer, pid, app, logf) {
-  const f = path.join(os.tmpdir(), 'notch-update.ps1'); fs.writeFileSync(f, '\ufeff' + HELPER, 'utf8');
-  return new Promise((res, rej) => {
-    const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
-    c.once('error', rej); c.once('spawn', () => { c.unref(); res(); });
-  });
+// Run the installer directly, then launch the installed executable once. Never use a
+// shortcut, file association or a second competing relaunch from the installer.
+const HELPER = String.raw`param([int]$procId,$installer,$app,$logf)
+$ErrorActionPreference = 'Stop'
+function L($m){ try { Add-Content -LiteralPath $logf -Value ((Get-Date -Format s)+' helper: '+$m) } catch {} }
+function Start-Direct($exe, $argsLine) {
+  $info = New-Object System.Diagnostics.ProcessStartInfo
+  $info.FileName = $exe
+  $info.Arguments = $argsLine
+  $info.WorkingDirectory = [IO.Path]::GetDirectoryName($exe)
+  $info.UseShellExecute = $false
+  $info.CreateNoWindow = $true
+  [System.Diagnostics.Process]::Start($info)
 }
-function runInstaller(file) { const c = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }); c.unref(); }
+try {
+  L ('waiting for Notch pid '+$procId)
+  $old = Get-Process -Id $procId -ErrorAction SilentlyContinue
+  if ($old -and -not $old.WaitForExit(40000)) { throw 'Notch did not exit; installer not started' }
+  try {
+    L 'starting silent installer'
+    $setup = Start-Direct $installer '/S --updated'
+    $setup.WaitForExit()
+    L ('installer exit code '+$setup.ExitCode)
+  } catch { L ('installer failed: '+$_.Exception.Message) }
+  # Also try to restore the previous app if setup failed or was blocked.
+  $reopened = Start-Direct $app ''
+  L ('Notch started with pid '+$reopened.Id)
+} catch { L ('update stopped: '+$_.Exception.Message) }
+finally { Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue }
+`;
+async function runHelper(installer, pid, app, logf, { spawnProcess = spawn, tempDir = os.tmpdir() } = {}) {
+  const f = path.join(tempDir, 'notch-update-' + crypto.randomUUID() + '.ps1');
+  await fs.promises.writeFile(f, '\ufeff' + HELPER, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+  try {
+    await new Promise((resolve, reject) => {
+      const c = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
+      c.once('error', reject); c.once('spawn', () => { c.unref(); resolve(); });
+    });
+  } catch (e) {
+    await fs.promises.rm(f, { force: true }).catch(() => {});
+    throw e;
+  }
+}
 // Visible install: normal installer window (per-user, no admin). Resolves when the process has really started.
 function runVisible(file) {
   return new Promise((res, rej) => {
@@ -70,4 +93,4 @@ function runVisible(file) {
     c.once('error', (e) => rej(e)); c.once('spawn', () => { c.unref(); res(); });
   });
 }
-module.exports = { runVisible, runHelper, HELPER, parseYml, newer, latest, download, runInstaller, BASE };
+module.exports = { runVisible, runHelper, HELPER, parseYml, newer, latest, download, BASE };

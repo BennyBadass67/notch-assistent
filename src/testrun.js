@@ -381,6 +381,22 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('cover-entrance-settled');
       console.log('COVER ENTRANCE QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'closeframes') {
+      const js = text => win.webContents.executeJavaScript(text);
+      await sleep(900);
+      await js(`document.documentElement.style.background='linear-gradient(120deg,#cfe4f2,#6fa3c4 45%,#17384f)'; applyMedia({status:'Playing',title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149}); miniSet(true);`);
+      await sleep(1400);
+      await js(`miniSet(false);`);
+      await js(`window.anims = isl.getAnimations().filter(a => a.transitionProperty === 'width' || a.transitionProperty === 'height' || a.transitionProperty === 'border-radius'); anims.forEach(a => a.pause()); anims.length`);
+      let i = 0;
+      for (let t = 0; t <= 640; t += 40) {
+        await js(`anims.forEach(a => { a.currentTime = ${t}; })`); await sleep(30);
+        const img = await win.webContents.capturePage();
+        const r = await js(`(()=>{const b=isl.getBoundingClientRect();return Math.round(b.width)+'x'+Math.round(b.height)+' top='+Math.round(b.top)})()`);
+        fs.writeFileSync(`${out}/cf-${String(i).padStart(2,'0')}-${String(t).padStart(3,'0')}ms.png`, img.toPNG()); console.log('FRAME', i, t, r); i++;
+      }
+      require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'sizejump') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(900);

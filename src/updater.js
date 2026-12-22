@@ -15,7 +15,8 @@ class Updater extends EventEmitter {
     this.state = 'idle'; // idle | checking | downloading | ready | error | uptodate
     this.info = null; this.progress = 0; this.error = null; this.timer = null; this.initial = null; this.installing = false;
     const u = this.u;
-    u.autoDownload = true; u.autoInstallOnAppQuit = true; u.allowPrerelease = false; u.allowDowngrade = false;
+    u.autoDownload = true; u.allowPrerelease = false; u.allowDowngrade = false;
+    u.autoInstallOnAppQuit = false; // Only the in-app flow may install and relaunch.
     u.on('checking-for-update', () => this._set('checking'));
     u.on('update-available', (i) => { this.info = i; this._set('downloading'); });
     u.on('update-not-available', (i) => { this.info = i; this._set('uptodate'); });

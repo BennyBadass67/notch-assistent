@@ -342,15 +342,13 @@ function updSend(o) {
 }
 async function checkAvail() { try { if (!app.isPackaged || TEST || fallbackBusy) return; const y = await selfup.latest(); if (fallbackBusy) return; if (selfup.newer(y.version, app.getVersion())) { if (updAvail !== y.version) log('update available', y.version); updAvail = y.version; updSend({ phase: 'available', to: y.version }); } else if (updAvail) { updAvail = null; updSend({ phase: 'none' }); } } catch (e) { log('checkAvail', e.message); } }
 function utoast(title, body, ms) { try { win.webContents.send('toast', { title, body, ms }); } catch {} }
-function killChildren() {
+function stopUpdateWorkers() {
   try { require('./zorder').stop(); } catch {}
   try { hookRef && hookRef.stop(); } catch {} try { media && media.stop(); } catch {}
-  if (process.platform === 'win32') { try { require('child_process').execSync('taskkill /F /T /FI "IMAGENAME eq Notch.exe" /FI "PID ne ' + process.pid + '"', { stdio: 'ignore', timeout: 5000 }); } catch {} try { require('child_process').execSync('wmic process where "CommandLine like \'%notch-media.ps1%\'" call terminate', { stdio: 'ignore', timeout: 5000 }); } catch {} }
 }
 function copyUpdateLog() { const t = updSteps.join('\n') + '\n--- log.txt/update.log ---\n' + ['log.txt', 'update.log'].map(n => { try { return fs.readFileSync(path.join(app.getPath('userData'), n), 'utf8').split('\n').slice(-30).join('\n'); } catch { return ''; } }).join('\n'); clipboard.writeText(t); return t.length; }
 function ufail(step, e) {
   fallbackBusy = false; quitting = false;
-  updater.u.autoInstallOnAppQuit = true;
   const msg = `Feilet på steget «${step}»: ${(e && e.message) || e}`;
   ustep(msg);
   updSend({ phase: 'error', to: updAvail, msg: step });
@@ -360,24 +358,23 @@ async function fallbackUpdate() {
   if (fallbackBusy) return { ok: true, text: 'Laster ned oppdateringen allerede…' };
   if (!app.isPackaged || TEST) return { ok: false, text: 'Oppdatering virker bare i den installerte appen.' };
   fallbackBusy = true;
-  updater.u.autoInstallOnAppQuit = false; // Avoid racing the silent installer with the background update on quit.
   clearTimeout(autoTimer); autoTimer = null;
   updSend({ phase: 'checking', to: updAvail });
   updSteps = []; ustep('start, nåværende v' + app.getVersion());
   let y; try { y = await selfup.latest(); ustep('latest.yml: v' + y.version); } catch (e) { return ufail('sjekk siste versjon', e); }
   if (!selfup.newer(y.version, app.getVersion())) {
-    fallbackBusy = false; updater.u.autoInstallOnAppQuit = true; updAvail = null; updSend({ phase: 'current' });
+    fallbackBusy = false; updAvail = null; updSend({ phase: 'current' });
     return { ok: true, text: `Du har siste versjon (v${app.getVersion()}).` };
   }
   updAvail = y.version;
   (async () => {
     let f;
-    try { updSend({ phase: 'download', to: y.version, pct: 0 }); let lp = -1; f = await selfup.download(y, selfup.BASE, (p) => { if (p !== lp) { lp = p; updSend({ phase: 'download', to: y.version, pct: p }); } }, fetch, app.getPath('downloads')); ustep('lastet ned: ' + f); } catch (e) { ufail('nedlasting', e); return; }
+    try { updSend({ phase: 'download', to: y.version, pct: 0 }); let lp = -1; f = await selfup.download(y, selfup.BASE, (p) => { if (p !== lp) { lp = p; updSend({ phase: 'download', to: y.version, pct: p }); } }, fetch, path.join(app.getPath('userData'), 'updates')); ustep('lastet ned: ' + f); } catch (e) { ufail('nedlasting', e); return; }
     try {
       updSend({ phase: 'install', to: y.version, pct: 100 });
       await new Promise(r => setTimeout(r, 1500));
       await selfup.runHelper(f, process.pid, process.execPath, path.join(app.getPath('userData'), 'update.log'));
-      quitting = true; killChildren(); ustep('barneprosesser stoppet, skjult installasjon startet');
+      quitting = true; stopUpdateWorkers(); ustep('skjult oppdateringshjelper startet');
       setTimeout(() => app.exit(0), 2500);
     } catch (e) { ufail('start installer', e); }
   })();
