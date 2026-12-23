@@ -1,0 +1,23 @@
+name: Windows topmost smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/smoke-topmost.yml
+      - scripts/smoke-topmost-win.js
+      - src/island-display.js
+      - src/zorder.js
+permissions:
+  contents: read
+jobs:
+  stacking:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Check two competing topmost windows
+        run: node node_modules/electron/cli.js scripts/smoke-topmost-win.js

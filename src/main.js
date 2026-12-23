@@ -6,7 +6,7 @@ const platform = require('./platform');
 const ai = require('./ai');
 const tts = require('./tts');
 const { Updater } = require('./updater');
-const { islandBounds, islandPointer } = require('./island-display');
+const { islandBounds, islandPointer, raiseIsland } = require('./island-display');
 
 const TEST = process.env.NOTCH_TEST === '1';
 const WIN_W = 700, WIN_H = 470;
@@ -30,14 +30,13 @@ let heldDisplayId = null;
 function holdDisplay() { heldDisplayId = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id; }
 function targetBounds() { return islandBounds(screen, heldDisplayId, WIN_W, WIN_H); }
 function place() { if (win && !win.isDestroyed()) win.setBounds(targetBounds()); }
-// MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
-function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
+// Move within the topmost band. The native Windows helper also raises us when the foreground app changes.
+function top() { try { raiseIsland(win, Boolean(cfg.alwaysOnTop)); } catch {} }
 function syncZOrder() {
   if (TEST || quitting || !win || win.isDestroyed()) return;
   const zorder = require('./zorder');
   if (cfg.alwaysOnTop) zorder.start(win, log); else zorder.stop();
 }
-function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
 function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' }, customApps: cfg.customApps || [], volume: lastVolume }); }
 let lastTimersJson = '';
 function timersFile() { return path.join(app.getPath('userData'), 'timers.json'); }
@@ -111,7 +110,7 @@ function createWindow() {
   win.on('blur', () => { if (nookFocused) setOpen(false); else if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
   win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
-  try { powerMonitor.on('resume', () => { log('resume from sleep'); setTimeout(() => { try { place(); top(true); syncZOrder(); } catch {} }, 1500); }); powerMonitor.on('unlock-screen', () => setTimeout(() => { try { place(); top(true); } catch {} }, 800)); } catch {}
+  try { powerMonitor.on('resume', () => { log('resume from sleep'); setTimeout(() => { try { place(); top(); syncZOrder(); } catch {} }, 1500); }); powerMonitor.on('unlock-screen', () => setTimeout(() => { try { place(); top(); } catch {} }, 800)); } catch {}
   screen.on('display-metrics-changed', place); screen.on('display-added', place); screen.on('display-removed', place);
   // Glued to the top: other topmost windows (MyDockFinder etc.) can sneak above us, and the window must never stay hidden.
   win.on('minimize', () => { if (!quitting) try { win.restore(); win.showInactive(); top(); } catch {} });
@@ -120,15 +119,15 @@ function createWindow() {
   win.on('unresponsive', () => { log('window unresponsive'); try { win.reload(); } catch {} });
   win.on('focus', () => top()); win.on('blur', () => { top(); setTimeout(top, 80); setTimeout(top, 300); });
   if (!TEST) setTimeout(syncZOrder, 1200);
-  if (!watchdogOn) { watchdogOn = true; let n = 0;
+  if (!watchdogOn) { watchdogOn = true;
     setInterval(() => {
-      if (TEST || quitting || !win || win.isDestroyed()) return; n++;
+      if (TEST || quitting || !win || win.isDestroyed()) return;
       try {
         if (win.isMinimized()) win.restore();
         if (!win.isVisible()) { log('watchdog: window was hidden, showing'); win.showInactive(); }
         const b = win.getBounds(), ex = targetBounds();
         if (b.y !== ex.y || b.x !== ex.x || b.width !== ex.width || b.height !== ex.height) { log('watchdog: bounds drifted', JSON.stringify(b)); place(); }
-        if (cfg.alwaysOnTop) top(n % 3 === 0);   // every 3rd tick drop and retake the topmost band to climb above other topmost windows
+        if (cfg.alwaysOnTop) top();
       } catch (e) { log('watchdog error', e.message); }
     }, 350); }
   if (!ptrOn) {

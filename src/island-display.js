@@ -16,4 +16,11 @@ function islandPointer(point, bounds, previous) {
   return previous && previous.x === x && previous.y === y ? null : { x, y };
 }
 
-module.exports = { islandBounds, islandPointer };
+// Raise among peers without briefly dropping below ordinary windows.
+function raiseIsland(win, enabled) {
+  if (!win || win.isDestroyed()) return;
+  if (win.isAlwaysOnTop() !== enabled) win.setAlwaysOnTop(enabled, 'screen-saver', 1);
+  if (enabled) win.moveTop();
+}
+
+module.exports = { islandBounds, islandPointer, raiseIsland };
