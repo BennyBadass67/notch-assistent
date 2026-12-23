@@ -1,6 +1,6 @@
 'use strict';
 // Run with Electron on a disposable Windows runner. The second window is a dock stand-in.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, desktopCapturer, screen } = require('electron');
 const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
 const { execFile } = require('node:child_process');
 const runProbe = require('node:util').promisify(execFile);
@@ -45,14 +45,35 @@ async function main() {
   const ps1 = path.join(dir, 'stack.ps1');
   writeFileSync(ps1, '\ufeff' + script);
   const make = color => new BrowserWindow({ show: false, frame: false, alwaysOnTop: true, x: 100, y: 0, width: 350, height: 90, backgroundColor: color });
-  const notch = make('#1f3148'), dock = make('#308763');
+  const notchColor = '#1f3148', dockColor = '#308763';
+  const notch = make(notchColor), dock = make(dockColor);
   const handle = w => w.getNativeWindowHandle().readBigUInt64LE().toString();
   // Leave Electron's GUI message pump free while User32 calls cross process boundaries.
   const call = async (a, b, mode = 'read') => (await runProbe('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, handle(a), handle(b), mode], { windowsHide: true, encoding: 'utf8', timeout: 15000 })).stdout.trim();
+  const captures = process.env.NOTCH_SMOKE_CAPTURES;
+  const capture = async (name, color) => {
+    if (!captures) return;
+    await delay(200);
+    const display = screen.getPrimaryDisplay();
+    const { width, height } = display.bounds;
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
+    const image = sources.find(source => source.display_id === String(display.id))?.thumbnail || sources[0]?.thumbnail;
+    if (!image || image.isEmpty()) throw new Error('Could not capture the runner desktop');
+    const img = image.crop({ x: 130, y: 25, width: 225, height: 40 });
+    const bitmap = img.toBitmap();
+    const expected = color.slice(1).match(/../g).reverse().map(c => parseInt(c, 16));
+    // Save only a crop confirmed to show the solid test window (no other desktop content).
+    for (let i = 0; i < bitmap.length; i += 4) {
+      if (!expected.every((c, ch) => Math.abs(c - bitmap[i + ch]) < 4)) throw new Error('Capture does not show the expected test window');
+    }
+    writeFileSync(path.join(captures, name + '.png'), img.toPNG());
+  };
   try {
+    await Promise.all([notch.loadURL('data:text/html,<body style="background:' + notchColor + '">'), dock.loadURL('data:text/html,<body style="background:' + dockColor + '">')]);
     notch.showInactive(); dock.showInactive();
     await call(dock, notch, 'put');
     assert.equal(await call(dock, notch), 'True True True', 'fixture must start above Notch, both topmost');
+    await capture('1-competitor-above', dockColor);
     raiseIsland(notch, true);
     assert.equal(await call(notch, dock), 'True True True', 'Electron re-raise must not drop topmost status');
     await call(dock, notch, 'put');
@@ -68,6 +89,7 @@ async function main() {
       if (raised === 'True True True') break;
     }
     assert.equal(raised, 'True True True', 'native worker puts Notch back above the competing topmost window');
+    await capture('2-notch-raised', notchColor);
     zorder.stop();
     await delay(250);
     raiseIsland(notch, false);

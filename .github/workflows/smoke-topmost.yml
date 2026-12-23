@@ -20,4 +20,12 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - name: Check two competing topmost windows
-        run: node node_modules/electron/cli.js scripts/smoke-topmost-win.js
+        run: |
+          $env:NOTCH_SMOKE_CAPTURES = Join-Path $env:RUNNER_TEMP 'notch-stacking-captures'
+          New-Item -ItemType Directory -Force $env:NOTCH_SMOKE_CAPTURES | Out-Null
+          node node_modules/electron/cli.js scripts/smoke-topmost-win.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stacking-fixture-captures
+          path: ${{ runner.temp }}/notch-stacking-captures/*.png
+          if-no-files-found: error
