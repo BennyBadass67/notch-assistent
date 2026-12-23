@@ -95,7 +95,8 @@ public class Launcher {
     assert.match(await fs.readFile(log, 'utf8'), /installer exit code 0[\s\S]*Notch started with pid/);
   } finally {
     if (old) old.kill();
-    await fs.rm(dir, { recursive: true, force: true });
+    // The last EXE can still be exiting after writing its marker on Windows.
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
