@@ -1,0 +1,32 @@
+name: Windows packaged update smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Installed release version without v
+        default: '1.0.2'
+        type: string
+      to:
+        description: Update release version without v
+        default: '1.0.5'
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/smoke-update.yml
+      - scripts/smoke-update-win.js
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      FROM_VER: ${{ inputs.from || '1.0.2' }}
+      TO_VER: ${{ inputs.to || '1.0.5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node scripts/smoke-update-win.js $env:FROM_VER $env:TO_VER
