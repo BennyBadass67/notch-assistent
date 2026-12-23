@@ -65,16 +65,17 @@ async function main() {
     launchedPid = Number(helperLog.match(/Notch started with pid (\d+)/)[1]);
     assert.match(helperLog, /installer exit code 0\b/);
     assert.equal(version(), to);
-    await delay(3000);
+    await delay(8000);
     assert.ok(alive(launchedPid), 'new Notch must stay running');
     console.log(`Verified ${from} → ${to}: installer returned success and Notch started from the same installation directory.`);
   } finally {
-    if (old) old.kill();
-    if (launchedPid && alive(launchedPid)) {
-      execFileSync('taskkill.exe', ['/T', '/F', '/PID', String(launchedPid)], { windowsHide: true, timeout: 10000 });
-    }
     console.log(await readLog());
-    // The runner itself is disposable; leave logs and files until the job finishes.
+    if (old) old.kill();
+    if (launchedPid) {
+      // The hosted runner is disposable. Stop only the PID we started;
+      // its own and the runner's cleanup handle descendants.
+      try { process.kill(launchedPid); } catch (e) { if (e.code !== 'ESRCH') console.warn('Runner will clean up the test process:', e.code); }
+    }
   }
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
