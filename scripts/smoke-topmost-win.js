@@ -2,7 +2,8 @@
 // Run with Electron on a disposable Windows runner. The second window is a dock stand-in.
 const { app, BrowserWindow } = require('electron');
 const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
-const { execFileSync } = require('node:child_process');
+const { execFile } = require('node:child_process');
+const runProbe = require('node:util').promisify(execFile);
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
@@ -46,14 +47,15 @@ async function main() {
   const make = color => new BrowserWindow({ show: false, frame: false, alwaysOnTop: true, x: 100, y: 0, width: 350, height: 90, backgroundColor: color });
   const notch = make('#1f3148'), dock = make('#308763');
   const handle = w => w.getNativeWindowHandle().readBigUInt64LE().toString();
-  const call = (a, b, mode = 'read') => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, handle(a), handle(b), mode], { windowsHide: true, encoding: 'utf8', timeout: 15000 }).trim();
+  // Leave Electron's GUI message pump free while User32 calls cross process boundaries.
+  const call = async (a, b, mode = 'read') => (await runProbe('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, handle(a), handle(b), mode], { windowsHide: true, encoding: 'utf8', timeout: 15000 })).stdout.trim();
   try {
     notch.showInactive(); dock.showInactive();
-    call(dock, notch, 'put');
-    assert.equal(call(dock, notch), 'True True True', 'fixture must start above Notch, both topmost');
+    await call(dock, notch, 'put');
+    assert.equal(await call(dock, notch), 'True True True', 'fixture must start above Notch, both topmost');
     raiseIsland(notch, true);
-    assert.equal(call(notch, dock), 'True True True', 'Electron re-raise must not drop topmost status');
-    call(dock, notch, 'put');
+    assert.equal(await call(notch, dock), 'True True True', 'Electron re-raise must not drop topmost status');
+    await call(dock, notch, 'put');
     let workerError;
     assert.equal(zorder.start(notch, (channel, text) => {
       if (channel === 'zorder err' || channel === 'zorder start failed') workerError = text;
@@ -62,14 +64,14 @@ async function main() {
     for (let i = 0; i < 10; i++) {
       await delay(250);
       if (workerError) throw new Error('Z-order helper: ' + workerError);
-      raised = call(notch, dock);
+      raised = await call(notch, dock);
       if (raised === 'True True True') break;
     }
     assert.equal(raised, 'True True True', 'native worker puts Notch back above the competing topmost window');
     zorder.stop();
     await delay(250);
     raiseIsland(notch, false);
-    assert.equal(call(dock, notch), 'True True False', 'disabling topmost lets the competing topmost window stay above');
+    assert.equal(await call(dock, notch), 'True True False', 'disabling topmost lets the competing topmost window stay above');
     console.log('Windows stacking verified against a competing topmost window');
   } finally {
     zorder.stop(); notch.destroy(); dock.destroy();
