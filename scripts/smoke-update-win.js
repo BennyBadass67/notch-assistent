@@ -32,16 +32,28 @@ async function main() {
   const [from, to] = process.argv.slice(2);
   assert.ok(selfUpdate.newer(to, from));
   const dir = await fs.mkdtemp(path.join(process.env.RUNNER_TEMP, 'notch-update-smoke-'));
-  const installDir = path.join(dir, 'Notch Test Install');
-  const exe = path.join(installDir, 'Notch.exe');
+  // Electron Builder's per-user oneClick folder uses the npm package name.
+  const programs = path.join(process.env.LOCALAPPDATA, 'Programs');
+  const candidates = [path.join(programs, 'notch-assistent'), path.join(programs, 'Notch')];
+  let installDir;
   const log = path.join(dir, 'update.log');
   const readLog = () => fs.readFile(log, 'utf8').catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
-  const version = () => JSON.parse(asar.extractFile(path.join(installDir, 'resources', 'app.asar'), 'package.json')).version;
+  const version = () => {
+    const packagePath = path.join(installDir, 'resources', 'app.asar');
+    asar.uncache(packagePath);
+    return JSON.parse(asar.extractFile(packagePath, 'package.json')).version;
+  };
   let old, launchedPid;
   try {
     const [previousSetup, nextSetup] = await Promise.all([getSetup(from, dir), getSetup(to, dir)]);
-    execFileSync(previousSetup, ['/S', '/D=' + installDir], { windowsHide: true, windowsVerbatimArguments: true, timeout: 60000 });
+    execFileSync(previousSetup, ['/S'], { windowsHide: true, timeout: 60000 });
+    installDir = await until(async () => {
+      for (const candidate of candidates) {
+        if (await fs.access(path.join(candidate, 'resources', 'app.asar')).then(() => true, () => false)) return candidate;
+      }
+    }, 'the per-user Notch installation to appear');
     assert.equal(version(), from);
+    const exe = path.join(installDir, 'Notch.exe');
     console.log('Installed Notch', from);
     // Use a controlled PID to represent the old application quitting, not the old updater code.
     old = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { windowsHide: true, stdio: 'ignore' });
