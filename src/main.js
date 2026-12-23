@@ -32,6 +32,11 @@ function targetBounds() { return islandBounds(screen, heldDisplayId, WIN_W, WIN_
 function place() { if (win && !win.isDestroyed()) win.setBounds(targetBounds()); }
 // MyDockFinder also runs topmost. Whoever was raised last wins, so drop and re-take the topmost band (pushes us above it), then moveTop.
 function top(hard = true) { if (!win || win.isDestroyed()) return; try { if (cfg.alwaysOnTop) { if (hard) win.setAlwaysOnTop(false); win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } else win.setAlwaysOnTop(false); } catch {} }
+function syncZOrder() {
+  if (TEST || quitting || !win || win.isDestroyed()) return;
+  const zorder = require('./zorder');
+  if (cfg.alwaysOnTop) zorder.start(win, log); else zorder.stop();
+}
 function topOld() { if (!win || win.isDestroyed()) return; try { win.setAlwaysOnTop(!!cfg.alwaysOnTop, 'screen-saver'); if (cfg.alwaysOnTop) win.moveTop(); } catch {} }
 function pushCfg() { if (win) win.webContents.send('config', { showIdle: cfg.showIdle, speak: cfg.speak, look: cfg.look, media: cfg.music ? lastMedia : { status: 'none' }, customApps: cfg.customApps || [], volume: lastVolume }); }
 let lastTimersJson = '';
@@ -106,7 +111,7 @@ function createWindow() {
   win.on('blur', () => { if (nookFocused) setOpen(false); else if (open && cfg.closeOnBlur && !TEST) setOpen(false); });
   win.on('hide', () => { if (!quitting && !TEST) setTimeout(() => { try { win.showInactive(); top(); } catch {} }, 50); });
   win.on('always-on-top-changed', (_e, v) => { if (cfg.alwaysOnTop && !v) top(); });
-  try { powerMonitor.on('resume', () => { log('resume from sleep'); setTimeout(() => { try { place(); top(true); if (!TEST) require('./zorder').start(win, log); } catch {} }, 1500); }); powerMonitor.on('unlock-screen', () => setTimeout(() => { try { place(); top(true); } catch {} }, 800)); } catch {}
+  try { powerMonitor.on('resume', () => { log('resume from sleep'); setTimeout(() => { try { place(); top(true); syncZOrder(); } catch {} }, 1500); }); powerMonitor.on('unlock-screen', () => setTimeout(() => { try { place(); top(true); } catch {} }, 800)); } catch {}
   screen.on('display-metrics-changed', place); screen.on('display-added', place); screen.on('display-removed', place);
   // Glued to the top: other topmost windows (MyDockFinder etc.) can sneak above us, and the window must never stay hidden.
   win.on('minimize', () => { if (!quitting) try { win.restore(); win.showInactive(); top(); } catch {} });
@@ -114,7 +119,7 @@ function createWindow() {
   win.webContents.on('render-process-gone', (_e, d) => { log('renderer gone', d && d.reason); if (!quitting) setTimeout(() => { try { win.reload(); } catch {} }, 300); });
   win.on('unresponsive', () => { log('window unresponsive'); try { win.reload(); } catch {} });
   win.on('focus', () => top()); win.on('blur', () => { top(); setTimeout(top, 80); setTimeout(top, 300); });
-  if (!TEST) setTimeout(() => { try { if (win && !win.isDestroyed()) require('./zorder').start(win, log); } catch (e) { log('zorder', e.message); } }, 1200);
+  if (!TEST) setTimeout(syncZOrder, 1200);
   if (!watchdogOn) { watchdogOn = true; let n = 0;
     setInterval(() => {
       if (TEST || quitting || !win || win.isDestroyed()) return; n++;
@@ -159,6 +164,7 @@ function applyCfg(prev) {
   if (!win) return;
   if (!TEST) { try { app.setLoginItemSettings({ openAtLogin: !!cfg.startup }); } catch {} }
   pushCfg(); top();
+  if (prev.alwaysOnTop !== cfg.alwaysOnTop) syncZOrder();
   if (typeof startMedia === 'function' && media) { if (prev.mediaSource !== cfg.mediaSource) media.setSource(cfg.mediaSource); startMedia(); }
   if (updater) { cfg.autoUpdate ? updater.start() : updater.stop(); }
   if (tray) tray.setContextMenu(buildMenu());

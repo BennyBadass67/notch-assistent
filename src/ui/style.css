@@ -123,7 +123,10 @@ kbd{font:600 11px "Segoe UI",system-ui;color:rgba(255,255,255,.38);background:rg
 /* eyes */
 #eyes{position:absolute;left:50%;top:0;height:var(--ih,30px);display:none;align-items:center;gap:calc(var(--es)*.5px);transform:translateX(-50%);z-index:5;pointer-events:none}
 #island.eyeson #eyes{display:flex}
-#island.eyeson.idle.livemode #eyes,#island.eyeson.idle.idleinfo #eyes,#island.eyeson.idle.hidden #eyes{display:none}
+/* Hand off the resting eyes to the music badge without popping them offscreen. */
+#island.eyeson.idle #eyes{transition:opacity .24s var(--ease)}
+#island.eyeson.idle.livemode.musiclive #eyes{opacity:0}
+#island.eyeson.idle.livemode:not(.musiclive) #eyes,#island.eyeson.idle.idleinfo #eyes,#island.eyeson.idle.hidden #eyes{display:none}
 #island.eyeson.open #eyes{left:30px;transform:none;height:52px}
 #island.eyeson.open #spark{visibility:hidden}
 .eye{position:relative;display:block;width:calc(var(--es)*.8px);height:calc(var(--es)*1px);border-radius:50%;background:var(--ec);box-shadow:0 0 calc(var(--es)*.5px) rgba(255,255,255,.25);transition:transform .18s ease,height .18s ease,border-radius .18s ease;overflow:hidden}

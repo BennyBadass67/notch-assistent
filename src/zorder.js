@@ -42,18 +42,45 @@ while ($true) {
   Start-Sleep -Milliseconds 100
 }
 `;
-let child = null;
-function stop() { if (child) { try { child.kill(); } catch {} child = null; } }
-function start(win, log = () => {}) {
-  stop(); if (process.platform !== 'win32') return false;
-  try {
-    const b = win.getNativeWindowHandle(); const hwnd = b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0));
-    const f = path.join(os.tmpdir(), 'notch-zorder.ps1'); fs.writeFileSync(f, '\ufeff' + SCRIPT, 'utf8');
-    child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', f, hwnd, String(process.pid)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    let buf = ''; const onData = (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) log('zorder', l); } };
-    child.stdout.setEncoding('utf8'); child.stdout.on('data', onData); child.stderr.setEncoding('utf8'); child.stderr.on('data', (d) => log('zorder err', String(d).slice(0, 200)));
-    child.on('exit', () => { child = null; });
-    log('zorder started hwnd', hwnd); return true;
-  } catch (e) { log('zorder start failed', e.message); return false; }
+function createZOrder({ platform = process.platform, spawnProcess = spawn } = {}) {
+  let child = null;
+  function stop() {
+    const old = child;
+    child = null;
+    if (old) { try { old.kill(); } catch {} }
+  }
+  function start(win, log = () => {}) {
+    stop();
+    if (platform !== 'win32') return false;
+    let dir;
+    const clean = () => { if (dir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} } };
+    try {
+      const b = win.getNativeWindowHandle();
+      const hwnd = b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0));
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notch-zorder-'));
+      const f = path.join(dir, 'zorder.ps1');
+      fs.writeFileSync(f, '\ufeff' + SCRIPT, 'utf8');
+      const running = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f, hwnd, String(process.pid)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = running;
+      const clear = () => { if (child === running) child = null; clean(); };
+      running.on('error', e => { clear(); log('zorder start failed', e.message); });
+      running.once('exit', clear);
+      let buf = '';
+      const onData = (data) => {
+        if (child !== running) return;
+        buf += data;
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (line) log('zorder', line);
+        }
+      };
+      running.stdout.setEncoding('utf8'); running.stdout.on('data', onData);
+      running.stderr.setEncoding('utf8'); running.stderr.on('data', data => log('zorder err', String(data).slice(0, 200)));
+      running.once('spawn', () => log('zorder started hwnd', hwnd));
+      return true;
+    } catch (e) { clean(); log('zorder start failed', e.message); return false; }
+  }
+  return { start, stop };
 }
-module.exports = { start, stop, SCRIPT };
+module.exports = { ...createZOrder(), SCRIPT, createZOrder };

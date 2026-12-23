@@ -381,6 +381,39 @@ exports.run = ({ trayPush, showPortal, openFull, getFull, win, place, setOpen, h
       await shot('cover-entrance-settled');
       console.log('COVER ENTRANCE QA passed'); require('electron').app.exit(0); return;
     }
+    if (process.env.NOTCH_ONLY === 'musiccrossfade') {
+      const js = text => win.webContents.executeJavaScript(text).catch(e => { console.error('MUSIC CROSSFADE JS failed', e); require('electron').app.exit(1); throw e; });
+      await sleep(850);
+      await js(`document.documentElement.style.background='#88aec6'; applyLook({eyes:1,ishow:'none',iw:190,ih:32});
+        window.testMusic = {status:'Playing',title:'Kveld ved fjorden',artist:'Testsanger',pos:46,dur:149};
+        window.freezeTransitions = () => { window.fx = [isl,$('eyes'),$('live')].flatMap(el => el.getAnimations().filter(a => a.transitionProperty)); fx.forEach(a => a.pause()); };
+        window.posFx = (ms) => { fx.forEach(a => { a.currentTime = ms; }); };
+        window.readCrossfade = () => { const b=isl.getBoundingClientRect(); return {w:b.width,t:b.top,m:b.left+b.width/2,e:Number(getComputedStyle($('eyes')).opacity),l:Number(getComputedStyle($('live')).opacity)}; }; true;`);
+      await sleep(750);
+      const frame = async name => { await sleep(100); await shot(name); return js('readCrossfade()'); };
+      const idle = await frame('music-01-idle');
+      await js(`applyMedia(testMusic); freezeTransitions(); posFx(75);`);
+      const entering = await frame('music-02-entering');
+      await js(`posFx(650);`);
+      const playing = await frame('music-03-playing');
+      await js(`fx.forEach(a=>a.finish()); applyMedia({status:'none'}); freezeTransitions(); posFx(75);`);
+      const leaving = await frame('music-04-leaving');
+      await js('posFx(650)');
+      const rest = await js('readCrossfade()');
+      const frames = [idle,entering,playing,leaving,rest];
+      console.log('MUSIC CROSSFADE FRAMES',JSON.stringify(frames));
+      const partial = n => n > .02 && n < .98;
+      const ok = idle.e === 1 && idle.l === 0 && partial(entering.e) && partial(entering.l) && playing.e === 0 && playing.l === 1
+        && partial(leaving.e) && partial(leaving.l) && rest.e === 1 && rest.l === 0
+        && entering.w > idle.w && entering.w < playing.w && leaving.w < playing.w && leaving.w > rest.w
+        && frames.every(f => f.t === 0 && Math.abs(f.m-idle.m) < .5);
+      if (!ok) { console.error('Music handoff snapped or island moved'); require('electron').app.exit(1); return; }
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+      const reduced = await js(`fx.forEach(a=>a.finish()); applyMedia(testMusic); readCrossfade()`);
+      if (reduced.e !== 0 || reduced.l !== 1) { console.error('Music handoff ignored reduced motion',reduced); require('electron').app.exit(1); return; }
+      console.log('MUSIC CROSSFADE QA passed'); require('electron').app.exit(0); return;
+    }
     if (process.env.NOTCH_ONLY === 'closeframes') {
       const js = text => win.webContents.executeJavaScript(text);
       await sleep(900);
