@@ -18,6 +18,16 @@ on:
 permissions:
   contents: read
 jobs:
+  release-button:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Click the packaged Notch update button
+        run: node scripts/smoke-update-win.js 1.0.6 latest button
   upgrade:
     runs-on: windows-latest
     timeout-minutes: 8
