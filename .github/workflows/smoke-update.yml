@@ -15,19 +15,26 @@ on:
     paths:
       - .github/workflows/smoke-update.yml
       - scripts/smoke-update-win.js
+      - src/selfupdate.js
+      - src/main.js
 permissions:
   contents: read
 jobs:
-  release-button:
+  packaged-button:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - name: Build the current code at a version below the published release
+        run: |
+          npm version 1.0.6 --no-git-tag-version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run dist
       - name: Click the packaged Notch update button
-        run: node scripts/smoke-update-win.js 1.0.6 latest button
+        run: node scripts/smoke-update-win.js 1.0.6 latest button dist/Notch-Setup-1.0.6.exe
   upgrade:
     runs-on: windows-latest
     timeout-minutes: 8

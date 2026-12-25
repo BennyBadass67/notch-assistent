@@ -89,7 +89,7 @@ async function main() {
   assert.equal(process.platform, 'win32');
   assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted', 'This replaces an app, use a disposable Windows runner');
   assert.ok(process.env.GITHUB_ACTIONS && process.env.RUNNER_TEMP);
-  const [from, requested, mode = 'helper'] = process.argv.slice(2);
+  const [from, requested, mode = 'helper', localSetup] = process.argv.slice(2);
   assert.ok(['helper', 'button'].includes(mode));
   const live = mode === 'button' ? (await selfUpdate.latest()).version : null;
   const to = requested === 'latest' && live ? live : requested;
@@ -112,7 +112,9 @@ async function main() {
   };
   let old, launchedPid;
   try {
-    const [previousSetup, nextSetup] = await Promise.all([getSetup(from, dir), mode === 'helper' ? getSetup(to, dir) : null]);
+    // A locally built package lets CI check the outgoing updater before tagging a release.
+    assert.ok(!localSetup || mode === 'button');
+    const [previousSetup, nextSetup] = await Promise.all([localSetup ? path.resolve(localSetup) : getSetup(from, dir), mode === 'helper' ? getSetup(to, dir) : null]);
     execFileSync(previousSetup, ['/S'], { windowsHide: true, timeout: 60000 });
     installDir = await until(async () => {
       for (const candidate of candidates) {
@@ -150,6 +152,7 @@ async function main() {
     assert.ok(alive(launchedPid), 'new Notch must stay running');
     console.log(`Verified ${from} → ${to}: installer returned success and Notch started from the same installation directory.`);
   } finally {
+    if (old?.pid) console.log('Previous Notch PID state:', old.pid, { alive: alive(old.pid), exitCode: old.exitCode });
     console.log(await readLog());
     if (old) old.kill();
     if (launchedPid) {

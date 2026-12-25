@@ -83,7 +83,8 @@ async function runHelper(installer, pid, app, logf, { spawnProcess = spawn, temp
   const marker = f + '.ready';
   try {
     await new Promise((resolve, reject) => {
-      child = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f, String(pid), installer, app, logf], { stdio: 'ignore', windowsHide: true });
+      // On Windows, libuv kills non-detached children when this app exits.
+      child = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
       child.once('error', reject);
       child.once('exit', (code) => { ended = true; exitCode = code; });
       child.once('spawn', resolve);

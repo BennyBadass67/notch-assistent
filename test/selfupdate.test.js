@@ -41,8 +41,9 @@ test('silent helper is hidden, uses separate arguments and cleans up if spawning
       assert.equal(exe, 'powershell.exe');
       assert.deepEqual(args.slice(-4), ['123', setup, app, log]);
       assert.equal(opts.windowsHide, true);
-      assert.notEqual(opts.detached, true);
-    assert.ok(!args.includes('-WindowStyle'));
+      assert.equal(opts.detached, true, 'The helper must outlive Notch on Windows');
+      assert.equal(opts.stdio, 'ignore');
+      assert.ok(!args.includes('-WindowStyle'));
       const child = new EventEmitter();
       queueMicrotask(() => child.emit('error', new Error('could not start helper')));
       return child;
