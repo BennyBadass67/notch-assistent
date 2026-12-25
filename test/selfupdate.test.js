@@ -36,12 +36,16 @@ test('silent helper is hidden, uses separate arguments and cleans up if spawning
   const fs = require('fs/promises'), os = require('os'), path = require('path'), { EventEmitter } = require('events');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'notch helper test '));
   try {
-    const setup = path.join(dir, 'Notch Setup.exe'), app = path.join(dir, 'Notch App.exe'), log = path.join(dir, 'update [1].log');
+    const setup = path.join(dir, 'Notch Setup.exe'), app = path.join(dir, 'Notch App.exe'), log = path.join(dir, "Notch's log [1].log");
     await assert.rejects(su.runHelper(setup, 123, app, log, { tempDir: dir, spawnProcess(exe, args, opts) {
       assert.equal(exe, 'powershell.exe');
-      assert.deepEqual(args.slice(-4), ['123', setup, app, log]);
+      const decode = text => Buffer.from(text, 'base64').toString('utf16le');
+      const launcher = decode(args.at(-1));
+      assert.match(launcher, /\$info\.CreateNoWindow = \$true/);
+      const invocation = decode(launcher.match(/-EncodedCommand ([A-Za-z0-9+/=]+)'/)[1]);
+      assert.ok(invocation.endsWith(` '123' '${setup}' '${app}' '${log.replaceAll("'", "''")}'`));
       assert.equal(opts.windowsHide, true);
-      assert.equal(opts.detached, true, 'The helper must outlive Notch on Windows');
+      assert.notEqual(opts.detached, true, 'The launcher uses no console; Windows starts the helper directly');
       assert.equal(opts.stdio, 'ignore');
       assert.ok(!args.includes('-WindowStyle'));
       const child = new EventEmitter();

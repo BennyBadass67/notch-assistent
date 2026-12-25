@@ -60,7 +60,14 @@ function Start-Direct($exe, $argsLine) {
   [System.Diagnostics.Process]::Start($info)
 }
 try {
-  [IO.File]::WriteAllText($PSCommandPath+'.ready', 'ready')
+  $ready = $PSCommandPath+'.ready'
+  $go = $PSCommandPath+'.go'
+  [IO.File]::WriteAllText($ready, 'ready')
+  $until = [DateTime]::UtcNow.AddSeconds(18)
+  while (-not [IO.File]::Exists($go)) {
+    if ([DateTime]::UtcNow -ge $until) { throw 'Notch did not authorize the install' }
+    Start-Sleep -Milliseconds 100
+  }
   Write-UpdateLog ('waiting for Notch pid '+$procId)
   $old = Get-Process -Id $procId -ErrorAction SilentlyContinue
   if ($old -and -not $old.WaitForExit(40000)) { throw 'Notch did not exit; installer not started' }
@@ -74,34 +81,58 @@ try {
   $reopened = Start-Direct $app ''
   Write-UpdateLog ('Notch started with pid '+$reopened.Id)
 } catch { Write-UpdateLog ('update stopped: '+$_.Exception.Message) }
-finally { Remove-Item -LiteralPath $PSCommandPath,($PSCommandPath+'.ready') -Force -ErrorAction SilentlyContinue }
+finally { Remove-Item -LiteralPath $PSCommandPath,($PSCommandPath+'.ready'),($PSCommandPath+'.go') -Force -ErrorAction SilentlyContinue }
 `;
+// libuv kills a non-detached direct child when Notch exits. Start the worker
+// as a grandchild with Windows' native no-console option, then let the launcher exit.
+// Encode both fixed scripts so Windows never has to quote a file path in Arguments.
+function launcherArgs(script, pid, installer, app, log) {
+  const literal = value => "'" + String(value).replace(/'/g, "''") + "'";
+  const encode = value => Buffer.from(value, 'utf16le').toString('base64');
+  const worker = encode('& ' + [script, pid, installer, app, log].map(literal).join(' '));
+  const launcher = String.raw`$ErrorActionPreference = 'Stop'
+$info = New-Object System.Diagnostics.ProcessStartInfo
+$info.FileName = Join-Path $PSHOME 'powershell.exe'
+$info.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${worker}'
+$info.UseShellExecute = $false
+$info.CreateNoWindow = $true
+$p = [System.Diagnostics.Process]::Start($info)
+$until = [DateTime]::UtcNow.AddSeconds(12)
+while (-not [IO.File]::Exists(${literal(script + '.ready')})) {
+  if ($p.HasExited) { exit 1 }
+  if ([DateTime]::UtcNow -ge $until) { $p.Kill(); exit 2 }
+  Start-Sleep -Milliseconds 100
+}`;
+  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode(launcher)];
+}
 async function runHelper(installer, pid, app, logf, { spawnProcess = spawn, tempDir = os.tmpdir() } = {}) {
   const f = path.join(tempDir, 'notch-update-' + crypto.randomUUID() + '.ps1');
   await fs.promises.writeFile(f, '\ufeff' + HELPER, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
   let child, ended = false, exitCode;
   const marker = f + '.ready';
+  const go = f + '.go';
   try {
     await new Promise((resolve, reject) => {
-      // On Windows, libuv kills non-detached children when this app exits.
-      child = spawnProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f, String(pid), installer, app, logf], { detached: true, stdio: 'ignore', windowsHide: true });
+      child = spawnProcess('powershell.exe', launcherArgs(f, pid, installer, app, logf), { stdio: 'ignore', windowsHide: true });
       child.once('error', reject);
       child.once('exit', (code) => { ended = true; exitCode = code; });
       child.once('spawn', resolve);
     });
     // A spawned shell is not yet a running helper. Keep Notch open unless the script confirms it loaded.
-    for (let i = 0; i < 150 && !ended; i++) {
+    for (let i = 0; i < 150; i++) {
       if (await fs.promises.access(marker).then(() => true, () => false)) {
+        await fs.promises.writeFile(go, 'go', { flag: 'wx', mode: 0o600 });
         child.unref();
         return;
       }
+      if (ended) break;
       await new Promise(r => setTimeout(r, 100));
     }
     const reason = ended ? ` (PowerShell avsluttet med kode ${exitCode})` : '';
     throw new Error('Den skjulte oppdateringshjelperen svarte ikke' + reason + '. Notch er fortsatt åpen.');
   } catch (e) {
     if (child && !ended && child.pid) child.kill();
-    await Promise.all([f, marker].map(file => fs.promises.rm(file, { force: true }).catch(() => {})));
+    await Promise.all([f, marker, go].map(file => fs.promises.rm(file, { force: true }).catch(() => {})));
     throw e;
   }
 }

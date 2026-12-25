@@ -32,9 +32,9 @@ jobs:
         run: |
           npm version 1.0.6 --no-git-tag-version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run dist
+          npx electron-builder --win --x64 --dir --publish never
       - name: Click the packaged Notch update button
-        run: node scripts/smoke-update-win.js 1.0.6 latest button dist/Notch-Setup-1.0.6.exe
+        run: node scripts/smoke-update-win.js 1.0.6 latest button dist/win-unpacked/resources/app.asar
   upgrade:
     runs-on: windows-latest
     timeout-minutes: 8
